@@ -8,13 +8,14 @@ plugins {
 }
 
 val keystoreProperties = Properties()
-val keystorePath = rootProject.projectDir.parentFile.resolve("key.properties")
+val keystorePath = System.getenv("RTB_KEY_PROPERTIES")?.let { file(it) } ?: rootProject.projectDir.parentFile.resolve("key.properties")
 val hasReleaseKeystore = keystorePath.exists()
 if (hasReleaseKeystore) {
    keystoreProperties.load(FileInputStream(keystorePath))
 }
 
 android {
+   // RTB: Kotlin namespace intentionally kept from upstream to minimize fork diff; install identity is applicationId.
    namespace = "com.hermesagent.hermes_android"
    compileSdk = 36
 
@@ -34,9 +35,8 @@ android {
 
    defaultConfig {
        // Identidad pública en Play (inmutable tras la primera publicación).
-       // Propia de XPeta Lab para no colisionar con el package de Nous/Hermes.
        // El namespace interno no cambia: las clases Kotlin siguen donde están.
-       applicationId = "dev.xpetalab.hermesconsole"
+       applicationId = "com.rtb.hermes.mobile"
        minSdk = 24
        targetSdk = 36
        versionCode = flutter.versionCode

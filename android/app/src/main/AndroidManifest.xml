@@ -79,7 +79,7 @@
         tools:node="remove" />
     <application
         android:name=".HermesApplication"
-        android:label="Console"
+        android:label="RTB Hermes"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"
@@ -143,7 +143,9 @@
              apps > Digital assistant app. Invoking it opens a new chat with the
              voice ready; it never reads the screen. The system holds
              BIND_VOICE_INTERACTION: nothing else can bind these services. -->
+        <!-- RTB: disabled (P2 assistant / unguarded export); see docs/architecture-decisions/0001-baseline.md -->
         <service
+            android:enabled="false"
             android:name="com.hermesagent.hermes_android.HermesVoiceInteractionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION">
@@ -154,13 +156,17 @@
                 <action android:name="android.service.voice.VoiceInteractionService" />
             </intent-filter>
         </service>
+        <!-- RTB: disabled (P2 assistant / unguarded export); see docs/architecture-decisions/0001-baseline.md -->
         <service
+            android:enabled="false"
             android:name="com.hermesagent.hermes_android.HermesVoiceInteractionSessionService"
             android:exported="true"
             android:permission="android.permission.BIND_VOICE_INTERACTION" />
         <!-- Placeholder the system requires in the assistant's metadata. No
              intent filter: not offered as a speech recogniser. -->
+        <!-- RTB: disabled (P2 assistant / unguarded export); see docs/architecture-decisions/0001-baseline.md -->
         <service
+            android:enabled="false"
             android:name="com.hermesagent.hermes_android.HermesAssistantRecognitionService"
             android:exported="true" />
         <provider
