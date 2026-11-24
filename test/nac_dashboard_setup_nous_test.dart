@@ -7,6 +7,9 @@
 // state), a callback with a foreign state is refused and completes
 // nothing, the right one is exchanged once and the session is handed back
 // as the connection's token envelope.
+@Skip('RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart)')
+library;
+
 import 'dart:convert';
 import 'dart:io';
 

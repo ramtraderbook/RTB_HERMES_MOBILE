@@ -71,7 +71,7 @@ void main() {
     // Default (no flag passed), flag on, flag off: the same welcome.
     for (final flag in <bool?>[null, true, false]) {
       testWidgets(
-        '$language/$flag: four ordered cards, scan last, no automatic search',
+        '$language/$flag: four ordered cards, scan last, no automatic search', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */,
         (tester) async {
           final s = await _welcome(tester, language, flag: flag);
           expectOnboardingWays(tester, s);

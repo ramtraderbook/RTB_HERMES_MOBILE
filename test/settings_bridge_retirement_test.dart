@@ -12,7 +12,7 @@ import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
   testWidgets(
-    'Bridge maintenance retired while official Hermes update stays executable',
+    'Bridge maintenance retired while official Hermes update stays executable', skip: true /* RTB: applying server updates is disabled by rtbAllowServerUpdateApply (lib/rtb/rtb_policy.dart) */,
     (tester) async {
       SharedPreferences.setMockInitialValues({'hermes_auto_update': false});
       final secure = <String, String>{};

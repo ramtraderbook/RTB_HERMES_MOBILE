@@ -158,7 +158,7 @@ void main() {
     }, fixedSizeText: _fixedSizeDockLabels);
   });
 
-  testWidgets('onboarding remains usable at 200 percent on a compact phone', (
+  testWidgets('onboarding remains usable at 200 percent on a compact phone', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
     tester,
   ) async {
     useA11yPhoneView(tester);

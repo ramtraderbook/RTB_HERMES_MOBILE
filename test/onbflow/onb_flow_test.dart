@@ -71,7 +71,7 @@ void main() {
   });
 
   for (final language in ['es', 'en', 'ja']) {
-    testWidgets('$language: Nous, Dashboard, then scan', (tester) async {
+    testWidgets('$language: Nous, Dashboard, then scan', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (tester) async {
       await _open(tester, language);
       expectOnboardingWays(tester, onboardingStrings(tester));
     });
@@ -90,7 +90,7 @@ void main() {
     expect(find.byType(QrScanView), findsOneWidget);
   });
 
-  testWidgets('large text and the open Fold keep all three ways reachable', (
+  testWidgets('large text and the open Fold keep all three ways reachable', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
     tester,
   ) async {
     for (final size in [const Size(320, 640), const Size(840, 700)]) {

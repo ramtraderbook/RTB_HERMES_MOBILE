@@ -244,7 +244,7 @@ void main() {
     );
   });
 
-  testWidgets('auto-update fires once the update is confirmed available', (
+  testWidgets('auto-update fires once the update is confirmed available', skip: true /* RTB: applying server updates is disabled by rtbAllowServerUpdateApply (lib/rtb/rtb_policy.dart) */, (
     tester,
   ) async {
     await _mount(

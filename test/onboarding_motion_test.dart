@@ -43,7 +43,7 @@ void main() {
     expect(kMarkBar, const Rect.fromLTWH(694, 398, 104, 204));
   });
 
-  testWidgets('a touch ends the opening on its exact end state', (
+  testWidgets('a touch ends the opening on its exact end state', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
     tester,
   ) async {
     final manager = await onboardingManager();

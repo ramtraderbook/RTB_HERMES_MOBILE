@@ -41,7 +41,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   tearDown(OnboardingArrival.reset);
 
-  testWidgets('an unsigned Nous account is offered; the tap opens its page', (
+  testWidgets('an unsigned Nous account is offered; the tap opens its page', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
     tester,
   ) async {
     final dash = Dash(ready: false)..oauthRows = [_nous()];

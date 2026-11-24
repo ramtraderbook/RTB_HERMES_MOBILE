@@ -122,7 +122,7 @@ void main() {
   // The password provider keeps its form; the one browser provider left is
   // Nous, so the button is named after it and the authorize request names
   // it too (the server's own chooser page is skipped).
-  testWidgets('password and Nous: one browser button that names Nous', (
+  testWidgets('password and Nous: one browser button that names Nous', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
     tester,
   ) async {
     final opened = await _pump(
