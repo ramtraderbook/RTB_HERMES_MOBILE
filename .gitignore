@@ -83,3 +83,6 @@ releases/
 # `git add -A` cannot publish them.
 /.worktrees/
 /.hermes/
+
+# RTB Hermes Mobile: local ODD workspace notes (kept out of Git; mirrored in Engram)
+/odd/
