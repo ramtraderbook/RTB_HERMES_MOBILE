@@ -47,7 +47,9 @@ source "$ROOT/tool/rtb/env.sh"
 SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager.bat"
 yes | "$SDKM" --sdk_root="$ANDROID_HOME" --licenses > "$EV/sdk-licenses.txt" 2>&1 || true
 # cmdline-tools 23+ delegates to the `android` CLI, which uses slash package paths.
-"$SDKM" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms/android-36" "build-tools/37.0.0" > "$EV/sdk-install.txt" 2>&1
+"$SDKM" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms/android-36" "build-tools/37.0.0" "ndk/28.2.13676358" > "$EV/sdk-install.txt" 2>&1
+# Flutter's own NDK auto-provisioning passes `ndk;<ver>`, which the new CLI rejects; pre-stage it here.
+[ -f "$ANDROID_HOME/ndk/28.2.13676358/source.properties" ] || { echo "ndk/28.2.13676358 missing"; exit 8; }
 [ -d "$ANDROID_HOME/platforms/android-36" ] || { echo "platforms/android-36 missing"; exit 8; }
 flutter --disable-analytics > /dev/null 2>&1 || true
 dart --disable-analytics > /dev/null 2>&1 || true
