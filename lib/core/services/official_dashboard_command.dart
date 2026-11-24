@@ -12,7 +12,9 @@ import 'hermes_setup_commands.dart';
 ///
 /// Shown as text to run on the computer where Hermes lives; the app never
 /// runs it. Every screen that shows or copies it reads it from here.
-const String kOfficialDashboardCommand = 'hermes dashboard --host 0.0.0.0';
+// RTB: loopback-safe guidance; expose it privately with Tailscale Serve HTTPS
+// (docs/f0-change-and-rollback-plan.md, Batch C), never on all interfaces.
+const String kOfficialDashboardCommand = 'hermes dashboard';
 
 /// Clears the stored Dashboard password, stops a Dashboard that is already
 /// running, then starts it again from a terminal so it asks for a new one.

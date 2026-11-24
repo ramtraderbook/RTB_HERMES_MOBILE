@@ -1,6 +1,9 @@
 // A bot's image, "Mascota": the pets the profile already has on Hermes and
 // the Petdex catalogue with its search, from the bot's card (edit) and from
 // the create form.
+@Skip('RTB: the Petdex entry is hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart)')
+library;
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';

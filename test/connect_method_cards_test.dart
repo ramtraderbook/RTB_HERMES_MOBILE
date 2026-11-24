@@ -5,6 +5,9 @@
 // Dashboard address (including SSH), and a code or a server on the network.
 // Each opens its existing flow; scan is recommended, a short
 // explanation is one tap away, and changing one's mind loses nothing typed.
+@Skip('RTB: the Nous Cloud card is removed by rtbAllowNousCloud (lib/rtb/rtb_policy.dart)')
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/screens/onboarding/connect_method_cards.dart';

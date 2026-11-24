@@ -13,6 +13,7 @@ import '../../design/tokens.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/hermes_ui.dart' show PressableScale;
 import 'connect_method_draft.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 export 'connect_method_draft.dart'
     show ConnectDraft, ConnectWay, phoneOnTailnet, recommendedConnectWay;
@@ -46,7 +47,11 @@ class ConnectWayCards extends StatelessWidget {
 
   /// The order every entry shares: the hosted account first; the camera
   /// last because it needs a code or a server on the same network.
-  static const order = [ConnectWay.nous, ConnectWay.manual, ConnectWay.scan];
+  static const order = [
+    if (rtbAllowNousCloud) ConnectWay.nous, // RTB: rtb_policy.dart (D-04)
+    ConnectWay.manual,
+    ConnectWay.scan,
+  ];
 
   static IconData iconOf(ConnectWay way) => switch (way) {
     ConnectWay.nous => HIcons.account_circle_outlined,

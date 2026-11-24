@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 /// Una mascota listada en el manifest remoto de Petdex (feature 006 / Petdex
 /// remoto). Solo datos de catálogo; el arte se descarga bajo demanda.
@@ -147,6 +148,10 @@ class PetdexRemoteService {
   /// GET con allowlist, timeout y **tope de tamaño durante la descarga**
   /// (lee el stream y aborta si supera [maxBytes]).
   Future<Uint8List> _getCapped(Uri uri, int maxBytes, Duration timeout) async {
+    if (!rtbAllowPetdexRemote) {
+      // RTB: external Petdex downloads are disabled (D-12, rtb_policy.dart).
+      throw PetdexRemoteException('Petdex remoto deshabilitado en RTB Hermes');
+    }
     if (!_isAllowed(uri)) {
       throw PetdexRemoteException('URL no permitida: $uri');
     }

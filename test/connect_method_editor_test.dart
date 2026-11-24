@@ -4,6 +4,9 @@
 // «Add instance» from Settings offers the same three ways as the welcome, at
 // the top of the form, each to the same flow; leaving a way comes back to
 // the editor, and editing an existing connection shows no cards.
+@Skip('RTB: the Nous Cloud card is removed by rtbAllowNousCloud (lib/rtb/rtb_policy.dart)')
+library;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/screens/instance_edit_screen.dart';

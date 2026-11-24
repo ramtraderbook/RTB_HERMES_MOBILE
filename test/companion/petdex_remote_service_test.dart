@@ -1,3 +1,6 @@
+@Skip('RTB: remote Petdex is disabled by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart)')
+library;
+
 import 'dart:convert';
 import 'dart:typed_data';
 

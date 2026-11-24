@@ -19,6 +19,7 @@ import '../design/hermes_design.dart';
 import '../widgets/hermes_ui.dart' show HermesField, HermesPrimaryButton;
 import 'onboarding/manual_setup_page.dart';
 import 'recover_access_page.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 /// Existing client authority only: never creates or rotates server credentials.
 class DashboardCredsResult {
@@ -277,6 +278,7 @@ class _DashboardSetupScreenState extends State<DashboardSetupScreen>
                     (widget.browserFirst || (p['supports_password'] != true)) &&
                     p['name'] is String &&
                     p['name'] != 'drain' &&
+                    (rtbAllowNousCloud || p['name'] != 'nous') && // RTB (D-04)
                     (p['name'] as String).isNotEmpty)
                   DashboardAuthProviderInfo.fromJson(p),
           ];

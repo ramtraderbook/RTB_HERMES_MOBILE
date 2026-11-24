@@ -53,6 +53,7 @@ import '../design/hermes_design.dart'
         HermesType,
         showHermesDialog;
 import '../feedback/feedback_policy.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 typedef BotCreateImagePicker = Future<XFile?> Function();
 typedef BotCreateImageNormalizer =
@@ -1544,6 +1545,7 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
                     );
                   },
                 ),
+              if (rtbAllowPetdexRemote) ...[ // RTB: rtb_policy.dart
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 key: const ValueKey('bot-create-petdex'),
@@ -1551,6 +1553,7 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
                 icon: const Icon(HIcons.travel_explore_outlined),
                 label: Text(Strings.of(context).petdexGalleryTitle),
               ),
+              ],
             ],
           );
         },

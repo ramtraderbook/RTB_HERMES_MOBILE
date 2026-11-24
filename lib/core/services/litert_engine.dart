@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 import '../utils/transport_privacy.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 /// URL de descarga/instalación de OlliteRT (releases de GitHub).
 ///
@@ -111,6 +112,7 @@ class OlliteRtClient {
 
   /// ¿El servidor responde? Prueba `/health` y cae a `/ping`.
   Future<bool> ping({Duration timeout = const Duration(seconds: 3)}) async {
+    if (!rtbAllowLocalLiteRt) return false; // RTB: no local LLM chat (D-02)
     for (final path in ['/health', '/ping']) {
       try {
         final res = await _http
@@ -128,6 +130,7 @@ class OlliteRtClient {
   Future<List<OlliteRtServedModel>> listModels({
     Duration timeout = const Duration(seconds: 5),
   }) async {
+    if (!rtbAllowLocalLiteRt) return const <OlliteRtServedModel>[]; // RTB
     final res = await _http
         .get(Uri.parse('$baseUrl/v1/models'), headers: _headers)
         .timeout(timeout);

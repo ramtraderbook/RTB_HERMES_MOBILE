@@ -67,7 +67,8 @@ const _windows =
 
 void main() {
   test('the official command is the Hermes one, in one place', () {
-    expect(kOfficialDashboardCommand, 'hermes dashboard --host 0.0.0.0');
+    // RTB: loopback-safe guidance (lib/core/services/official_dashboard_command.dart).
+    expect(kOfficialDashboardCommand, 'hermes dashboard');
   });
 
   for (final language in ['es', 'en']) {

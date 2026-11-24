@@ -41,6 +41,7 @@ import 'onboarding/onboarding_motion.dart';
 import 'onboarding/onboarding_scanner.dart';
 import 'onboarding/onboarding_widgets.dart';
 import '../feedback/haptics.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 enum _Step {
   welcome,
@@ -685,6 +686,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   /// same page serves the Nous, Dashboard and SSH doors, turned towards
   /// [way]; what was typed survives a change of door.
   Future<void> _manualConnect({ConnectWay way = ConnectWay.manual}) async {
+    if (!rtbAllowNousCloud && way == ConnectWay.nous) return; // RTB (D-04)
     SavedConnection? done;
     var browser = false;
     String? tunnelId;
@@ -1164,6 +1166,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   /// offered and not signed in. Silent on any failure (an older server, no
   /// network): the offer simply does not appear.
   Future<void> _checkNousOffer() async {
+    if (!rtbAllowNousCloud) return; // RTB (D-04)
     final connection = _saved;
     if (connection == null || connection.readOnly || !mounted) return;
     final profile = ActiveProfileScope.of(

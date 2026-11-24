@@ -29,6 +29,7 @@ import '../../design/hermes_design.dart'
     show HermesDialogAction, HermesDialogActionStyle, showHermesDialog;
 import '../../feedback/feedback_policy.dart';
 import '../../feedback/screen_help.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 /// Función de apertura de enlaces externos (inyectable para tests). Devuelve
 /// `true` si el sistema aceptó abrir la URL.
@@ -552,8 +553,10 @@ class _MascotasBodyState extends State<_MascotasBody> {
         _sectionLabel(Strings.of(context).petGallerySection),
         // Galería remota in-app (manifest petdex-v1.json): buscar e instalar
         // directamente. Descarga solo el ZIP de la mascota elegida.
-        _PetdexGalleryButton(colors: colors, onTap: _openPetdexGallery),
-        const SizedBox(height: 10),
+        if (rtbAllowPetdexRemote) ...[ // RTB: rtb_policy.dart
+          _PetdexGalleryButton(colors: colors, onTap: _openPetdexGallery),
+          const SizedBox(height: 10),
+        ],
         _PetdexLink(
           colors: colors,
           verified: widget.petdexVerified,

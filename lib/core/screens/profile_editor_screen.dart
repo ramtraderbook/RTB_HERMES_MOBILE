@@ -51,6 +51,7 @@ import '../design/hermes_design.dart'
         showHermesDialog,
         showHermesSurface;
 import '../feedback/feedback_policy.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 typedef ProfileEditorImagePicker = Future<XFile?> Function();
 typedef ProfileEditorImageNormalizer =
@@ -1525,6 +1526,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                     );
                   },
                 ),
+              if (rtbAllowPetdexRemote) ...[ // RTB: rtb_policy.dart
               const SizedBox(height: 12),
               OutlinedButton(
                 key: const ValueKey('profile-editor-petdex'),
@@ -1537,6 +1539,7 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                   textAlign: TextAlign.center,
                 ),
               ),
+              ],
             ],
           );
         },
