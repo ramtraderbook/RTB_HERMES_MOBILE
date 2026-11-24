@@ -816,12 +816,10 @@ class KanbanClient {
     String token = '',
     String? board,
   }) {
-    final base = Uri.parse(_conn.effectiveDashboardUrl);
-    final scheme = base.scheme == 'https' ? 'wss' : 'ws';
-    return base.replace(
-      scheme: scheme,
-      path: '/api/$_base/events',
-      queryParameters: <String, String>{
+    return kanbanEventsUri(
+      _conn.effectiveDashboardUrl,
+      _base,
+      <String, String>{
         if (since > 0) 'since': '$since',
         if (board != null && board.isNotEmpty) 'board': board,
         if (ticket != null && ticket.isNotEmpty) 'ticket': ticket,
@@ -856,4 +854,28 @@ class KanbanClient {
   }
 
   void close() => _dash.close();
+}
+
+/// Builds the Kanban events WebSocket URI from the dashboard base URL.
+///
+/// RTB: extracted so the path-prefix behaviour is testable
+/// (see docs/architecture-decisions/0001-baseline.md, minimal patch ledger).
+@visibleForTesting
+Uri kanbanEventsUri(
+  String dashboardUrl,
+  String pluginBase,
+  Map<String, String> queryParameters,
+) {
+  final base = Uri.parse(dashboardUrl);
+  final scheme = base.scheme == 'https' ? 'wss' : 'ws';
+  // Keep the dashboard path prefix (reverse proxy / Tailscale Serve route),
+  // like the REST endpoints built from the same base URL do.
+  final prefix = base.path.endsWith('/')
+      ? base.path.substring(0, base.path.length - 1)
+      : base.path;
+  return base.replace(
+    scheme: scheme,
+    path: '$prefix/api/$pluginBase/events',
+    queryParameters: queryParameters,
+  );
 }
