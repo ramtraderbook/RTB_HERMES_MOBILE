@@ -38,6 +38,7 @@ import 'session_repository.dart' show deleteDashboardSession;
 import 'server_restart_signal.dart';
 import 'turn_outbox_store.dart';
 import '../utils/byte_bounded_lru_cache.dart';
+import '../../rtb/rtb_policy.dart';
 
 // Re-export for convenience
 export '../models/capability_matrix.dart';
@@ -4209,6 +4210,13 @@ class DashboardClient {
     Duration timeout = _kTimeout,
     bool retried = false,
   }) async {
+    // RTB: Hermes is updated on the server, never from the phone.
+    if (!rtbAllowServerUpdateApply) {
+      throw UnsupportedError(
+        'Server update is disabled in RTB Hermes; update Hermes on the '
+        'server with the official procedure.',
+      );
+    }
     final headers = await _authHeaders();
     late final http.Response res;
     try {

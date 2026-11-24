@@ -1987,7 +1987,9 @@ void main() {
     );
   });
 
-  group('DashboardClient.applyUpdate', () {
+  // RTB: applying server updates from the app is disabled by policy
+  // (lib/rtb/rtb_policy.dart); upstream tests kept for rebases.
+  group('DashboardClient.applyUpdate', skip: 'RTB: rtbAllowServerUpdateApply is false', () {
     test('confirma una respuesta HTTP exitosa', () async {
       final client = DashboardClient(
         host: 'hermes.local',

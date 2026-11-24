@@ -87,6 +87,7 @@ import '../feedback/feedback_policy.dart';
 import '../characters/bot_motion.dart';
 import 'characters/character_studio_screen.dart';
 import 'characters/studio_ask_agent.dart';
+import '../../rtb/rtb_policy.dart';
 
 /// Readable, localized label for a gateway platform state (`connected`…).
 /// Unknown states are shown raw as a fallback (spec 028 A-026).
@@ -3222,7 +3223,10 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
     if (!mounted || generation != _updateGeneration) return;
     _updateCap?.cancel();
     setState(() {
-      _update = update;
+      // RTB: never offer applying updates from the app (rtb_policy.dart).
+      _update = rtbAllowServerUpdateApply || update == null
+          ? update
+          : <String, dynamic>{...update, 'can_apply': false};
       _updateFailure = failure;
       _updateChecking = false;
     });
@@ -3387,6 +3391,7 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
   }
 
   Future<void> _applyUpdate({bool auto = false}) async {
+    if (!rtbAllowServerUpdateApply) return; // RTB: see rtb_policy.dart
     // Acción mutante: respeta el modo solo-lectura, como "Borrar
     // conversaciones" (spec 028 A-024). En auto no hay gesto del usuario al
     // que responder, así que se salta sin aviso.
