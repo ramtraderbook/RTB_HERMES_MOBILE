@@ -86,3 +86,5 @@ releases/
 
 # RTB Hermes Mobile: local ODD workspace notes (kept out of Git; mirrored in Engram)
 /odd/
+# RTB Hermes Mobile: repo-local guarded build toolchain (never committed)
+/.toolchain/
