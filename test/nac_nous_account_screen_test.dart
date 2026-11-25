@@ -106,7 +106,8 @@ void main() {
     final server = _server();
     final opened = await _pump(tester, server.client(), scope);
     expect(find.text('Not connected'), findsOneWidget);
-    await _tapAndPump(tester, key('nac-card-connect'));
+    // RTB: no dead Connect control while Nous Cloud is disabled.
+    expect(key('nac-card-connect'), findsNothing);
     expect(server.of('POST', '/api/providers/oauth/nous/start'), isEmpty);
     expect(opened, isEmpty);
     expect(find.text('HRMS-2026'), findsNothing);
@@ -169,8 +170,8 @@ void main() {
     final server = _server();
     await _pump(tester, server.client(), scope, readOnly: true);
     expect(find.text('Not connected'), findsOneWidget);
-    await tester.tap(key('nac-card-connect'), warnIfMissed: false);
-    await tester.pump();
+    // RTB: the Connect control is not offered while Nous Cloud is disabled.
+    expect(key('nac-card-connect'), findsNothing);
     expect(server.writes, isEmpty);
   });
 

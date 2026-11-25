@@ -4909,6 +4909,7 @@
   "onb4ScanHint": "Vise le code sur l’écran de ton ordinateur",
   "onb4NoCodeTitle": "Aucun code ne s’affiche ?",
   "onb4NoCodeBody": "Colle cette ligne sur l’ordinateur qui héberge Hermes : dans le Terminal, dans PowerShell sous Windows, ou dans la fenêtre SSH pour un serveur. Le code apparaîtra à la fin.",
+  "rtbNousHostBlocked": "Cette connexion pointe vers Nous Cloud, que RTB Hermes n’utilise pas. Connectez-vous plutôt à votre propre Dashboard privé, par exemple via Tailscale Serve.",
   "rtbDashboardStartTitle": "Démarrer le Dashboard",
   "rtbDashboardPrivateHttps": "Sur la machine où Hermes est déjà installé, démarrez le Dashboard local. Pour un accès distant, utilisez un point d’accès HTTPS privé approuvé, tel que Tailscale Serve, puis saisissez son adresse manuellement.",
   "onb4HelpTitle": "Installe Hermes",

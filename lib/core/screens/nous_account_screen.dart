@@ -395,7 +395,9 @@ class _NousAccountScreenState extends State<NousAccountScreen> {
               NousAccountCard(
                 account: _account,
                 enabled: !_busy && !widget.connection.readOnly,
-                onConnect: _connect,
+                // RTB: no Connect control while Nous Cloud is disabled; an
+                // existing account can still be managed (disconnect).
+                onConnect: rtbAllowNousCloud ? _connect : null,
                 onManage: _manage,
                 compact: true,
               ),

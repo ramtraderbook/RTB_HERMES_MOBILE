@@ -95,6 +95,8 @@ class _DashboardSetupScreenState extends State<DashboardSetupScreen>
   /// S3: the Dashboard answered 502/503/504 (or refused right after a good
   /// answer) and Console waits, bounded, for it to boot.
   bool _starting = false;
+  // RTB: a saved Nous Cloud host is never probed (rtbAllowNousCloud).
+  bool _nousBlocked = false;
   bool _gaveUp = false;
   bool _answered = false;
   ServerWarmup? _warmup;
@@ -150,6 +152,16 @@ class _DashboardSetupScreenState extends State<DashboardSetupScreen>
 
   /// Waits (bounded) for a booting Dashboard, then repeats the read ONCE.
   Future<void> _waitForServer(int epoch, String base) async {
+    if (!rtbAllowNousCloud && isNousCloudHost(Uri.parse(base).host)) {
+      setState(() {
+        _loading = false;
+        _starting = false;
+        _gaveUp = true;
+        _nousBlocked = true;
+        _error = null;
+      });
+      return;
+    }
     final warmup = ServerWarmup(
       probe: () => dashboardHealthOk(_http, base),
       now: widget.warmupClock?.now,
@@ -185,6 +197,7 @@ class _DashboardSetupScreenState extends State<DashboardSetupScreen>
     setState(() {
       _starting = false;
       _gaveUp = false;
+      _nousBlocked = false;
       _loading = true;
       _error = null;
       _authRequired = null;
@@ -618,7 +631,9 @@ class _DashboardSetupScreenState extends State<DashboardSetupScreen>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _starting
+                      _nousBlocked
+                          ? s.rtbNousHostBlocked
+                          : _starting
                           ? s.serverStartingTitle
                           : s.serverStartingGaveUp,
                       key: const ValueKey('server-warmup-title'),
