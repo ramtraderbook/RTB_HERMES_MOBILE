@@ -3,12 +3,12 @@
 //
 // Sustituye al antiguo diálogo de alta/edición. El tipo de instancia
 // (vps/homelab/…) queda como detalle secundario: lo que manda es URL + auth.
-import 'package:hermes_android/core/design/hicons.dart';
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:hermes_android/core/design/hicons.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -180,7 +180,6 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
 
   // Exceptional connection options are folded for both create and edit.
   bool _advancedExpanded = false;
-  bool _dashboardHttpConsent = false;
   late final TextEditingController _gatewayPortCtrl;
   late final TextEditingController _dashboardPortCtrl;
 
@@ -591,7 +590,6 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
   int _dashboardAuthorityEpoch = 0;
   void _dashboardAuthorityChanged() {
     _dashboardAuthorityEpoch++;
-    _dashboardHttpConsent = false;
     _dashboardLoginVerified = false;
   }
 
@@ -652,9 +650,6 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
         _dashPassCtrl.text = result.password;
         _dashTokenCtrl.text = result.sessionToken;
         _invalidateDiagnosis();
-        // This same authority and, on private HTTP, explicit credential
-        // consent were verified by the sign-in route before it returned.
-        _dashboardHttpConsent = true;
         _dashboardLoginVerified = true;
       });
       // Existing secure-store save owns persistence; no remote rotation or
@@ -833,8 +828,8 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
     // Capturado antes de los await para localizar las sugerencias del
     // diagnóstico sin usar el contexto tras un gap asíncrono.
     final s = Strings.of(context);
-    if (_requiresDashboardConsent && !_dashboardHttpConsent) {
-      setState(() => _diagnosticError = s.sConsentNeeded);
+    if (_requiresDashboardConsent) {
+      setState(() => _diagnosticError = s.rtbPrivateHttpRefused);
       return _diagnosticsSnapshot;
     }
     final epoch = _dashboardAuthorityEpoch;
@@ -1282,18 +1277,16 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
     ).effectiveDashboardUrl;
   }
 
+  /// Private-network HTTP with credentials typed. No consent checkbox: the
+  /// probe must not leave the phone. Loopback and HTTPS stay allowed.
   bool get _requiresDashboardConsent {
     if (_dashPassCtrl.text.isEmpty && _dashTokenCtrl.text.trim().isEmpty) {
       return false;
     }
     final url = _effectiveDashboardUrl;
-    if (TransportPrivacy.classify(url) !=
-        TransportPrivacyClass.privateCleartext) {
-      return false;
-    }
-    final host = Uri.tryParse(url)?.host ?? '';
-    return host != 'localhost' &&
-        !(InternetAddress.tryParse(host)?.isLoopback ?? false);
+    if (TransportPrivacy.isRtbAllowed(url)) return false;
+    return TransportPrivacy.classify(url) ==
+        TransportPrivacyClass.privateCleartext;
   }
 
   void _setEncrypted(bool value) {
@@ -1655,13 +1648,13 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
         ),
         // Outside the group: a tile on a decorated surface hides its ink.
         if (_requiresDashboardConsent)
-          CheckboxListTile(
-            key: const ValueKey('instance-http-consent'),
-            value: _dashboardHttpConsent,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            controlAffinity: ListTileControlAffinity.leading,
-            title: Text(s.dashboardSetupCredentialConsent),
-            onChanged: (v) => setState(() => _dashboardHttpConsent = v == true),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            child: Text(
+              s.rtbPrivateHttpRefused,
+              key: const ValueKey('instance-http-refused'),
+              style: TextStyle(color: colors.error),
+            ),
           ),
         _question(s.sOptions),
         design.HermesListGroup(

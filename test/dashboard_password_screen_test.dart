@@ -304,7 +304,7 @@ void main() {
     );
 
     testWidgets(
-      '$language: private HTTP password is not sent without explicit consent',
+      '$language: private HTTP password is refused and nothing is sent',
       (tester) async {
         final manager = await onboardingManager();
         final connection = _connection(privateHttp: true);
@@ -344,9 +344,20 @@ void main() {
             isNull,
           );
           expect(calls, 0);
-          await tapOnboarding(tester, 'dashboard-password-http-consent');
+          expect(
+            find.byKey(const ValueKey('dashboard-password-http-consent')),
+            findsNothing,
+          );
+          expect(
+            find.text(
+              Strings.of(
+                tester.element(find.byType(DashboardPasswordScreen)),
+              ).rtbPrivateHttpRefused,
+            ),
+            findsOneWidget,
+          );
           await tapOnboarding(tester, 'dashboard-password-verify');
-          expect(calls, 1);
+          expect(calls, 0);
           await tester.pumpWidget(const SizedBox.shrink());
         }, () => client);
       },

@@ -301,7 +301,7 @@ void main() {
     );
 
     testWidgets(
-      '$language: S manual private credentials cannot be tested before consent',
+      '$language: S manual private credentials are refused and nothing is sent',
       (tester) async {
         final manager = await onboardingManager();
         final diagnostics = OnboardingDiagnostics();
@@ -332,11 +332,19 @@ void main() {
         }
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
+        final refused = find.byKey(const ValueKey('instance-http-refused'));
+        await revealEditorControl(tester, refused);
+        expect(find.byKey(const ValueKey('instance-http-consent')), findsNothing);
+        expect(
+          find.text(
+            Strings.of(
+              tester.element(find.byType(InstanceEditScreen)),
+            ).rtbPrivateHttpRefused,
+          ),
+          findsOneWidget,
+        );
         await tapOnboarding(tester, 'instance-test');
         expect(diagnostics.calls, 0);
-        await tapOnboarding(tester, 'instance-http-consent');
-        await tapOnboarding(tester, 'instance-test');
-        expect(diagnostics.calls, 1);
       },
     );
 

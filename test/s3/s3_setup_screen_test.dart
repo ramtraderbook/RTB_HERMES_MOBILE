@@ -212,6 +212,8 @@ void main() {
       url: 'https://demo-0000.agents.nousresearch.com',
     );
     expect(server.healthCalls, 0, reason: 'no probe to a disabled cloud host');
+    expect(server.statusCalls, 0, reason: 'no GET /api/status to a Nous host');
+    expect(server.otherCalls, 0, reason: 'no request of any kind to a Nous host');
     expect(clock.t, start, reason: 'no 3-minute wait for a host never probed');
     expect(find.text('El servidor no termina de arrancar.'), findsNothing);
     expect(find.textContaining('Nous Cloud'), findsOneWidget);

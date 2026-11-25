@@ -810,6 +810,16 @@ class KanbanClient {
     return headers['X-Hermes-Session-Token'] ?? '';
   }
 
+  /// The socket URI [events] opens. Tests use this so the path prefix is the
+  /// one [DashboardClient.lazy] stored, not a URL built beside the client.
+  @visibleForTesting
+  Uri eventsUriForTest({
+    int since = 0,
+    String? ticket,
+    String token = '',
+    String? board,
+  }) => _eventsUri(since: since, ticket: ticket, token: token, board: board);
+
   Uri _eventsUri({
     required int since,
     String? ticket,

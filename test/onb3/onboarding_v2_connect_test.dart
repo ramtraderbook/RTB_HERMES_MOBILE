@@ -272,14 +272,21 @@ void main() {
     );
   });
 
-  testWidgets('http on a private network needs the existing consent', (
+  testWidgets('http on a private network is refused and nothing is sent', (
     tester,
   ) async {
-    final manager = await _open(tester, _link('http://192.168.1.50:9119'));
-    final consent = find.byKey(const ValueKey('pairing-http-consent'));
-    expect(consent, findsOneWidget);
-    await _tap(tester, 'onboarding-confirm');
-    expect(find.byKey(const ValueKey('onboarding-confirm')), findsOneWidget);
+    final counting = _CountingOverrides();
+    late ConnectionManager manager;
+    await HttpOverrides.runWithHttpOverrides(() async {
+      manager = await _open(tester, _link('http://192.168.1.50:9119'));
+      expect(find.byKey(const ValueKey('pairing-http-consent')), findsNothing);
+      expect(
+        find.text(onboardingStrings(tester).rtbPrivateHttpRefused),
+        findsOneWidget,
+      );
+      await _tap(tester, 'onboarding-confirm');
+    }, counting);
+    expect(counting.requests, 0);
     expect(manager.getConnections(), isEmpty);
   });
 

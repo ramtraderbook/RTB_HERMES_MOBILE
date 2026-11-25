@@ -158,7 +158,7 @@ void main() {
     }, fixedSizeText: _fixedSizeDockLabels);
   });
 
-  testWidgets('onboarding remains usable at 200 percent on a compact phone', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
+  testWidgets('onboarding remains usable at 200 percent on a compact phone', (
     tester,
   ) async {
     useA11yPhoneView(tester);
@@ -174,8 +174,7 @@ void main() {
       tester,
       {
         'welcome': find.text('Connect an agent'),
-        // The three ways in, as cards.
-        'nous': find.text('Nous Portal account'),
+        // Offered ways follow ConnectWayCards.order. Nous is off in this build.
         'server': find.text('Manual dashboard'),
         'scan': find.text('Scan a code or find my server'),
         'pairing': find.text('Pair with a setup command'),

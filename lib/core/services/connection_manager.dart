@@ -2266,10 +2266,27 @@ class DashboardClient {
 
   String get baseUrl => _baseUrl;
 
+  /// Origin plus a saved path prefix. An empty prefix stays at the root.
+  static String _baseWithPrefix({
+    required bool useHttps,
+    required String host,
+    required int port,
+    required String pathPrefix,
+  }) {
+    var prefix = pathPrefix.trim();
+    if (prefix == '/') prefix = '';
+    if (prefix.length > 1 && prefix.endsWith('/')) {
+      prefix = prefix.substring(0, prefix.length - 1);
+    }
+    if (prefix.isNotEmpty && !prefix.startsWith('/')) prefix = '/$prefix';
+    return '${useHttps ? 'https' : 'http'}://$host:$port$prefix';
+  }
+
   DashboardClient({
     required String host,
     int port = 9119,
     bool useHttps = false,
+    String pathPrefix = '',
     String? manualToken,
     String? basicUser,
     String? basicPass,
@@ -2277,7 +2294,12 @@ class DashboardClient {
     @visibleForTesting DateTime Function()? nowOverride,
     @visibleForTesting bool? simpleConnectOverride,
   }) : _baseUrl = TransportPrivacy.requireAllowed(
-         '${useHttps ? 'https' : 'http'}://$host:$port',
+         _baseWithPrefix(
+           useHttps: useHttps,
+           host: host,
+           port: port,
+           pathPrefix: pathPrefix,
+         ),
        ),
        _manualToken = manualToken,
        _basicUser = basicUser,
@@ -2301,6 +2323,7 @@ class DashboardClient {
       host: conn.dashboardHost,
       port: conn.dashboardPort,
       useHttps: conn.dashboardUseHttps,
+      pathPrefix: conn.dashboardBasePath,
       httpClientOverride: httpClientOverride,
     );
     client._nativeOwner = conn.id;
@@ -2390,6 +2413,7 @@ class DashboardClient {
       host: conn.dashboardHost,
       port: conn.dashboardPort,
       useHttps: conn.dashboardUseHttps,
+      pathPrefix: conn.dashboardBasePath,
       manualToken: conn.dashboardAuthMode == AuthMode.sessionToken
           ? secrets?.sessionToken
           : null,

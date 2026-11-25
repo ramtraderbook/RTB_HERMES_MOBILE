@@ -44,11 +44,12 @@ void main() {
           await t.pump(const Duration(seconds: 2));
           expect(find.byKey(const ValueKey('qr-help-panel')), findsOne);
         },
-        'confirm with password and consent': (t) async {
+        'confirm with password, private HTTP refused': (t) async {
           await openOnboarding(t, size: small, scale: scale, theme: theme);
           await scan(t, lanNoPassword);
           expect(find.byKey(const ValueKey('onb3-password')), findsOne);
-          expect(find.byKey(const ValueKey('pairing-http-consent')), findsOne);
+          expect(find.byKey(const ValueKey('pairing-http-consent')), findsNothing);
+          expect(find.byKey(const ValueKey('pairing-http-refused')), findsOne);
         },
         'connect by hand, cleartext refused': (t) async {
           await openOnboarding(t, size: small, scale: scale, theme: theme);

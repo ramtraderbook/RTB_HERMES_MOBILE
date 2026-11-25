@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/screens/onboarding/manual_connect_page.dart';
 import 'package:hermes_android/core/screens/onboarding/onboarding_motion.dart';
+import 'package:hermes_android/core/screens/onboarding/onboarding_widgets.dart';
 
 import '../support/onboarding_fakes.dart';
 import 'onb5_support.dart';
@@ -138,19 +139,19 @@ void main() {
     },
   );
 
-  testWidgets('confirmation: password and consent rise; success: the actions '
-      'come after the content', (tester) async {
+  testWidgets('confirmation: the password rises; private HTTP is refused', (
+    tester,
+  ) async {
     await openOnboarding(tester, motion: true);
     await scan(tester, lanNoPassword, motion: true);
     await pumpUntil(tester, find.byKey(const ValueKey('onb3-password')));
     await _ms(tester, 400);
     final password = find.byKey(const ValueKey('onb3-password'));
-    final consent = find.byKey(const ValueKey('pairing-http-consent'));
     expect(riseOf(tester, password), lessThan(1));
-    expect(riseOf(tester, consent), lessThan(riseOf(tester, password)));
+    expect(find.byKey(const ValueKey('pairing-http-consent')), findsNothing);
     await tester.pump(const Duration(seconds: 2));
     expect(riseOf(tester, password), 1);
-    expect(riseOf(tester, consent), 1);
+    expect(find.byKey(const ValueKey('pairing-http-refused')), findsOneWidget);
   });
 
   testWidgets('success: Open chat / Go home wait for the rows', (tester) async {
@@ -197,9 +198,12 @@ void main() {
       await tester.pump(const Duration(seconds: 2));
       detect!(lanNoPassword);
       await pumpUntil(tester, find.byKey(const ValueKey('onb3-password')));
-      for (final k in ['onb3-password', 'pairing-http-consent']) {
-        expect(riseOf(tester, find.byKey(ValueKey(k))), 1, reason: k);
-      }
+      expect(
+        riseOf(tester, find.byKey(const ValueKey('onb3-password'))),
+        1,
+      );
+      expect(find.byKey(const ValueKey('pairing-http-consent')), findsNothing);
+      expect(find.byKey(const ValueKey('pairing-http-refused')), findsOneWidget);
     });
 
     testWidgets('the camera panel', (tester) async {
@@ -216,20 +220,19 @@ void main() {
       expect(tester.getRect(panel).top, closeTo(first, 0.5));
     });
 
-    testWidgets('the consent has no animation to wait for', (tester) async {
+    testWidgets('private HTTP shows a refusal and no consent to wait for', (
+      tester,
+    ) async {
       await openOnboarding(tester);
       await scan(tester, lanNoPassword);
-      await tapOnboarding(tester, 'pairing-http-consent');
-      expect(find.byType(AnimatedContainer), findsWidgets);
-      final box = tester.widget<AnimatedContainer>(
-        find
-            .descendant(
-              of: find.byKey(const ValueKey('pairing-http-consent')),
-              matching: find.byType(AnimatedContainer),
-            )
-            .first,
+      expect(find.byKey(const ValueKey('pairing-http-consent')), findsNothing);
+      expect(find.byKey(const ValueKey('pairing-http-refused')), findsOneWidget);
+      expect(
+        tester
+            .widget<OnbPrimary>(find.byKey(const ValueKey('onboarding-confirm')))
+            .onTap,
+        isNull,
       );
-      expect(box.duration, Duration.zero);
     });
   });
 }

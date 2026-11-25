@@ -27,6 +27,7 @@ import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/services/profile_pet_service.dart';
 import 'package:hermes_android/core/services/profile_pet_visual_adapter.dart';
 import 'package:hermes_android/core/services/tui_gateway_client.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -506,7 +507,7 @@ void main() {
       expect(pets.selected, isEmpty);
     });
 
-    testWidgets('a list that did not load says so, with a retry', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
+    testWidgets('a list that did not load says so, with a retry', (
       tester,
     ) async {
       final pets = _Pets(galleryFails: 1);
@@ -519,7 +520,7 @@ void main() {
       expect(find.text('No se pudo cargar la lista.'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('profile-editor-petdex')),
-        findsOneWidget,
+        rtbAllowPetdexRemote ? findsOneWidget : findsNothing,
       );
       await _tapVisible(tester, const ValueKey('profile-editor-pets-retry'));
       expect(pets.galleryCalls, 2);

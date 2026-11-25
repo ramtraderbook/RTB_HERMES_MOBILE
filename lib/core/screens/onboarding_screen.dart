@@ -164,7 +164,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   /// the welcome keeps it; it goes with this screen unless the caller owns
   /// it.
   late final ConnectDraft _connectDraft = widget.connectDraft ?? ConnectDraft();
-  bool _consent = false;
+
   bool _busy = false;
   String Function(Strings)? _issue;
   VoidCallback? _retry;
@@ -459,7 +459,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _v2 = null;
     _updating = null;
     _where = suggestInstanceKind(link.host);
-    _consent = false;
     _duplicate = duplicate;
     _fromScan = fromScan || _step == _Step.scan;
     if (_fromScan && !_reduced) _pulse.forward(from: 0);
@@ -481,7 +480,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _v2Pass.clear();
     _v2Rejected = false;
     _where = _updating?.kind ?? suggestInstanceKind(draft.host);
-    _consent = false;
     _duplicate = duplicate;
     _fromScan = fromScan || _step == _Step.scan;
     if (_fromScan && !_reduced) _pulse.forward(from: 0);
@@ -535,7 +533,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       _showIssue((s) => s.commonCleartextPublic, _goScan);
       return;
     }
-    if (_needsConsent(draft) && !_consent) return;
+    // Private-network HTTP has no consent path: nothing is sent.
+    if (_needsConsent(draft)) {
+      _showIssue((s) => s.rtbPrivateHttpRefused, _goScan);
+      return;
+    }
     _busy = true;
     setState(() {
       _checks = [OnbCheck.spin, OnbCheck.wait, OnbCheck.wait];
@@ -549,7 +551,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         draft,
         link.user,
         secret,
-        _consent,
+        false,
       );
       if (connection == null) return;
       await _signedIn(connection);
@@ -674,8 +676,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     unawaited(_openWhenReady());
   }
 
-  bool _needsConsent(SavedConnection connection) =>
-      needsCleartextConsent(connection.effectiveDashboardUrl);
+  /// Private-network HTTP (not loopback). RTB refuses it: no checkbox, nothing
+  /// leaves the phone. HTTPS/WSS and http://127.0.0.1|localhost stay allowed.
+  bool _needsConsent(SavedConnection connection) {
+    final url = connection.effectiveDashboardUrl;
+    if (TransportPrivacy.isRtbAllowed(url)) return false;
+    return TransportPrivacy.classify(url) ==
+        TransportPrivacyClass.privateCleartext;
+  }
 
   MobileOAuthLogin? _browserLogin;
 
@@ -879,7 +887,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final link = _link;
     if (_busy || link == null) return;
     final draft = _draft(link);
-    if (link.hasDashboardLogin && _needsConsent(draft) && !_consent) return;
+    if (link.hasDashboardLogin && _needsConsent(draft)) {
+      _showIssue((s) => s.rtbPrivateHttpRefused, _goScan);
+      return;
+    }
     // Validate both destinations before either credential can leave.
     if (TransportPrivacy.classify(draft.gatewayUrl) ==
             TransportPrivacyClass.publicCleartext ||
@@ -2239,13 +2250,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         ),
         if (needsField) ..._v2PasswordField(s, onbBody(c)),
         if (needsConsent)
-          RiseIn(
-            delay: const Duration(milliseconds: 280),
-            child: OnbConsent(
-              key: const ValueKey('pairing-http-consent'),
-              value: _consent,
-              label: s.dashboardSetupCredentialConsent,
-              onChanged: (v) => setState(() => _consent = v),
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              s.rtbPrivateHttpRefused,
+              key: const ValueKey('pairing-http-refused'),
+              textAlign: TextAlign.center,
+              style: onbBody(c).copyWith(color: c.error),
             ),
           ),
         const Expanded(child: SizedBox(height: 24)),
@@ -2255,8 +2266,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           key: const ValueKey('onboarding-confirm'),
           label: s.o2Connect,
           onTap:
-              (needsConsent && !_consent) ||
-                  (needsField && _v2Pass.text.isEmpty)
+              needsConsent || (needsField && _v2Pass.text.isEmpty)
               ? null
               : (v2 == null ? _connect : _connectV2),
         ),

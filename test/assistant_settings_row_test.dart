@@ -11,6 +11,11 @@ Widget host(Widget child) => MaterialApp(
 );
 
 void main() {
+  test('RTB voice settings do not offer the device assistant group', () {
+    expect(rtbShowsDeviceAssistantSettings(true), isFalse);
+    expect(rtbShowsDeviceAssistantSettings(false), isFalse);
+  });
+
   testWidgets('shows nothing when the native side does not say', (t) async {
     await t.pumpWidget(
       host(

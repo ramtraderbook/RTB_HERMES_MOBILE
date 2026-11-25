@@ -1,5 +1,4 @@
 import 'package:hermes_android/core/design/hicons.dart';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 
@@ -38,7 +37,6 @@ class _DashboardPasswordScreenState extends State<DashboardPasswordScreen> {
   final _user = TextEditingController();
   final _password = TextEditingController();
   bool _busy = false;
-  bool _consent = false;
   bool _loading = true;
   String Function(Strings)? _error;
 
@@ -76,22 +74,20 @@ class _DashboardPasswordScreenState extends State<DashboardPasswordScreen> {
     super.dispose();
   }
 
+  /// Private-network HTTP. No consent path: verify must not send credentials.
+  /// Loopback and HTTPS stay allowed.
   bool get _requiresConsent {
     final url = widget.connection.effectiveDashboardUrl;
-    if (TransportPrivacy.classify(url) !=
-        TransportPrivacyClass.privateCleartext) {
-      return false;
-    }
-    final host = Uri.tryParse(url)?.host ?? '';
-    return host != 'localhost' &&
-        !(InternetAddress.tryParse(host)?.isLoopback ?? false);
+    if (TransportPrivacy.isRtbAllowed(url)) return false;
+    return TransportPrivacy.classify(url) ==
+        TransportPrivacyClass.privateCleartext;
   }
 
   bool get _valid =>
       mounted && widget.authorityCurrent() && !widget.connection.readOnly;
 
   Future<void> _verifyAndSave() async {
-    if (_busy || !_valid || (_requiresConsent && !_consent)) return;
+    if (_busy || !_valid || _requiresConsent) return;
     final user = _user.text.trim();
     final password = _password.text;
     if (user.isEmpty || password.isEmpty) return;
@@ -198,15 +194,13 @@ class _DashboardPasswordScreenState extends State<DashboardPasswordScreen> {
             onChanged: (_) => setState(() {}),
           ),
           if (_requiresConsent)
-            CheckboxListTile(
-              key: const ValueKey('dashboard-password-http-consent'),
-              contentPadding: EdgeInsets.zero,
-              controlAffinity: ListTileControlAffinity.leading,
-              value: _consent,
-              title: Text(s.dashboardSetupCredentialConsent),
-              onChanged: _busy
-                  ? null
-                  : (v) => setState(() => _consent = v == true),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: HermesSpace.x4),
+              child: Text(
+                s.rtbPrivateHttpRefused,
+                key: const ValueKey('dashboard-password-http-refused'),
+                style: HermesType.text.copyWith(color: colors.error),
+              ),
             ),
           if (_error != null || blocked)
             Padding(
@@ -231,7 +225,7 @@ class _DashboardPasswordScreenState extends State<DashboardPasswordScreen> {
                     !_valid ||
                     _password.text.isEmpty ||
                     _user.text.trim().isEmpty ||
-                    (_requiresConsent && !_consent)
+                    _requiresConsent
                 ? null
                 : _verifyAndSave,
           ),

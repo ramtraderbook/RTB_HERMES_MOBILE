@@ -456,7 +456,7 @@ void main() {
     );
 
     testWidgets(
-      '$language: private HTTP credentials require explicit consent',
+      '$language: private HTTP credentials are refused and nothing is sent',
       (tester) async {
         final manager = await onboardingManager();
         final diagnostics = OnboardingDiagnostics();
@@ -487,9 +487,17 @@ void main() {
           isNull,
         );
         expect(diagnostics.calls, 0);
-        await tapOnboarding(tester, 'pairing-http-consent');
+        expect(
+          find.byKey(const ValueKey('pairing-http-consent')),
+          findsNothing,
+        );
+        expect(
+          find.text(onboardingStrings(tester).rtbPrivateHttpRefused),
+          findsOneWidget,
+        );
         await tapOnboarding(tester, 'onboarding-confirm');
-        expect(diagnostics.calls, 1);
+        expect(diagnostics.calls, 0);
+        expect(manager.getConnections(), isEmpty);
       },
     );
 
