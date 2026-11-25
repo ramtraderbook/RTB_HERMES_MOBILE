@@ -1,5 +1,7 @@
 # Production inventory
 
+> **F0 snapshot (2026-11-24).** Sections below describe the host before F2; current Dashboard exposure is in the change log at the end.
+
 Read-only snapshot collected 2026-11-24; not a health guarantee. Evidence: F0 production process, scheduler, configuration and socket observations; source contracts cited below. No production commands were run for this document.
 
 ## Host and services (§3.2.1)

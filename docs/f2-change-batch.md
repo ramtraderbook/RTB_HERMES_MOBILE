@@ -1,6 +1,6 @@
 # F2 production change batch — private HTTPS Dashboard via Tailscale Serve
 
-Status: **executed 2026-11-25 (UTC 03:45)** after a single owner approval ("Aprobar y ejecutar ahora"). All verification checks passed; rollback remains available from the backup below.
+Status: **executed 2026-11-25 (UTC 03:45)** after a single owner approval ("Aprobar y ejecutar ahora"). The batch's own checks passed. Spec coverage is partial: CON-02 covers unauthenticated and cleartext rejection only (no invalid-TLS probe yet); PROD-01 covered the gateway, Telegram, Discord and Engram but not RTB-Flow or a stable RTB-MT5 process; CON-01 and CON-03..05 need the owner's phone. See "Open follow-ups".
 Scope: the standalone Hermes Dashboard only. The Hermes gateway (Telegram, Discord, cron, sessions) is **not** restarted or reconfigured.
 
 ## Current state (C0 diagnostics, read-only)
@@ -45,11 +45,19 @@ Scope: the standalone Hermes Dashboard only. The Hermes gateway (Telegram, Disco
 
 ## Execution record
 
-- **Run 1** (backup `%USERPROFILE%\.rtb-backups2-20261125T034355Z`): 8/9 checks passed; the RTB process check failed because `terminal64` (RTB-MT5 runs) starts and exits every 10-30 s on its own (Security log exit events continued after the batch). The script **rolled back automatically** and the rollback was verified (old bind back, gateway unchanged, Serve empty, files restored by SHA-256).
-- **Run 2** (backup `%USERPROFILE%\.rtb-backups2-20261125T034529Z`, 7 files + SHA256SUMS, owner-only ACL): all checks passed —
+- **Run 1** (backup `%USERPROFILE%\.rtb-backups\f2-20261125T034355Z`): 8/9 checks passed; the RTB process check failed because `terminal64` (RTB-MT5 runs) starts and exits every 10-30 s on its own (Security log exit events continued after the batch). The script **rolled back automatically** and the rollback was verified (old bind back, gateway unchanged, Serve empty, files restored by SHA-256).
+- **Run 2** (backup `%USERPROFILE%\.rtb-backups\f2-20261125T034529Z`, 7 files + `SHA256SUMS.json`; the owner-only ACL silently failed during the run and was fixed and verified afterwards (protected DACL, single FullControl rule for the owner)): all checks passed —
   - 9120 listens only on `127.0.0.1`; `http://<tailscale-ip>:9120` refused (no response);
   - `https://<host>.<tailnet>.ts.net`: `/api/status` 200; `/api/profiles`, `/api/sessions`, `/api/config` 401; `/api/ws` 403 without credentials (CON-02);
   - gateway PID unchanged, Telegram and Discord `connected`; Engram `/health` 200 (PROD-01);
   - only the dashboard process tree was stopped (old chain gone, new launcher + interpreter + listener running).
 - Tailscale Serve: one route `https://<host>.<tailnet>.ts.net (tailnet only) / -> http://127.0.0.1:9120`; Funnel off.
 - Lesson: compare only long-lived services in PROD-01; `terminal64` is cyclic and must be reported, not compared.
+
+## Open follow-ups (Judgment Day F2)
+
+- Script hardening: roll back on any exception after the backup, detect and repair its own half-applied state, fail on a non-zero Serve `off`/`icacls`/`taskkill`/task start, structured dashboard-process matching.
+- PROD-01: compare an RTB-Flow keepalive task and a stable RTB-MT5 parent; keep `terminal64` informational; fail on missing platform states.
+- Launcher guard (production change, needs approval): refuse to start the loopback dashboard unless `dashboard.public_url` is a non-loopback HTTPS URL, and remove the Serve route on refusal, so a lost key can never publish an ungated dashboard.
+- §19 full backup (sessions, native memory, cron, Kanban; SQLite-consistent copies) with an off-path restore drill before the next production edit. Encrypted credentials are backed up by the owner, never by an agent.
+- CON-01/03/04/05 on the owner's device; invalid-TLS probe for CON-02; Tailscale grant limited to the owner's device (recorded without node names).
