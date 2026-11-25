@@ -87,15 +87,14 @@ class TransportPrivacy {
     return rtbAllowCleartext || isLoopback(url);
   }
 
-  /// True when the URL's host is 127.0.0.0/8, ::1 or localhost.
+  /// True when the URL's host is 127.0.0.1 or localhost: exactly the hosts the
+  /// release network security config lets through in cleartext (SSH tunnels
+  /// bind 127.0.0.1).
   static bool isLoopback(String url) {
     var raw = url.trim();
     if (!raw.contains('://')) raw = 'http://$raw';
     final host = (Uri.tryParse(raw)?.host ?? '').toLowerCase();
-    if (host == 'localhost' || host == '::1' || host == '[::1]') return true;
-    final parts = host.split('.');
-    return parts.length == 4 && parts[0] == '127' &&
-        parts.every((p) => int.tryParse(p) != null);
+    return host == 'localhost' || host == '127.0.0.1';
   }
 
   /// Whether credentials may be sent to [url] with nobody at the keyboard (a

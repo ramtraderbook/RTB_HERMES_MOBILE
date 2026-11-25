@@ -16,15 +16,16 @@ void main() {
       );
     });
 
-    test('cleartext only to loopback (SSH tunnel)', () {
+    test('cleartext only to 127.0.0.1/localhost (matches release NSC)', () {
       for (final url in [
         'http://127.0.0.1:9119',
-        'http://127.0.0.5:8642',
         'http://localhost:9119',
         'ws://127.0.0.1:9119/api/ws',
-        'http://[::1]:9119',
       ]) {
         expect(TransportPrivacy.isRtbAllowed(url), isTrue, reason: url);
+      }
+      for (final url in ['http://127.0.0.5:8642', 'http://[::1]:9119']) {
+        expect(TransportPrivacy.isRtbAllowed(url), isFalse, reason: url);
       }
     });
 

@@ -82,7 +82,7 @@ def sqlite_copy(src, dst):
 
 
 OWNER_ONLY_PS = r"""
-$p = $args[0]
+$p = $env:RTB_ACL_PATH  # via the environment: no re-parsing, spaces are safe
 $me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
 $acl = New-Object System.Security.AccessControl.DirectorySecurity
 $acl.SetAccessRuleProtection($true, $false)
@@ -102,8 +102,9 @@ def protect_owner_only(path):
         if os.stat(path).st_mode & 0o077:
             raise RuntimeError("backup root is not owner-only")
         return
-    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
-                        "& {" + OWNER_ONLY_PS + "}", str(path)], capture_output=True, text=True)
+    env = dict(os.environ, RTB_ACL_PATH=str(path))
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command", OWNER_ONLY_PS],
+                       capture_output=True, text=True, env=env)
     if r.returncode != 0 or r.stdout.strip().splitlines()[-1:] != ["OWNER-ONLY"]:
         raise RuntimeError("backup root ACL could not be made owner-only")
 

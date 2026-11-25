@@ -73,7 +73,8 @@ class OwnerOnlyAclTest(unittest.TestCase):
     def test_drops_explicit_grants_to_others(self):
         import subprocess
         with tempfile.TemporaryDirectory() as tmp:
-            d = Path(tmp) / "bk"
+            d = Path(tmp) / "with space" / "bk"  # JD-C-006 regression: spaces
+            d.parent.mkdir()
             d.mkdir()
             subprocess.run(["icacls", str(d), "/grant", "*S-1-1-0:(OI)(CI)R"], capture_output=True, check=True)
             hb.protect_owner_only(d)

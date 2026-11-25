@@ -145,7 +145,7 @@ class ManualConnectPage extends StatefulWidget {
   State<ManualConnectPage> createState() => _ManualConnectPageState();
 }
 
-enum _Check { idle, checking, found, unreachable, publicHttp }
+enum _Check { idle, checking, found, unreachable, publicHttp, nousBlocked }
 
 /// Reads a copied Nous Cloud address out of free text.
 abstract final class ManualConnectPageHosts {
@@ -351,6 +351,7 @@ class _ManualConnectPageState extends State<ManualConnectPage>
       (rtbAllowNousCloud || !_nousHost) &&
       TransportPrivacy.isRtbAllowed(_url!) &&
       _check != _Check.publicHttp &&
+      _check != _Check.nousBlocked &&
       _signInReady &&
       (!_consentNeeded || _consent) &&
       !_busy;
@@ -393,8 +394,12 @@ class _ManualConnectPageState extends State<ManualConnectPage>
       setState(() => _check = _Check.idle);
       return;
     }
-    if ((!rtbAllowNousCloud && isNousCloudHost(target.host)) ||
-        !TransportPrivacy.isRtbAllowed(target.url) || target.publicCleartext) {
+    if (!rtbAllowNousCloud && isNousCloudHost(target.host)) {
+      // RTB policy: Nous Cloud is disabled; nothing is sent to it.
+      setState(() => _check = _Check.nousBlocked);
+      return;
+    }
+    if (!TransportPrivacy.isRtbAllowed(target.url) || target.publicCleartext) {
       // Nothing to ask: cleartext to a public host never leaves the phone.
       setState(() => _check = _Check.publicHttp);
       return;
@@ -1022,7 +1027,11 @@ class _ManualConnectPageState extends State<ManualConnectPage>
     final c = Theme.of(context).hermes;
     // Through the Nous door a Nous Cloud address is named as such; the
     // reachability check still runs for any other address.
-    final status = _nous && _nousHost && _check != _Check.publicHttp
+    final status =
+        _nous &&
+            _nousHost &&
+            _check != _Check.publicHttp &&
+            _check != _Check.nousBlocked
         ? '✓ ${s.nacWayNousHostOk}'
         : switch (_check) {
             _Check.idle => null,
@@ -1030,6 +1039,7 @@ class _ManualConnectPageState extends State<ManualConnectPage>
             _Check.found => '✓ ${s.onb3Found}',
             _Check.unreachable => s.onb3Unreachable,
             _Check.publicHttp => s.commonCleartextPublic,
+            _Check.nousBlocked => s.rtbNousHostBlocked,
           };
     final tunnelError = _tunnelError;
     final error = tunnelError != null
