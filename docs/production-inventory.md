@@ -28,3 +28,7 @@ Investigate task result 75 and pending entry without processing it; check listen
 
 ## Commands deliberately not run and why
 Hermes CLI version/help/status/profile/memory can write logs, repair launchers or update caches. No update, setup, migration, restart or Tailscale Serve reset in read-only F0. Historical database was not opened. Earlier `engram serve --help` exited 1 without an observed process start.
+
+## Change log
+
+- 2026-11-25 F2: standalone Dashboard moved from `<tailscale-ip>:9120` (HTTP) to `127.0.0.1:9120` behind Tailscale Serve HTTPS (`https://<host>.<tailnet>.ts.net`, tailnet only) with `dashboard.public_url` keeping the sign-in gate; gateway untouched. Details and rollback: `docs/f2-change-batch.md`.
