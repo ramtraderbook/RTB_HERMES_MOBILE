@@ -10,13 +10,8 @@ import 'package:hermes_android/l10n/app_localizations.dart';
 import 'support/connection_editor_actions.dart';
 import 'support/onboarding_fakes.dart';
 
-const _unixSetup =
-    'curl -fsSL https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.sh | sh';
-const _windowsSetup =
-    '& ([scriptblock]::Create((irm '
-    'https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.ps1)))';
+const _unixSetup = 'hermes dashboard';
+const _windowsSetup = 'hermes dashboard';
 
 void main() {
   for (final language in ['es', 'en']) {
@@ -94,7 +89,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tapOnboarding(tester, 'onboarding-help');
-    expect(find.text('Instala Hermes'), findsOneWidget);
+    expect(find.text('Iniciar el Dashboard'), findsOneWidget); // RTB
     for (final n in ['1', '2', '3']) {
       expect(find.text(n), findsOneWidget);
     }
@@ -105,7 +100,7 @@ void main() {
     expect(find.byType(InstanceEditScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Instala Hermes'), findsOneWidget);
+    expect(find.text('Iniciar el Dashboard'), findsOneWidget); // RTB
     expect(manager.getConnections(), isEmpty);
     expect(tester.takeException(), isNull);
   });

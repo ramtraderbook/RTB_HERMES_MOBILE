@@ -116,29 +116,6 @@ void main() {
     return work;
   }
 
-  test(
-    'the recommended way is the old assistant taking back its own bridge',
-    () {
-      const raw = 'https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0';
-      const unix =
-          'curl -fsSL $raw/hermes-mobile-setup.sh | sh -s -- --retire-bridge';
-      expect(bridgeRetireCommand(BridgeHost.linux), unix);
-      expect(bridgeRetireCommand(BridgeHost.macos), unix);
-      expect(
-        bridgeRetireCommand(BridgeHost.windows),
-        '& ([scriptblock]::Create((irm $raw/hermes-mobile-setup.ps1))) '
-        '-RetireBridge',
-      );
-      for (final host in BridgeHost.values) {
-        final command = bridgeRetireCommand(host);
-        expect(command, isNot(contains('\n')));
-        expect(command, isNot(contains('sudo')));
-        // The flag is what keeps it from being a plain (re)install.
-        expect(command.toLowerCase(), matches(RegExp(r'retire-?bridge$')));
-      }
-    },
-  );
-
   test('the steps by hand name the bridge and nothing else it created', () {
     expect(bridgeRemovalCommands.keys, BridgeHost.values);
     expect(
@@ -204,60 +181,18 @@ void main() {
 
     expect(find.byKey(const ValueKey('bridge-removal-help')), findsOneWidget);
     expect(find.text('Quitar el bridge'), findsOneWidget);
-    expect(find.text(bridgeRetireCommand(BridgeHost.linux)), findsOneWidget);
-    expect(
-      find.text(
-        'Solo quita el bridge. Hermes y esta app siguen funcionando igual.',
-      ),
-      findsOneWidget,
-    );
-    // The steps by hand stay folded until asked for.
-    expect(
-      find.byKey(const ValueKey('bridge-removal-manual-command')),
-      findsNothing,
-    );
-    // Two things to tap in the sheet: copy, and "do it by hand". Nothing
-    // offers to remove it for you.
-    final sheet = find.byKey(const ValueKey('bridge-removal-help'));
-    expect(
-      find.descendant(
-        of: sheet,
-        matching: find.byWidgetPredicate((w) => w is TextButton),
-      ),
-      findsNWidgets(2),
-    );
-    expect(
-      find.descendant(
-        of: sheet,
-        matching: find.byWidgetPredicate(
-          (w) => w is FilledButton || w is ElevatedButton,
-        ),
-      ),
-      findsNothing,
-    );
-    await tester.tap(find.text('Copiar'));
-    await settle(tester);
-    expect(copied, bridgeRetireCommand(BridgeHost.linux));
-    expect(copied, endsWith('| sh -s -- --retire-bridge'));
-
+    // No remote script, no exposed manual command and no copy action yet.
+    expect(find.byKey(const ValueKey('bridge-removal-command')), findsNothing);
+    expect(find.byKey(const ValueKey('bridge-removal-manual-command')), findsNothing);
+    expect(find.text('Copiar'), findsNothing);
+    expect(find.textContaining('raw.githubusercontent.com'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('bridge-removal-macos')));
     await settle(tester);
-    expect(find.text(bridgeRetireCommand(BridgeHost.macos)), findsOneWidget);
-    expect(
-      find.text('Pégalo en la Terminal de ese ordenador.'),
-      findsOneWidget,
-    );
-
+    expect(find.byKey(const ValueKey('bridge-removal-command')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('bridge-removal-windows')));
     await settle(tester);
-    expect(find.text(bridgeRetireCommand(BridgeHost.windows)), findsOneWidget);
-    expect(find.text('Pégalo en PowerShell en ese ordenador.'), findsOneWidget);
-    await tester.tap(find.text('Copiar'));
-    await settle(tester);
-    expect(copied, bridgeRetireCommand(BridgeHost.windows));
-    expect(copied, endsWith(' -RetireBridge'));
+    expect(find.byKey(const ValueKey('bridge-removal-command')), findsNothing);
 
-    // By hand: the same system's own steps, as a second block to copy.
     await tester.ensureVisible(
       find.byKey(const ValueKey('bridge-removal-by-hand')),
     );
@@ -270,7 +205,8 @@ void main() {
       find.text(bridgeRemovalCommands[BridgeHost.windows]!),
       findsOneWidget,
     );
-    expect(find.text(bridgeRetireCommand(BridgeHost.windows)), findsOneWidget);
+    expect(find.text('Pégalo en PowerShell en ese ordenador.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('bridge-removal-command')), findsNothing);
     final manualCopy = find.descendant(
       of: find.byKey(const ValueKey('bridge-removal-manual-command')),
       matching: find.text('Copiar'),

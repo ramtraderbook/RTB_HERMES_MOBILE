@@ -37,10 +37,12 @@ void main() {
     expect(offenders, isEmpty);
   });
 
-  test('the old script is still named, once, where the bridge is removed', () {
+  // RTB: the remote retire script was removed too; the bridge help only
+  // shows the manual steps, so not even the allowed file names it.
+  test('the old script is no longer named, not even where the bridge is removed', () {
     final text = File(_allowedFile).readAsStringSync();
-    expect(text, contains('hermes-mobile-setup'));
-    expect(text, contains('--retire-bridge'));
+    expect(text, isNot(contains('hermes-mobile-setup')));
+    expect(text, isNot(contains('--retire-bridge')));
   });
 
   test('EN, ES and PT have exactly the same message keys', () {

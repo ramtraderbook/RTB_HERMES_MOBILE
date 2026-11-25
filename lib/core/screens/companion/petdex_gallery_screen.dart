@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../../utils/companion_error_copy.dart';
 import '../../../l10n/app_localizations.dart';
+import '../../../rtb/rtb_policy.dart';
 import '../../companion/data/companion_import_service.dart';
 import '../../companion/data/petdex_remote_service.dart';
 import '../../companion/state/companion_controller.dart';
@@ -111,6 +112,9 @@ class _PetdexGalleryScreenState extends State<PetdexGalleryScreen> {
   }
 
   Future<List<PetdexRemotePet>> _load() async {
+    // Enforce the policy even if a caller opens the gallery directly or
+    // supplies a catalogue service that does not enforce RTB policy itself.
+    if (!rtbAllowPetdexRemote) return const [];
     try {
       return await _service.fetchManifest();
     } catch (error) {

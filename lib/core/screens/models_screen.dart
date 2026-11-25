@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../rtb/rtb_policy.dart';
 import '../../main.dart';
 import '../services/active_profile_scope.dart';
 import '../services/connection_manager.dart';
@@ -467,6 +468,7 @@ class _ModelsScreenState extends State<ModelsScreen>
   }
 
   Future<void> _signInFromFreeTierNotice() async {
+    if (!rtbAllowNousCloud) return;
     await _ackFreeTierNotice();
     if (!mounted) return;
     await _signIn('Nous', 'nous');
@@ -1865,7 +1867,10 @@ class _ModelsScreenState extends State<ModelsScreen>
             onDevice: true,
           ),
       for (final account in _accounts ?? const <OAuthAccount>[])
-        if (!account.signedIn && account.canSignInHere && !out(account.id))
+        if (!account.signedIn &&
+            account.canSignInHere &&
+            (rtbAllowNousCloud || !account.isNous) &&
+            !out(account.id))
           (
             name: account.name,
             account: account,
@@ -1913,6 +1918,7 @@ class _ModelsScreenState extends State<ModelsScreen>
   /// The Nous Portal card to offer at the top: the server lists it, it is
   /// not signed in with an account and the profile has not taken it out.
   OAuthAccount? _nousOffer(List<OAuthAccount>? accounts) {
+    if (!rtbAllowNousCloud) return null;
     for (final account in accounts ?? const <OAuthAccount>[]) {
       if (account.isNous &&
           (!account.signedIn || account.expiredAt(DateTime.now())) &&
@@ -1955,10 +1961,12 @@ class _ModelsScreenState extends State<ModelsScreen>
           child: HermesNoticeCard(
             noticeKey: const ValueKey('models-free-tier-notice'),
             message: s.mdlFreeTierNotice(_freeTierStatus!.label),
-            action: HermesNoticeAction(
-              label: s.mdlFreeTierSignIn,
-              onPressed: () => unawaited(_signInFromFreeTierNotice()),
-            ),
+            action: rtbAllowNousCloud
+                ? HermesNoticeAction(
+                    label: s.mdlFreeTierSignIn,
+                    onPressed: () => unawaited(_signInFromFreeTierNotice()),
+                  )
+                : null,
             showDismiss: true,
             dismissLabel: s.mdlFreeTierDismiss,
             onDismissed: () => unawaited(_ackFreeTierNotice()),

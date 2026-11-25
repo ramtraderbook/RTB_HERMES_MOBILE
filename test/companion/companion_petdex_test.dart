@@ -43,13 +43,9 @@ Future<CompanionController> _controller() async {
 /// Launcher espía: registra la URL solicitada y NO realiza ninguna red/descarga.
 class _SpyLauncher {
   int calls = 0;
-  Uri? lastUri;
-  bool result;
-  _SpyLauncher({this.result = true});
   Future<bool> call(Uri uri) async {
     calls++;
-    lastUri = uri;
-    return result;
+    return true;
   }
 }
 
@@ -82,59 +78,16 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('la fila "Ver Petdex" está presente', (tester) async {
-    final c = await _controller();
-    await _pump(tester, c, launcher: _SpyLauncher(), verified: false);
-    expect(find.text('Ver Petdex'), findsOneWidget);
-  });
-
-  testWidgets('sin verificar: pulsar NO abre nada y avisa de pendiente', (
-    tester,
-  ) async {
-    final c = await _controller();
-    final spy = _SpyLauncher();
-    await _pump(tester, c, launcher: spy, verified: false);
-
-    await tester.tap(find.text('Ver Petdex'));
-    await tester.pump();
-
-    // No se solicitó abrir ninguna URL → 0 aperturas, 0 red, 0 descarga.
-    expect(spy.calls, 0);
-    expect(
-      find.text('Enlace de Petdex pendiente de verificación.'),
-      findsOneWidget,
-    );
-  });
-
-  testWidgets('verificada: pulsar solicita abrir exactamente kPetdexUrl', (
-    tester,
-  ) async {
-    final c = await _controller();
-    final spy = _SpyLauncher(result: true);
-    await _pump(tester, c, launcher: spy, verified: true);
-
-    await tester.tap(find.text('Ver Petdex'));
-    await tester.pump();
-
-    expect(spy.calls, 1);
-    expect(spy.lastUri.toString(), kPetdexUrl);
-    // Sin error: el launcher devolvió true.
-    expect(find.text('No se pudo abrir Petdex.'), findsNothing);
-  });
-
-  testWidgets('verificada: si la apertura falla, muestra aviso de error', (
-    tester,
-  ) async {
-    final c = await _controller();
-    final spy = _SpyLauncher(result: false);
-    await _pump(tester, c, launcher: spy, verified: true);
-
-    await tester.tap(find.text('Ver Petdex'));
-    await tester.pump();
-
-    expect(spy.calls, 1);
-    expect(find.text('No se pudo abrir Petdex.'), findsOneWidget);
-  });
+  for (final verified in [false, true]) {
+    testWidgets('RTB hides Petdex even when verified: $verified', (tester) async {
+      final c = await _controller();
+      final spy = _SpyLauncher();
+      await _pump(tester, c, launcher: spy, verified: verified);
+      expect(find.text('Ver Petdex'), findsNothing);
+      expect(find.text('Nimbus'), findsWidgets);
+      expect(spy.calls, 0);
+    });
+  }
 
   // Bloque 2: la verificación del 2026-06-25 confirmó la URL canónica y
   // habilitó el enlace externo (ver docs/PETDEX_CONTRACT.md).

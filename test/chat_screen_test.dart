@@ -46527,7 +46527,7 @@ void main() {
     testWidgets('the sign-in renews the chat gateway profile', (tester) async {
       final dashboard = fakeDashboard(
         providers: [
-          {'id': 'nous', 'name': 'Nous Portal', 'flow': 'device_code'},
+          {'id': 'xai-oauth', 'name': 'xAI Grok OAuth', 'flow': 'device_code'},
         ],
       );
       await failTurn(
@@ -46542,8 +46542,8 @@ void main() {
             'layer': 'auth',
             'code': 'auth_permanent',
             'retryable': false,
-            'provider': 'nous',
-            'provider_label': 'Nous Portal',
+            'provider': 'xai-oauth',
+            'provider_label': 'xAI Grok OAuth',
             'auth_kind': 'oauth',
           },
         },
@@ -46555,7 +46555,7 @@ void main() {
       expect(dashboard.calls.first, 'GET /api/providers/oauth?profile=bot-ana');
       expect(
         dashboard.calls,
-        contains('POST /api/providers/oauth/nous/start?profile=bot-ana'),
+        contains('POST /api/providers/oauth/xai-oauth/start?profile=bot-ana'),
       );
       await tester.tap(find.byIcon(HIcons.close));
       await tester.pump(const Duration(milliseconds: 400));

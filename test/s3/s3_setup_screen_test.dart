@@ -132,7 +132,7 @@ void main() {
   });
 
   testWidgets(
-    'while waiting: starting copy in EN and ES, cloud hint only on cloud',
+    'private Dashboard keeps localized waiting copy without a Nous hint',
     (tester) async {
       for (final (locale, title, wait, hint, url) in [
         (
@@ -147,7 +147,7 @@ void main() {
           'Tu Hermes está arrancando…',
           'Esperando hasta 3 minutos. Puedes seguir usando Console.',
           'Si sigue así, mira el estado en el Portal de Nous.',
-          'https://demo-0000.agents.nousresearch.com',
+          'http://127.0.0.1:19119',
         ),
       ]) {
         final gate = Completer<void>();
@@ -160,7 +160,7 @@ void main() {
         expect(find.text(wait), findsOneWidget, reason: locale);
         expect(
           find.text(hint),
-          locale == 'es' ? findsOneWidget : findsNothing,
+          findsNothing,
           reason: locale,
         );
         expect(find.byKey(_retry), findsNothing, reason: 'no manual retry yet');
@@ -200,19 +200,25 @@ void main() {
     },
   );
 
-  testWidgets('Spanish copy and the cloud hint', (tester) async {
+  testWidgets('saved Nous Cloud host stops at once and points to a private Dashboard', (tester) async {
     final server = _Server(status: (_) => 503, health: (_) => 503);
+    final clock = _Clock();
+    final start = clock.t;
     await _pump(
       tester,
       server,
-      _Clock(),
+      clock,
       locale: 'es',
       url: 'https://demo-0000.agents.nousresearch.com',
     );
-    expect(find.text('El servidor no termina de arrancar.'), findsOneWidget);
+    expect(server.healthCalls, 0, reason: 'no probe to a disabled cloud host');
+    expect(clock.t, start, reason: 'no 3-minute wait for a host never probed');
+    expect(find.text('El servidor no termina de arrancar.'), findsNothing);
+    expect(find.textContaining('Nous Cloud'), findsOneWidget);
+    expect(find.textContaining('Tailscale Serve'), findsOneWidget);
     expect(
       find.text('Si sigue así, mira el estado en el Portal de Nous.'),
-      findsOneWidget,
+      findsNothing,
     );
   });
 

@@ -18,13 +18,8 @@ import 'package:hermes_android/l10n/app_localizations.dart';
 
 import '../support/onboarding_fakes.dart';
 
-const _unix =
-    'curl -fsSL https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.sh | sh';
-const _windows =
-    '& ([scriptblock]::Create((irm '
-    'https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.ps1)))';
+const _unix = 'hermes dashboard';
+const _windows = 'hermes dashboard';
 
 ValueChanged<bool>? _permission;
 Widget _camera(ValueChanged<String> _, ValueChanged<bool> permission) {
@@ -93,7 +88,7 @@ void main() {
     ) async {
       final s = await _welcome(tester, language);
       await tapOnboarding(tester, 'onboarding-help');
-      expect(find.text(s.onb4HelpTitle), findsOneWidget);
+      expect(find.text(s.rtbDashboardStartTitle), findsOneWidget);
       expect(find.byType(QrScanView), findsNothing);
     });
 
@@ -139,7 +134,7 @@ void main() {
       final s = await _welcome(tester, language);
       await tapOnboarding(tester, 'onboarding-scan');
       expect(find.text(s.onb4NoCodeTitle), findsOneWidget);
-      expect(find.text(s.onb4NoCodeBody), findsOneWidget);
+      expect(find.text(s.rtbDashboardPrivateHttps), findsOneWidget);
       String shown() =>
           tester.widget<OnbCodeBlock>(find.byType(OnbCodeBlock)).command;
       expect(shown(), _unix);

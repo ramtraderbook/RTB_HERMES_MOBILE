@@ -5,10 +5,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/screens/onboarding/onboarding_widgets.dart';
-import 'package:hermes_android/core/services/hermes_setup_commands.dart';
-import 'package:hermes_android/core/services/official_dashboard_command.dart';
 
-final String _windows = dashboardSetupCommand(SetupHostSystem.windows);
+// Exercise the animation cap independently of the shorter RTB setup command.
+final String _longCommand = List.filled(20, 'fixture').join(' ');
 
 // The finished block is a SelectionArea; while typing the full text is only an
 // invisible spacer and the visible text is the typed prefix.
@@ -24,7 +23,7 @@ Future<void> _host(WidgetTester tester, {bool reduced = false}) =>
           data: MediaQuery.of(context).copyWith(disableAnimations: reduced),
           child: child!,
         ),
-        home: Scaffold(body: OnbCodeBlock(command: _windows)),
+        home: Scaffold(body: OnbCodeBlock(command: _longCommand)),
       ),
     );
 
@@ -32,7 +31,7 @@ void main() {
   testWidgets('the longest command is complete at +600 ms, not before +300', (
     tester,
   ) async {
-    expect(_windows.length * 18, greaterThan(1200), reason: 'longest command');
+    expect(_longCommand.length * 18, greaterThan(1200), reason: 'longest command');
     await _host(tester);
     await tester.pump(const Duration(milliseconds: 300));
     expect(_done, findsNothing, reason: '+300 ms: still typing');

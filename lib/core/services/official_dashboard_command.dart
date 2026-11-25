@@ -29,38 +29,5 @@ const String kOfficialDashboardResetCommand =
     'hermes dashboard --stop\n'
     '$kOfficialDashboardCommand';
 
-/// The release of the setup scripts these lines download: a tag of
-/// xP3ta/hermes-setup, here and only here. Never a branch: a line a user
-/// pipes into a shell must keep fetching the script this version of the app
-/// was released with, not whatever a branch holds that day.
-const String kHermesSetupRef = 'setup-v1.6.0';
-const String _setupScriptBase =
-    'https://raw.githubusercontent.com/xP3ta/hermes-setup/$kHermesSetupRef/'
-    'hermes-dashboard-setup';
-
-/// The line that installs Hermes if it is missing and sets the Dashboard up
-/// (nothing of the user's is touched when Hermes is already there). Same
-/// shape as the new-access line below, without its flag.
-const String kDashboardSetupCommandUnix =
-    'curl -fsSL $_setupScriptBase.sh | sh';
-const String kDashboardSetupCommandWindows =
-    '& ([scriptblock]::Create((irm $_setupScriptBase.ps1)))';
-
-String dashboardSetupCommand(SetupHostSystem system) => switch (system) {
-  SetupHostSystem.unix => kDashboardSetupCommandUnix,
-  SetupHostSystem.windows => kDashboardSetupCommandWindows,
-};
-
-/// The line that gives the Dashboard a new access (a new generated password;
-/// sessions opened with the old one end) from the computer where Hermes
-/// lives. Linux and macOS share one; Windows runs the `.ps1` from PowerShell
-/// as administrator.
-const String kNewAccessCommandUnix =
-    'curl -fsSL $_setupScriptBase.sh | sh -s -- --new-access';
-const String kNewAccessCommandWindows =
-    '& ([scriptblock]::Create((irm $_setupScriptBase.ps1))) -NewAccess';
-
-String newAccessCommand(SetupHostSystem system) => switch (system) {
-  SetupHostSystem.unix => kNewAccessCommandUnix,
-  SetupHostSystem.windows => kNewAccessCommandWindows,
-};
+/// Local Dashboard command; never downloads or runs an installer.
+String dashboardSetupCommand(SetupHostSystem system) => kOfficialDashboardCommand;

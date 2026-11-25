@@ -22,6 +22,7 @@ import '../../design/hermes_design.dart'
         HermesType;
 import '../../services/dashboard_address.dart';
 import '../../services/native_password_login.dart';
+import '../../../rtb/rtb_policy.dart';
 import '../../services/server_warmup.dart' show isNousCloudHost;
 import '../../services/ssh_manager.dart' show SshAuthMethod;
 import '../../services/ssh_tunnel_connector.dart';
@@ -210,14 +211,17 @@ class _ManualConnectPageState extends State<ManualConnectPage>
 
   SshTunnelOpener? get _tunnels => widget.tunnels ?? SshTunnelConnector.current;
 
-  bool get _nous => widget.way == ConnectWay.nous;
+  bool get _nous => rtbAllowNousCloud && widget.way == ConnectWay.nous;
 
   @override
   void initState() {
     super.initState();
     final given = widget.draft;
     _ownsDraft = given == null;
-    _draft = given ?? (ConnectDraft()..orient(widget.way));
+    final way = widget.way == ConnectWay.nous && !_nous
+        ? ConnectWay.manual
+        : widget.way;
+    _draft = given ?? (ConnectDraft()..orient(way));
     WidgetsBinding.instance.addObserver(this);
     // The Nous door never goes through SSH; the others keep the last route.
     if (_nous) _draft.route = ConnectRoute.direct;
@@ -252,6 +256,7 @@ class _ManualConnectPageState extends State<ManualConnectPage>
   bool _nousPasteFailed = false;
 
   Future<void> _openNousPortal() async {
+    if (!_nous) return;
     var opened = false;
     try {
       opened =

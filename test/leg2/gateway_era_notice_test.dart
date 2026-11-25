@@ -158,12 +158,13 @@ void main() {
     expect(find.text('home'), findsOneWidget);
     await tapKey(tester, 'hermes-notice-action');
     expect(help, findsOneWidget);
-    expect(find.text('Conecta tu Hermes'), findsOneWidget);
+    // RTB: local Dashboard start guidance (rtbDashboardStartTitle).
+    expect(find.text('Iniciar el Dashboard'), findsOneWidget);
     expect(
       find.text(dashboardSetupCommand(SetupHostSystem.unix)),
       findsOneWidget,
     );
-    expect(find.text(kOfficialDashboardCommand), findsNothing);
+    expect(find.text(kOfficialDashboardCommand), findsOneWidget);
     expect(find.textContaining('0.0.0.0'), findsNothing);
   });
 

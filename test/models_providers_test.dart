@@ -281,7 +281,7 @@ void main() {
       await pumpModels(tester, server, scope);
       await tester.pumpAndSettle();
       await openUnconfigured(tester);
-      expect(modelsKey('models-account-option-nous'), findsOneWidget);
+      expect(modelsKey('models-account-option-nous'), findsNothing);
       // Needs the provider's own CLI on the server.
       expect(modelsKey('models-account-option-qwen-oauth'), findsNothing);
     });

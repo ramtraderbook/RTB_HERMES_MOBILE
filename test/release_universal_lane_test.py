@@ -92,6 +92,39 @@ def double_build(root: Path, channel: str, source: Path, commit: str, tools: Pat
 
 
 class UniversalLaneTest(unittest.TestCase):
+    def test_release_commands_receive_external_properties_without_copying(self):
+        script = (ROOT / "tool/release/double_build.sh").read_text(encoding="utf-8")
+        self.assertNotIn('"$clone/key.properties"', script)
+        for command in ("flutter build apk", "flutter build appbundle"):
+            build = script[:script.index(command)].rsplit("env -i", 1)[1]
+            self.assertIn('RTB_KEY_PROPERTIES="$KEY_PROPERTIES"', build)
+
+    def test_keystore_inside_the_source_checkout_is_refused(self):
+        with tempfile.TemporaryDirectory(prefix="univ-lane-") as temporary:
+            root = Path(temporary)
+            source, commit = fixture_source(root)
+            fake_flutter(root / "tools", universal_only=False)
+            key_properties = root / "key.properties"
+            # Relative to the external properties file, but resolving inside
+            # the original checkout (e.g. an ignored keystore).
+            key_properties.write_text(
+                "storeFile=source/android/release.p12\n", encoding="utf-8"
+            )
+            result = subprocess.run(
+                [
+                    "bash", str(ROOT / "tool/release/double_build.sh"),
+                    "direct-universal", str(source), commit, str(key_properties),
+                    str(root / "double-output-private"), "ab" * 32,
+                ],
+                check=False,
+                capture_output=True,
+                text=True,
+                env={**os.environ, "PATH": f"{root / 'tools'}:{os.environ['PATH']}",
+                     "TMPDIR": str(root), **FIXTURE_ENV},
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((root / "double-output-private").exists())
+
     def test_universal_lane_builds_twice_and_records_one_universal_apk(self):
         with tempfile.TemporaryDirectory(prefix="univ-lane-") as temporary:
             root = Path(temporary)

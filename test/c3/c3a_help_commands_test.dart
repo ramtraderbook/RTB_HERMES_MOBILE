@@ -57,13 +57,8 @@ Future<Strings> _openHelp(WidgetTester tester, String language) async {
   return Strings.of(tester.element(find.byType(OnboardingScreen)));
 }
 
-const _unix =
-    'curl -fsSL https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.sh | sh';
-const _windows =
-    '& ([scriptblock]::Create((irm '
-    'https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.ps1)))';
+const _unix = 'hermes dashboard';
+const _windows = 'hermes dashboard';
 
 void main() {
   test('the official command is the Hermes one, in one place', () {
@@ -109,9 +104,8 @@ void main() {
         final s = await _openHelp(tester, language);
         for (final note in [
           s.onb4HelpIntro,
-          s.onb4HelpSafe,
-          s.onb4HelpVps,
-          s.onb3HelpStepScan,
+          s.ieNetworkNote,
+          s.rtbDashboardPrivateHttps,
         ]) {
           final finder = find.text(note, skipOffstage: false);
           expect(finder, findsOneWidget, reason: note);
