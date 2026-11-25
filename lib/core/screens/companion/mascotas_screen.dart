@@ -550,18 +550,18 @@ class _MascotasBodyState extends State<_MascotasBody> {
         const SizedBox(height: 20),
         // Enlace a la galería externa Petdex (abre el navegador). No descarga
         // nada. Mientras la URL no esté verificada, queda pendiente.
-        _sectionLabel(Strings.of(context).petGallerySection),
         // Galería remota in-app (manifest petdex-v1.json): buscar e instalar
         // directamente. Descarga solo el ZIP de la mascota elegida.
         if (rtbAllowPetdexRemote) ...[ // RTB: rtb_policy.dart
+          _sectionLabel(Strings.of(context).petGallerySection),
           _PetdexGalleryButton(colors: colors, onTap: _openPetdexGallery),
           const SizedBox(height: 10),
+          _PetdexLink(
+            colors: colors,
+            verified: widget.petdexVerified,
+            onTap: _openPetdex,
+          ),
         ],
-        _PetdexLink(
-          colors: colors,
-          verified: widget.petdexVerified,
-          onTap: _openPetdex,
-        ),
       ],
     );
   }

@@ -3370,6 +3370,7 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
   /// nueva, la aplica automáticamente (una vez por carga de pantalla). No aplica
   /// al agente local.
   Future<void> _maybeAutoUpdateHermes() async {
+    if (!rtbAllowServerUpdateApply) return; // RTB: no auto-apply, no notice
     if (_hermesAutoTriggered) return;
     if (_busy || HermesUpdateSession.isActive(widget.connection.id)) return;
     if (_update?['update_available'] != true) return;
@@ -3834,7 +3835,7 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
         ],
         // La auto-actualización de Hermes va por el endpoint del dashboard, que
         // no aplica al agente local (ese se actualiza desde su propio panel).
-        if (!widget.connection.onDeviceLoopback) ...[
+        if (rtbAllowServerUpdateApply && !widget.connection.onDeviceLoopback) ...[
           const SizedBox(height: _panelGap),
           _hermesAutoUpdateTile(colors),
         ],
@@ -4149,7 +4150,8 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
                   _update,
                   fallbackVersion: fallbackVersion,
                 ),
-      isLocal: _connection.onDeviceLoopback,
+      // RTB: no local Apply button while server updates are disabled.
+      isLocal: rtbAllowServerUpdateApply && _connection.onDeviceLoopback,
       busy: _busy,
       onApply: _applyUpdate,
       onConfigureDashboard: _configureDashboardAccess,

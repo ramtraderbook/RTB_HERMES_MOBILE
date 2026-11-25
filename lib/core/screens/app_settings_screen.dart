@@ -27,6 +27,7 @@ import 'settings_screen.dart';
 import 'ssh_screen.dart';
 import 'look_feel_screen.dart';
 import 'tools_hub_screen.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 /// Ajustes de la app (1.4.0): what belongs to the app and the server, in the
 /// groups of the approved layout. What belongs to one bot (model, skills,
@@ -373,6 +374,7 @@ List<HermesToolDestination> buildAppSettingsDestinations({
       disabledReason: disabledReason(capabilities.modelsRead),
       builder: (_) => ModelsScreen(connection: conn!),
     ),
+    if (rtbAllowNousCloud) // RTB: Nous Cloud gated (D-04)
     HermesToolDestination(
       id: 'nous-account',
       group: groupServer,

@@ -376,6 +376,7 @@ import '../widgets/loading_skeleton.dart' show ChatLoadingSkeleton, DelayedSkele
 import '../utils/transcript_search.dart';
 import '../utils/plain_preview.dart';
 import '../feedback/haptics.dart';
+import 'package:hermes_android/rtb/rtb_policy.dart';
 
 /// El streaming sustituye mapas de mensaje completos. Esta caché usa identidad
 /// porque las anclas pertenecen al objeto renderizado, así que hay que retirar
@@ -18964,8 +18965,9 @@ class _ChatScreenState extends State<ChatScreen>
                           ModelsScreen(connection: widget.connection),
                         );
                       },
-                      onConnectAccount: widget.connection.readOnly
-                          ? null
+                      onConnectAccount:
+                          widget.connection.readOnly || !rtbAllowNousCloud
+                          ? null // RTB: Nous Cloud gated (D-04)
                           : () {
                               Navigator.pop(ctx);
                               _pushScreen(
