@@ -79,15 +79,46 @@ def gateway_state():
     return {"pid": pid, "alive": alive, "state_age_s": hb_age, "platforms": platforms}
 
 
+TRANSIENT_TASK_STATES = ("Ready", "Running")
+
+
+def parse_rtb_task_line(line):
+    """PROD-01 identity: task name and enabled flag, never Ready/Running."""
+    name, sep, value = line.strip().partition("=")
+    if not sep or not name or value in TRANSIENT_TASK_STATES or value not in ("True", "False"):
+        raise RuntimeError("RTB task comparison requires name=enabled")
+    return f"{name}={value}"
+
+
 def rtb_processes():
-    """PROD-01 stable state: Engram process count, RTB scheduled-task states and
-    whether RTB-Flow Data (127.0.0.1:8000) is listening. terminal64 (RTB-MT5
+    """PROD-01 stable state: Engram process count, RTB scheduled-task existence
+    and enabled flag, and whether RTB-Flow Data (127.0.0.1:8000) is listening.
+    Ready/Running flips on its own and is not compared. terminal64 (RTB-MT5
     runs) starts and exits every few seconds on its own and is reported only."""
     engram = ps("(Get-Process -Name engram -ErrorAction SilentlyContinue | Measure-Object).Count").stdout.strip()
     tasks = ps("Get-ScheduledTask | Where-Object { $_.TaskName -match 'RTB' } | Sort-Object TaskName | "
-               "ForEach-Object { $_.TaskName + '=' + $_.State }").stdout.splitlines()
+               "ForEach-Object { $_.TaskName + '=' + $_.Settings.Enabled }").stdout.splitlines()
     data = ps("[bool](Get-NetTCPConnection -State Listen -LocalPort 8000 -ErrorAction SilentlyContinue)").stdout.strip()
-    return {"engram": engram, "rtb_tasks": [t.strip() for t in tasks if t.strip()], "rtb_flow_data_8000": data}
+    return {"engram": engram, "rtb_tasks": [parse_rtb_task_line(t) for t in tasks if t.strip()],
+            "rtb_flow_data_8000": data}
+
+
+def platforms_healthy(platforms):
+    """True only when telegram and discord are both present with state connected.
+
+    An error marker, a non-dict payload, or a missing platform is unhealthy.
+    """
+    if not isinstance(platforms, dict) or "error" in platforms:
+        return False
+    found = {"telegram": False, "discord": False}
+    for key, flags in platforms.items():
+        name = str(key).split(".")[-1].lower()
+        if name not in found:
+            continue
+        if not isinstance(flags, dict) or flags.get("state") != "connected":
+            return False
+        found[name] = True
+    return found["telegram"] and found["discord"]
 
 
 def mt5_info():
@@ -189,7 +220,10 @@ def restart_dashboard():
 
 
 def serve_routes():
-    out = ts("serve", "status").stdout.strip()
+    r = ts("serve", "status")
+    if r.returncode != 0:
+        raise RuntimeError("tailscale serve status failed")
+    out = r.stdout.strip()
     return "" if out in ("No serve config", "") else out
 
 
@@ -219,6 +253,63 @@ def check_state(ip, host):
         "terminal64_info": mt5_info(),
         "engram_health": http_code("http://127.0.0.1:7437/health"),
     }
+
+
+def load_config_text(path):
+    """Decode config bytes. Universal newlines would rewrite CRLF as LF."""
+    return path.read_bytes().decode("utf-8")
+
+
+def insert_public_url(text, host):
+    """Insert dashboard.public_url, keeping the file's newline style.
+
+    `idx is None` is decided before any `idx + 1` use.
+    """
+    lines = text.splitlines(keepends=True)
+    idx = next((i for i, l in enumerate(lines) if re.match(r"^dashboard:\s*(#.*)?$", l.rstrip("\r\n"))), None)
+    if idx is None:
+        raise RuntimeError("dashboard block not found or public_url already present")
+    end_blk = next((j for j in range(idx + 1, len(lines)) if re.match(r"^[^\s#]", lines[j])), len(lines))
+    if re.search(r"(?m)^\s+public_url\s*:", "".join(lines[idx + 1: end_blk])):
+        raise RuntimeError("dashboard block not found or public_url already present")
+    indent = "  "
+    for l in lines[idx + 1:]:
+        if l.strip() and not l.lstrip().startswith("#"):
+            m = re.match(r"^(\s+)\S", l)
+            if m:
+                indent = m.group(1)
+            break
+    if lines[idx].endswith("\r\n"):
+        nl = "\r\n"
+    elif lines[idx].endswith("\r"):
+        nl = "\r"
+    else:
+        nl = "\n"
+    lines.insert(idx + 1, f'{indent}public_url: "https://{host}"{nl}')
+    return "".join(lines)
+
+
+USAGE = "usage: f2_dashboard_serve.py [--check | --rollback <backup dir>]"
+
+
+def parse_invocation(argv):
+    if argv == ["--check"]:
+        return "check", None
+    if len(argv) == 2 and argv[0] == "--rollback" and argv[1] and not argv[1].startswith("-"):
+        return "rollback", argv[1]
+    if not argv:
+        return "apply", None
+    return "usage", None
+
+
+def on_failure(mutated, exc, rollback):
+    """Abort before any write or restart. Roll back only after a mutation."""
+    if not mutated:
+        print("ABORT:", type(exc).__name__)
+        return 2
+    print("ROLLBACK:", type(exc).__name__)
+    rollback()
+    return 1
 
 
 def config_without_public_url(text, host):
@@ -290,7 +381,14 @@ def rollback_from(bdir, ip, gw_pid):
     return 0 if all(result.values()) else 4
 
 
-def main():
+def main(argv=None):
+    if argv is None:
+        argv = sys.argv[1:]
+    mode, arg = parse_invocation(argv)
+    if mode == "usage":
+        print(USAGE, file=sys.stderr)
+        return 2
+
     host = dns_name()
     ip = ts_ip()
     def redact(s):
@@ -300,17 +398,17 @@ def main():
                 s = s.replace(os.environ[var], f"%{var}%")
         return s
 
-    if len(sys.argv) > 1 and sys.argv[1] == "--check":
+    if mode == "check":
         print("CHECK", redact(json.dumps(check_state(ip, host))))
         return 0
-    if len(sys.argv) > 2 and sys.argv[1] == "--rollback":
-        return rollback_from(Path(sys.argv[2]), ip, gateway_state()["pid"])
+    if mode == "rollback":
+        return rollback_from(Path(arg), ip, gateway_state()["pid"])
 
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     gw0 = gateway_state()
     pre = check_state(ip, host)
     print("PRE", redact(json.dumps(pre)))
-    if not gw0["alive"] or not gw0["platforms"]:
+    if not gw0["alive"] or not platforms_healthy(gw0["platforms"]):
         print("ABORT: gateway or platform states unavailable; nothing changed"); return 2
     if pre["listeners"] == ["loopback"] or pre["serve_routes"]:
         print("ABORT: already applied or half-applied. Inspect with --check; repair with "
@@ -336,40 +434,32 @@ def main():
     (bdir / "SHA256SUMS.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
     print("BACKUP", redact(str(bdir)), len(manifest), "files")
 
+    raw_cfg = load_config_text(CFG)
+    raw_vbs = VBS.read_bytes().decode("utf-8")
     try:
-        # 2. config: dashboard.public_url under the existing dashboard: block
-        lines = CFG.read_text(encoding="utf-8").splitlines(keepends=True)
-        idx = next((i for i, l in enumerate(lines) if re.match(r"^dashboard:\s*(#.*)?$", l.rstrip("\r\n"))), None)
-        end_blk = next((j for j in range(idx + 1, len(lines)) if re.match(r"^[^\s#]", lines[j])), len(lines))
-        if idx is None or re.search(r"(?m)^\s+public_url\s*:", "".join(lines[idx + 1: end_blk])):
-            raise RuntimeError("dashboard block not found or public_url already present")
-        indent = "  "
-        for l in lines[idx + 1:]:
-            if l.strip() and not l.lstrip().startswith("#"):
-                m = re.match(r"^(\s+)\S", l)
-                if m:
-                    indent = m.group(1)
-                break
-        nl = "\r\n" if lines[idx].endswith("\r\n") else "\n"
-        lines.insert(idx + 1, f'{indent}public_url: "https://{host}"{nl}')
-        new_cfg = "".join(lines)
+        new_cfg = insert_public_url(raw_cfg, host)
         parsed = yaml.safe_load(new_cfg)
         if parsed.get("dashboard", {}).get("public_url") != f"https://{host}":
             raise RuntimeError("edited config.yaml does not parse to the expected public_url")
-        atomic_write(CFG, new_cfg.encode("utf-8"))
-
-        # 3. launcher: --host <ip> -> --host 127.0.0.1
-        vbs = VBS.read_bytes().decode("utf-8")
-        if vbs.count(f"--host {ip} --port {PORT}") != 1:
+        if raw_vbs.count(f"--host {ip} --port {PORT}") != 1:
             raise RuntimeError("launcher line not found exactly once")
-        atomic_write(VBS, vbs.replace(f"--host {ip} --port {PORT}", f"--host 127.0.0.1 --port {PORT}").encode("utf-8"))
+        new_vbs = raw_vbs.replace(f"--host {ip} --port {PORT}", f"--host 127.0.0.1 --port {PORT}")
+    except Exception as exc:
+        return on_failure(False, exc, lambda: None)
 
-        # 4. restart only the standalone dashboard
+    mutated = False
+    try:
+        # 2. config, then launcher. Both were validated above; this is the first write.
+        mutated = True
+        atomic_write(CFG, new_cfg.encode("utf-8"))
+        atomic_write(VBS, new_vbs.encode("utf-8"))
+
+        # 3. restart only the standalone dashboard
         restart_dashboard()
         if not wait_listen("127.0.0.1"):
             raise RuntimeError("dashboard did not come back on 127.0.0.1")
 
-        # 5. Tailscale Serve, one route
+        # 4. Tailscale Serve, one route
         if ts("serve", "--bg", "--https=443", "--set-path=/", f"http://127.0.0.1:{PORT}").returncode:
             raise RuntimeError("tailscale serve failed")
         time.sleep(4)
@@ -385,7 +475,8 @@ def main():
             "https_protected_401": all(post[k] == "401" for k in ("https_profiles", "https_sessions", "https_config")),
             "https_ws_rejected": post["https_ws"] in ("401", "403"),
             "gateway_unchanged": post["gateway"]["pid"] == gw0["pid"] and post["gateway"]["alive"],
-            "platforms_present_unchanged": bool(post["gateway"]["platforms"]) and post["gateway"]["platforms"] == gw0["platforms"],
+            "platforms_present_unchanged": platforms_healthy(post["gateway"]["platforms"])
+                and post["gateway"]["platforms"] == gw0["platforms"],
             "prod01_rtb_unchanged": post["rtb"] == pre["rtb"],
             "engram_ok": post["engram_health"] == "200",
             "killed_only_dashboard": bool(KILLED),
@@ -397,10 +488,8 @@ def main():
         print("CHECKS", json.dumps(checks))
         if not all(checks.values()):
             raise RuntimeError("verification failed: " + ",".join(k for k, v in checks.items() if not v))
-    except BaseException as exc:  # any failure after the backup, incl. Ctrl+C, rolls back
-        print("ROLLBACK:", type(exc).__name__)
-        rollback_from(bdir, ip, gw0["pid"])
-        return 1
+    except BaseException as exc:  # failure after a write, restart, or serve rolls back
+        return on_failure(mutated, exc, lambda: rollback_from(bdir, ip, gw0["pid"]))
     print("F2 BATCH OK; backup:", redact(str(bdir)))
     return 0
 

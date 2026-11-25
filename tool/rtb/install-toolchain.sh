@@ -3,12 +3,32 @@
 # Installs JDK 17, Android SDK 36 and Flutter 3.47.1 under .toolchain/ only. No machine PATH/registry changes.
 # Rollback: delete .toolchain/ (and the Flutter/Dart settings files it may create under %APPDATA%).
 set -euo pipefail
+
+# KiB. 10*1024*1024 KiB is the 10 GB floor on the volume that holds the repo.
+require_free_kb() {
+  local target="$1"
+  local floor_kb="$2"
+  local avail
+  avail="$(df -Pk "$target" | awk 'NR==2 {print $4}')"
+  if [ -z "${avail:-}" ] || [ "$avail" -lt "$floor_kb" ]; then
+    echo "refusing to start: free space below 10 GB on $target" >&2
+    return 12
+  fi
+}
+
+if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then
+  return 0
+fi
+
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; TC="$ROOT/.toolchain"; DL="$TC/downloads"; EV="$TC/evidence"
+require_free_kb "$ROOT" "$((10 * 1024 * 1024))"
 mkdir -p "$DL" "$EV"
 JDK_URL="https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip"
 CLT_URL="https://dl.google.com/android/repository/commandlinetools-win-16111833_latest.zip"
 FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.47.1-stable.zip"
 FLUTTER_SHA256="4cbf94fde1f5f8d6b9fc50b2483b57cf2077f61712282c2f4cf92560168f442b"
+JDK_SHA256="eafba0944f777abdc74d5aad16049c9b5a1275b6ce99e2939ba9f7f3e6f08c87"
+CLT_SHA256="e5885e2e59038c0778a85fc19f01de7ce7c567c105553f7617b936b1e0e87b2b"
 
 snapshot() { # production-environment fingerprint (no secrets)
   {
@@ -26,7 +46,8 @@ echo "== before"; snapshot > "$EV/before.txt"
 fetch() { [ -s "$DL/$2" ] || curl -fL --retry 3 -o "$DL/$2" "$1"; }
 fetch "$JDK_URL" jdk.zip; fetch "$CLT_URL" clt.zip; fetch "$FLUTTER_URL" flutter.zip
 echo "$FLUTTER_SHA256  $DL/flutter.zip" | sha256sum -c -
-JDK_SHA="$(curl -fsL "${JDK_URL}.sha256.txt" | awk '{print $1}')"; echo "$JDK_SHA  $DL/jdk.zip" | sha256sum -c -
+echo "$JDK_SHA256  $DL/jdk.zip" | sha256sum -c -
+echo "$CLT_SHA256  $DL/clt.zip" | sha256sum -c -
 sha256sum "$DL"/*.zip > "$EV/download-sha256.txt"
 
 if [ ! -x "$TC/jdk/bin/java.exe" ]; then rm -rf "$TC/jdk.tmp"; mkdir -p "$TC/jdk.tmp"; unzip -q "$DL/jdk.zip" -d "$TC/jdk.tmp"; mv "$TC/jdk.tmp"/jdk-* "$TC/jdk"; rm -rf "$TC/jdk.tmp"; fi

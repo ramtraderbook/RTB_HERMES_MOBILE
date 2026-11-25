@@ -53,7 +53,7 @@ elif ! grep -qE "^Ran [0-9]+ tests" "$OUT/python-tests-raw.log"; then
 else
   echo "PASS python-tests known_windows_failures=$(wc -l < "$OUT/python-failing.txt")" | tee -a "$OUT/summary.txt"
 fi
-step rtb-tool-tests bash -c 'cd tool/rtb && python -m unittest'
+step rtb-tool-tests python -m unittest discover -s tool/rtb -p "test_*.py"
 step analyze flutter analyze --fatal-infos
 skip secret-history-scan "Gitleaks/TruffleHog need Docker"
 skip reuse-lint "not installed in the repo toolchain"

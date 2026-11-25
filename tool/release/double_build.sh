@@ -39,9 +39,20 @@ readonly EXPECTED_CERT_SHA256="${6,,}"
 # The keystore must live outside the checkout too (relative paths resolve
 # beside key.properties, exactly as the Gradle build does). Only the path is
 # read here; no secret value is used or printed.
-KEYSTORE_PATH="$(sed -n 's/^storeFile=//p' "$KEY_PROPERTIES" | head -n 1)"
+# storeFile is a java.util.Properties value: last key wins and escapes such as
+# \\ are decoded by tool/rtb/storefile_properties.py. A leading / is absolute.
+# C:/ and C:\ are absolute too (java.io.File on Windows).
+rtb_storefile_is_absolute() {
+  case "$1" in
+    /*|[A-Za-z]:[/\\]*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+KEYSTORE_PATH="$(python3 "$SCRIPT_ROOT/tool/rtb/storefile_properties.py" "$KEY_PROPERTIES")"
 [[ -n "$KEYSTORE_PATH" ]] || fail
-[[ "$KEYSTORE_PATH" == /* ]] || KEYSTORE_PATH="$(dirname -- "$KEY_PROPERTIES")/$KEYSTORE_PATH"
+if ! rtb_storefile_is_absolute "$KEYSTORE_PATH"; then
+  KEYSTORE_PATH="$(dirname -- "$KEY_PROPERTIES")/$KEYSTORE_PATH"
+fi
 KEYSTORE_PATH="$(readlink -m -- "$KEYSTORE_PATH")"
 readonly KEYSTORE_PATH
 [[ "$KEYSTORE_PATH" != "$SOURCE_ROOT" && "$KEYSTORE_PATH" != "$SOURCE_ROOT"/* ]] || fail

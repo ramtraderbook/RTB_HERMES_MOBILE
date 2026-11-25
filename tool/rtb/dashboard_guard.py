@@ -6,8 +6,11 @@ requires sign-in when the resolved public URL is a non-loopback host. If
 without sign-in, and Tailscale Serve would publish it to the tailnet.
 
 The launcher (.vbs) runs this guard with the Hermes venv before starting the
-dashboard. Exit 0 allows the start. Any refusal removes the Serve route and
-exits 3, so the dashboard stays down and unpublished until fixed.
+dashboard. Exit 0 allows the start. A refusal exits 3 and the dashboard stays
+down. When `tailscale serve status` shows a route, the guard removes it and
+checks that command's result. If status or removal fails, it prints a recovery
+command and does not claim the route is gone. When status shows no route, it
+does not call `serve off` again, so a restarted task does not repeat removal.
 
 The public URL is resolved with Hermes's own `resolve_public_url`, so the check
 matches the rule that drives the sign-in gate. The URL is never printed.
@@ -50,19 +53,60 @@ def _resolve():
     return resolve_public_url()
 
 
-def main():
+_OFF = ("serve", "--bg", "--https=443", "--set-path=/", "off")
+
+
+def _recovery(tailscale):
+    return "recovery: " + subprocess.list2cmdline([tailscale, *_OFF])
+
+
+def _status_text(result):
+    return (result.stdout or "").strip()
+
+
+def _no_route(result):
+    return result.returncode == 0 and _status_text(result) in ("", "No serve config")
+
+
+def _refuse(reason, run, tailscale):
+    """Remove a published route once. A later restart must not remove it again."""
+    recovery = _recovery(tailscale)
+    status = run([tailscale, "serve", "status"], capture_output=True, text=True)
+    if status.returncode != 0:
+        print(f"dashboard-guard: refused ({reason}); tailscale serve status failed")
+        print(recovery)
+        return 3
+    if _no_route(status):
+        print(f"dashboard-guard: refused ({reason}); Serve route already absent")
+        return 3
+    off = run([tailscale, *_OFF], capture_output=True, text=True)
+    if off.returncode != 0:
+        print(f"dashboard-guard: refused ({reason}); Serve route removal failed")
+        print(recovery)
+        return 3
+    after = run([tailscale, "serve", "status"], capture_output=True, text=True)
+    if not _no_route(after):
+        print(f"dashboard-guard: refused ({reason}); Serve route still present")
+        print(recovery)
+        return 3
+    print(f"dashboard-guard: refused ({reason}); Serve route removed")
+    return 3
+
+
+def main(env=None, resolve=None, run=None, tailscale=None):
+    env = os.environ if env is None else env
+    resolve = _resolve if resolve is None else resolve
+    run = subprocess.run if run is None else run
+    tailscale = TAILSCALE if tailscale is None else tailscale
     try:
-        url = _resolve()
+        url = resolve()
     except Exception:
         url = ""
-    ok, reason = evaluate(url, os.environ)
+    ok, reason = evaluate(url, env)
     if ok:
         print("dashboard-guard: ok")
         return 0
-    print(f"dashboard-guard: refused ({reason}); removing the Tailscale Serve route")
-    subprocess.run([TAILSCALE, "serve", "--bg", "--https=443", "--set-path=/", "off"],
-                   capture_output=True, text=True)
-    return 3
+    return _refuse(reason, run, tailscale)
 
 
 if __name__ == "__main__":

@@ -3,10 +3,12 @@
 Run: python -m unittest tool/rtb/test_hermes_backup.py
 """
 import json
+import shutil
 import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 import hermes_backup as hb
 
@@ -17,7 +19,7 @@ def make_home(root):
     (home / "memories" / "MEMORY.md").write_text("m", encoding="utf-8")
     (home / "config.yaml").write_text("a: 1\n", encoding="utf-8")
     (home / "auth.json").write_text("{}", encoding="utf-8")  # outside the scope
-    (home / "memories" / "token.txt").write_text("x", encoding="utf-8")  # in scope, excluded
+    (home / "memories" / "token.txt").write_text("credential-secret-value", encoding="utf-8")  # in scope, excluded
     prof = home / "profiles" / "p1"
     (prof / "sessions").mkdir(parents=True)
     (prof / "sessions" / "s.json").write_text("{}", encoding="utf-8")
@@ -51,7 +53,10 @@ class BackupTest(unittest.TestCase):
             self.assertEqual(copy.execute("select x from t").fetchall(), [(1,)])
             copy.close()
             meta = json.loads((bdir / "META.json").read_text(encoding="utf-8"))
-            self.assertEqual(meta["excluded_credential_files"], 1)
+            self.assertEqual(meta["excluded_credential_files"], ["memories/token.txt"])
+            self.assertTrue(meta["credentials_not_included"])
+            self.assertIn("-wal/-shm", meta["sqlite_source_sidecars"])
+            self.assertNotIn("credential-secret-value", json.dumps(meta))
             self.assertIn("retention", meta)
             for p, h in before.items():
                 if not p.name.endswith(("-wal", "-shm")):
@@ -66,6 +71,58 @@ class BackupTest(unittest.TestCase):
             bad_hash, bad_db = hb.restore_drill(bdir, manifest, dbs)
             self.assertEqual(bad_hash, ["config.yaml"])
             self.assertEqual(bad_db, [])
+
+    def test_missing_config_fails_before_backup(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "h"
+            home.mkdir()
+            dest = Path(tmp) / "bk"
+            rc = hb.main(["t", "--home", str(home), "--dest", str(dest)])
+            self.assertEqual(rc, 1)
+            self.assertFalse(list(dest.glob("hermes-*")))
+
+    def test_empty_manifest_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home = Path(tmp) / "h"
+            home.mkdir()
+            (home / "config.yaml").write_text("a: 1\n", encoding="utf-8")
+            dest = Path(tmp) / "bk"
+            with patch.object(hb, "candidates", lambda _home: []):
+                with self.assertRaises(RuntimeError) as caught:
+                    hb.backup(home, dest, "t")
+            self.assertIn("empty", str(caught.exception))
+            self.assertFalse(list(dest.glob("hermes-*")))
+
+    def test_drill_tree_is_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, con = make_home(Path(tmp))
+            bdir, manifest, dbs, _ = hb.backup(home, Path(tmp) / "bk", "t")
+            con.close()
+            drill = Path(tmp) / "drill-ok"
+
+            def fake_mkdtemp(prefix=""):
+                drill.mkdir()
+                return str(drill)
+
+            with patch.object(hb.tempfile, "mkdtemp", fake_mkdtemp):
+                bad_hash, bad_db = hb.restore_drill(bdir, manifest, dbs)
+            self.assertEqual(bad_hash, [])
+            self.assertEqual(bad_db, [])
+            self.assertFalse(drill.exists())
+
+    def test_drill_left_behind_fails(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, con = make_home(Path(tmp))
+            bdir, manifest, dbs, _ = hb.backup(home, Path(tmp) / "bk", "t")
+            con.close()
+            drill = Path(tmp) / "drill-left"
+            drill.mkdir()
+            with patch.object(hb.tempfile, "mkdtemp", return_value=str(drill)):
+                with patch.object(hb.shutil, "rmtree", lambda *_a, **_k: None):
+                    with self.assertRaises(RuntimeError) as caught:
+                        hb.restore_drill(bdir, manifest, dbs)
+            self.assertIn("not removed", str(caught.exception))
+            shutil.rmtree(drill)
 
 
 class OwnerOnlyAclTest(unittest.TestCase):
