@@ -17,13 +17,13 @@ At Hermes 8545feeb a Dashboard bound to `127.0.0.1` requires sign-in only while 
 
 ## Changes
 
-1. **Full §19 backup before editing** (`%USERPROFILE%\.rtb-backups\f2b-<UTC>\`, owner-only DACL asserted):
+1. **Full §19 backup before editing** (`%USERPROFILE%\.rtb-backups\hermes-<label>-<UTC>\`, owner-only DACL asserted):
    - `config.yaml`, the launcher `.vbs`, every `profiles\*\config.yaml`;
    - sessions, native memory, cron and Kanban stores: SQLite files copied with the SQLite online backup API (`sqlite3 .backup`), never a raw copy of a live DB; other files copied and hashed;
    - `SHA256SUMS.json`, Hermes version (`8545feeb`), timestamp and retention (keep the last 3 F2 backups).
    - Encrypted credentials are **not** copied by the agent; the owner backs them up.
-   - Off-path restore drill: restore into `%TEMP%\rtb-restore-drill-<UTC>\`, re-hash, open each SQLite copy read-only with `PRAGMA integrity_check`, then delete the drill tree. The live path is never written by the drill.
-2. **Guard** `tool/rtb/dashboard_guard.py` copied to `%LOCALAPPDATA%\hermes\dashboard-service\rtb_dashboard_guard.py`. It resolves the public URL with Hermes's own `resolve_public_url`, refuses when it is missing, not HTTPS, loopback, or when `HERMES_DESKTOP=1`; on refusal it removes the Serve route and exits 3. It never prints the URL.
+   - Off-path restore drill: restore into a fresh temporary directory created with `mkdtemp`, re-hash, open each SQLite copy read-only with `PRAGMA integrity_check`, then delete the drill tree. The live path is never written by the drill.
+2. **Guard** `tool/rtb/dashboard_guard.py` copied to `%LOCALAPPDATA%\hermes\dashboard-service\rtb_dashboard_guard.py`. It resolves the public URL with Hermes's own `resolve_public_url`, refuses when it is missing, not HTTPS, loopback, or when `HERMES_DESKTOP=1`; on refusal it attempts to remove the Serve route and exits 3; inspect the reported result and recovery command if removal fails. It never prints the URL.
 3. **Launcher** `.vbs`: before the `dashboard` command, run the guard with the venv Python (`sh.Run(guard, 0, True)`); if it returns non-zero, `WScript.Quit` with that code without starting the Dashboard. The dashboard command line itself is unchanged.
 4. **Launcher: drop the Tailscale-IP wait** (agy W-01). The `.vbs` still waits up to 10 minutes for the old Tailscale IPv4 and exits 2 if it changes, although the Dashboard now binds `127.0.0.1`. The wait loop is removed; the guard is the only precondition.
 5. **No restart.** The running Dashboard keeps its loaded gate; the guard takes effect at the next real start. Optional, only if the owner wants proof now: one controlled restart of the Dashboard alone (gateway untouched) using `f2_dashboard_serve.py`'s restart routine.
@@ -37,7 +37,7 @@ At Hermes 8545feeb a Dashboard bound to `127.0.0.1` requires sign-in only while 
 
 ## Rollback
 
-Copy the `.vbs` back from the backup and delete `rtb_dashboard_guard.py`; verify the hash against `SHA256SUMS.json`. No service is restarted, so nothing else changes.
+Copy the `.vbs` back from the backup and delete `rtb_dashboard_guard.py`; verify the launcher hash against `VBS_SHA256.json`. No service is restarted, so nothing else changes.
 
 ## Owner decision (not in this batch)
 

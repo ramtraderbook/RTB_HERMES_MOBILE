@@ -2,9 +2,13 @@
 
 Baseline: Console 8f87e2c2ef02ac642d6b650545a720dba8a03730, Hermes 8545feeb1a53fc73375dfa98cf65cafadba66bf0, Engram v3.7.2 (c6ba9e3c0e98ffa0d5591481d8670a575e7b70b0). This is source inventory, not a traffic capture or release approval. Dispositions are planned: keep, strip, opt-in with explicit consent, or P2 (defer and review). Versions below are from the pinned Console pubspec.lock.
 
+## Executed RTB disposition and transport policy
+
+F1 disabled Nous onboarding and remote Petdex, stripped LiteRT local chat and disabled the assistant services. RTB uses applicationId `com.rtb.hermes.mobile` and external `RTB_KEY_PROPERTIES` signing. HTTPS and WSS are required except that HTTP is allowed only for `127.0.0.1` or `localhost` SSH tunnels; the release network security configuration enforces the same cleartext boundary. The inventory below records baseline dispositions, not a claim that all P2 reviews are complete.
+
 ## Android identity and manifest
 
-Evidence: android/app/build.gradle.kts and android/app/src/main/AndroidManifest.xml. Application ID dev.xpetalab.hermesconsole; namespace com.hermesagent.hermes_android; QA suffix .qa; release requires key.properties; minSdk 24, target 36, Java 17.
+Evidence: android/app/build.gradle.kts and android/app/src/main/AndroidManifest.xml. Baseline application ID dev.xpetalab.hermesconsole (replaced for RTB as noted above); namespace com.hermesagent.hermes_android; QA suffix .qa; release requires key.properties; minSdk 24, target 36, Java 17.
 
 | Surface | Disposition |
 |---|---|
@@ -48,7 +52,7 @@ Source references indicate possible destinations, not proof of observed traffic.
 
 | Destination | Evidence / disposition |
 |---|---|
-| Configured Dashboard | connection_manager.dart; keep, private HTTPS only |
+| Configured Dashboard | connection_manager.dart; HTTPS/WSS, with HTTP restricted to loopback tunnels |
 | ElevenLabs | lib/core/services/voice/tts_engine.dart around 1236; opt-in with explicit consent |
 | Petdex | https://assets.petdex.dev; lib/core/companion/data/petdex_remote_service.dart:67,88,140 fetchManifest/downloadPetZip, called by lib/core/screens/companion/petdex_gallery_screen.dart:115,155; strip in F1, P2 opt-in with consent. assets/companions/README.md:32 is outdated |
 | OlliteRT | lib/core/services/litert_engine.dart:30: GitHub releases and loopback 127.0.0.1:8000 probing, colliding with RTB-Flow Data on this host; strip with LiteRT |

@@ -17,6 +17,12 @@ requires a normal source review; release scripts never rewrite those values.
 The reviewed contract anchors both channel signer certificates, all public and
 Play inspection-tool digests, and the GitHub CLI verifier digest.
 
+## RTB private build verification
+
+GitHub Actions is disabled for RTB; run `tool/rtb/local-gate.sh` locally instead. The upstream release lanes below are historical, not RTB release authority. Create the owner-controlled signing key with `tool/rtb/create-signing-key.ps1` and set `RTB_KEY_PROPERTIES` to its properties file outside the checkout. Keep the key and properties private.
+
+For each candidate APK, run `apkanalyzer manifest application-id <apk>` and require `com.rtb.hermes.mobile`; run `apksigner verify --verbose --print-certs <apk>` and compare the certificate SHA-256 with the owner-recorded RTB signer fingerprint through a trusted channel. Reject a mismatch or failed signature verification; never publish signing material.
+
 ## Public-repository CI is verification-only
 
 GitHub Actions artifacts are public-repository downloads for readers of this

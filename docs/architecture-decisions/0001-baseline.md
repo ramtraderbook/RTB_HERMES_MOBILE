@@ -31,6 +31,10 @@ Large teams use Kanban. Spec §5.3 isolation is limited: one elevated Administra
 
 Minimal patches: remove unsafe update and local model paths, constrain onboarding/deep links and privilege surfaces, fix Kanban; record each patch against Console pin. No production changes in F0.
 
+### Executed F1 dispositions
+
+Nous onboarding and remote Petdex were disabled, LiteRT local chat was stripped, and the assistant services were disabled. Remaining review items above are not represented as completed.
+
 ## F0 risks
 
 | Risk | Severity / gate | Mitigation |
@@ -46,4 +50,4 @@ Minimal patches: remove unsafe update and local model paths, constrain onboardin
 
 ## Consequences and alternatives
 
-Contract, auth, reconnect, ACL and privacy tests gate production. Separate stores require backup and operations. Rejected: extra 8642 listener, Hermes upgrade, core patch, historical direct SQLite or shared database, second backend/memory engine, unsupported enlarged native rooms. Proposed applicationId `com.rtb.hermes.mobile` awaits owner approval.
+Contract, auth, reconnect, ACL and privacy tests gate production. Separate stores require backup and operations. Rejected: extra 8642 listener, Hermes upgrade, core patch, historical direct SQLite or shared database, second backend/memory engine, unsupported enlarged native rooms. ApplicationId `com.rtb.hermes.mobile` was decided by the owner and adopted for RTB.
