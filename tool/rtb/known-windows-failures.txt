@@ -1,23 +1,131 @@
-# Tests that fail on Windows only: they pass on Linux (last GitHub CI 2026-11-25) and fail on main without RTB changes.
-# Verified: main_chat_render_baseline golden and chat_screen profile-path/media tests (job-71 baseline). Refresh from a full gate run on main.
+# Tests that fail on Windows on origin/main 224925d with no RTB changes (full local gate baseline, 2026-11-25).
+# They passed on Linux GitHub CI. Flutter lines are 'test/<file>: <name>'; Python lines are 'py: <id>'.
+# Refresh by running tool/rtb/local-gate.sh on a clean main worktree.
+test/app_theme_test.dart: toggles y filas de ajustes comparten una sola jerarquía visual
+test/assistant_markdown_golden_test.dart: AssistantMarkdownView golden bloque de código bash con cabecera
+test/assistant_markdown_golden_test.dart: AssistantMarkdownView golden estructura explícita sin callouts ni evidencia inferida
+test/assistant_markdown_golden_test.dart: AssistantMarkdownView golden prosa en ```text se muestra legible, no como code block
+test/assistant_markdown_golden_test.dart: AssistantMarkdownView golden párrafos + lista + énfasis
+test/assistant_markdown_golden_test.dart: AssistantMarkdownView golden streaming: valla de código sin cerrar se renderiza estable
+test/assistant_markdown_golden_test.dart: AssistantMarkdownView golden tabla + blockquote
+test/attachment_card_test.dart: MEDIA image auto-loads directly into its ready preview
+test/bots/bot_profile_golden_test.dart: Bot profile pixel parity after moving onto design primitives
+test/bots/room/room_screen_test.dart: files picked in a room photos keep the image path
 test/chat_screen_test.dart: Galería deduplica contra una imagen ya presente en el draft
 test/chat_screen_test.dart: Galería deduplica por contenido y conserva como máximo 10
 test/chat_screen_test.dart: a server-cache image loads through the Dashboard without a bridge
 test/chat_screen_test.dart: a server-cache image waits for App Lock and is prefetched once unlocked
-test/chat_screen_test.dart: fid20b idle-open [after-own-end-parked], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
 test/chat_screen_test.dart: fid20b idle-open [after-own-end-pruned], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
 test/chat_screen_test.dart: fid20b idle-open [cut-race], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
 test/chat_screen_test.dart: fid20b idle-open [n2-one-queued], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
 test/chat_screen_test.dart: fid20b idle-open [n2-two-queued], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [n3-receipt-incomplete], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
 test/chat_screen_test.dart: fid20b idle-open [n5-intervening-complete], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
 test/chat_screen_test.dart: fid20b idle-open [n6-unpersisted-current], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
 test/chat_screen_test.dart: fid20b idle-open [never-ran-parked], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
 test/chat_screen_test.dart: fid20b idle-open [never-ran], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
-test/chat_screen_test.dart: fid20b idle-open [pos-b-same-prompt], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
 test/chat_screen_test.dart: generated image cache isolates same basename across chat profile owners
 test/chat_screen_test.dart: generated media in-flight completion remains owned across profile ABA
 test/chat_screen_test.dart: official current producer custom home row retains exact profile path
 test/chat_screen_test.dart: official current producer structured row retains exact profile path
 test/chat_screen_test.dart: official profile root relocation invalidates generated media cache
+test/chat_without_rest/branch_test.dart: a lost response and a retry reuse the same key
+test/chat_without_rest/branch_test.dart: after a success the next duplicate uses a new key
+test/chat_without_rest/branch_test.dart: duplicate profile=work: one session.branch_stored, child opened
+test/console_loader_sites_test.dart: no centred Material spinner is left as a content loading state
+test/cq1215_clarify_restart_test.dart: a viewer that reattaches to a working turn after a socket drop is observing a running turn, not connecting
+test/cq1215_clarify_restart_test.dart: a viewer that reconnects to an idle snapshot is not observing a running turn
+test/cr1215_clarify_resume_test.dart: a clarify written while the phone was offline shows after the reconnect resume
+test/cr1215_clarify_resume_test.dart: an idle viewer that loses its socket picks up a question asked meanwhile when it rejoins the runtime
+test/cron_notice_policy_test.dart: durable atomic reservations two engines share one success slot and one message reservation
+test/design_system_contract_test.dart: no new AlertDialog (use showHermesDialog)
+test/design_system_contract_test.dart: no new HermesPill (use HermesStatusText / HermesTag)
+test/f5_generated_media_test.dart: A4: a generated PDF TalkBack hears the page loading; inside a card that eases its size it does not ease twice
+test/f5_generated_media_test.dart: A4: a generated PDF reduced motion: no animation
+test/f5_generated_media_test.dart: A4: a generated PDF while its page renders it is already an A4 card with its caption and its actions
+test/generated_image_service_test.dart: ensureDownloaded — caché local idempotente descarga una vez y reutiliza el archivo local
+test/generated_image_service_test.dart: ensureHttpsDownloaded — red y caché privadas no filtra query/token en filename y reutiliza caché
+test/generated_image_service_test.dart: ensureHttpsDownloaded — red y caché privadas same HTTPS source remains private across profile scopes and in-flight ABA
+test/header_overlap_sweep_test.dart: sweep: conversaciones
+test/hosted_group_completeness_boundary_test.dart: exact WebSocket lease fences every projectable room operation groups.approve fails closed when its exact channel closes
+test/hosted_group_completeness_boundary_test.dart: exact WebSocket lease fences every projectable room operation groups.create fails closed when its exact channel closes
+test/hosted_group_completeness_boundary_test.dart: exact WebSocket lease fences every projectable room operation groups.disband fails closed when its exact channel closes
+test/hosted_group_completeness_boundary_test.dart: exact WebSocket lease fences every projectable room operation groups.list fails closed when its exact channel closes
+test/hosted_group_completeness_boundary_test.dart: exact WebSocket lease fences every projectable room operation groups.rename fails closed when its exact channel closes
+test/hosted_group_completeness_boundary_test.dart: exact WebSocket lease fences every projectable room operation groups.state fails closed when its exact channel closes
+test/hosted_group_completeness_boundary_test.dart: exact WebSocket lease fences every projectable room operation groups.stop fails closed when its exact channel closes
+test/hosted_group_completeness_boundary_test.dart: groups.capabilities fails closed when its exact channel closes
+test/hosted_group_completeness_boundary_test.dart: groups.list rotation between pages exposes no partial list
+test/jarvis_reactor_golden_test.dart: reactor: render por fases
+test/live_reply_reveal_test.dart: Q9SUAVE three intermediate painted frames
+test/live_transport_seam_test.dart: only the transport adapter imports flutter_webrtc
 test/main_chat_render_baseline_test.dart: T101 baseline: golden del chat principal
+test/media_p/dashboard_profile_download_test.dart: a PDF reference is never cached as the SPA page
+test/notification_controller_test.dart: NotificationEventLedger espera un lock breve de otro proceso en vez de duplicar
+test/notification_delivery_coordinator_test.dart: discovery inserts suppression and cursor atomically across handles for 50 events
+test/notification_delivery_store_test.dart: SQLITE_BUSY lease recovery retries a lease after another handle releases BEGIN EXCLUSIVE
+test/notifications/kanban_events_follow_test.dart: a dropped socket costs one read on the next tick, which follows again from the new cursor
+test/notifications/kanban_events_follow_test.dart: a moved cursor reads the board once, notifies, and the ticks after it are idle again
+test/notifications/kanban_events_follow_test.dart: a server without the events route reads the board on every tick, as before, and asks for the route once
+test/notifications/kanban_events_follow_test.dart: a server without the route is asked for it again every ten minutes, its board read on every tick meanwhile
+test/notifications/kanban_events_follow_test.dart: ten idle ticks after the first read send no request at all: no board, no ticket, no socket
+test/notifications/kanban_events_follow_test.dart: with no board named, the server may switch boards under a healthy socket: the board is read every ten minutes and the socket reopened
+test/notifications/kanban_events_follow_test.dart: with the socket up on a board the phone names, the board is read again only every thirty minutes with nothing moving
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps a cron.changed lost while the socket was down is made up for after the redial
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps a routine of another profile that has never run still keeps the listing read on every tick, so its first results are not skipped
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps a routine of another profile, which moves no cron.changed, is listed on every tick
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps a run in flight is listed on every tick until it ends
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps a server without change events lists on every tick, as before
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps a socket that is down lists on every tick
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps cron.changed lists once and the failed run is notified; the ticks after it are idle again
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps ten idle ticks after the first read list nothing: no jobs, no sessions
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps the backstop lists again after thirty idle minutes
+test/notifications/listener_cron_changes_test.dart: cron follows cron.changed on the socket the listener keeps without a kept socket every tick lists, as before
+test/ola5_request_cards_golden_test.dart: approval card, dark
+test/ola5_request_cards_golden_test.dart: approval card, light
+test/ola5_request_cards_golden_test.dart: clarify card, dark
+test/ola5_request_cards_golden_test.dart: clarify card, light
+test/ola8_light_large_text_golden_test.dart: attachment badges, dark, 1x
+test/ola8_light_large_text_golden_test.dart: attachment badges, dark, 2x
+test/ola8_light_large_text_golden_test.dart: attachment badges, light, 1x
+test/ola8_light_large_text_golden_test.dart: attachment badges, light, 2x
+test/ola8_light_large_text_golden_test.dart: code viewer, dark
+test/ola8_light_large_text_golden_test.dart: code viewer, light
+test/ola8_light_large_text_golden_test.dart: settings pieces, dark, 1x
+test/ola8_light_large_text_golden_test.dart: settings pieces, dark, 2x
+test/ola8_light_large_text_golden_test.dart: settings pieces, light, 1x
+test/ola8_light_large_text_golden_test.dart: settings pieces, light, 2x
 test/onb3/manual_connect_test.dart: unreachable address: «I can't reach it»
+test/onb4/dashboard_address_test.dart: real sockets on 127.0.0.1 a closed port is refused, an open one is open
+test/session_export_test.dart: SessionExportService overlapping exports of one chat never share a path
+test/tui_gateway_client_test.dart: notifica inmediatamente si un socket ya conectado se corta
+test/workspace_pane_golden_test.dart: the pane with Git is one piece (dark, open Fold)
+test/workspace_pane_golden_test.dart: the pane with Git is one piece (light, open Fold)
+py: clean double-build gate failed.
+py: public release asset validation failed.
+py: test_a_failed_comparison_keeps_its_report_but_no_signed_artifact (release_universal_lane_test.UniversalLaneTest.test_a_failed_comparison_keeps_its_report_but_no_signed_artifact)
+py: test_bad_arguments_are_refused (ci_test_shards_test.CiTestShardsTest.test_bad_arguments_are_refused)
+py: test_both_replicas_build_at_one_canonical_path (release_universal_lane_test.UniversalLaneTest.test_both_replicas_build_at_one_canonical_path)
+py: test_caller_cannot_replace_reviewed_prior_signer (release_safety_gate_test.Slice4ArtifactReinspectionTest.test_caller_cannot_replace_reviewed_prior_signer)
+py: test_dart_has_no_exclusive_bridge_imports_or_exports (mobile_bridge_asset_retirement_test.MobileBridgeAssetRetirementTest.test_dart_has_no_exclusive_bridge_imports_or_exports)
+py: test_dart_imports_and_exports_do_not_depend_on_retired_service (mobile_bridge_physical_retirement_test.PhysicalRetirement.test_dart_imports_and_exports_do_not_depend_on_retired_service)
+py: test_double_build_refuses_a_lock_that_is_not_the_reviewed_one (release_safety_gate_test.ReleaseContractAndDoubleBuildTest.test_double_build_refuses_a_lock_that_is_not_the_reviewed_one)
+py: test_exact_six_public_assets_pass (release_safety_gate_test.Slice1PublicAssetAllowlistTest.test_exact_six_public_assets_pass)
+py: test_final_public_gate_rejects_unsigned_wrong_oidc_workflow_ref_commit_and_subject_provenance (release_safety_gate_test.FinalPublicProvenanceGateTest.test_final_public_gate_rejects_unsigned_wrong_oidc_workflow_ref_commit_and_subject_provenance)
+py: test_ignores_attacker_android_roots_and_accepts_digest_pinned_trusted_tools (release_safety_gate_test.Slice2TrustedToolchainTest.test_ignores_attacker_android_roots_and_accepts_digest_pinned_trusted_tools)
+py: test_incomplete_empty_or_unresolved_license_ledgers_fail (release_safety_gate_test.Slice5LicenseGateTest.test_incomplete_empty_or_unresolved_license_ledgers_fail)
+py: test_play_aab_package_version_signature_and_hash_pass (release_safety_gate_test.PlayArtifactIdentityTest.test_play_aab_package_version_signature_and_hash_pass)
+py: test_play_stage_rejects_caller_replaced_signer_even_when_artifact_and_tool_output_match (release_safety_gate_test.PrivatePlayLaneTest.test_play_stage_rejects_caller_replaced_signer_even_when_artifact_and_tool_output_match)
+py: test_play_stage_rejects_caller_swapped_artifact_and_cleans_failure (release_safety_gate_test.PrivatePlayLaneTest.test_play_stage_rejects_caller_swapped_artifact_and_cleans_failure)
+py: test_private_stage_rejects_fake_tool_after_policy_review (release_safety_gate_test.PrivatePlayLaneTest.test_private_stage_rejects_fake_tool_after_policy_review)
+py: test_public_validator_rejects_replaced_policy_signer_and_toolchain (release_safety_gate_test.Slice4ArtifactReinspectionTest.test_public_validator_rejects_replaced_policy_signer_and_toolchain)
+py: test_rebuild_report_digest_must_bind_the_selected_public_apk (release_safety_gate_test.Slice4ArtifactReinspectionTest.test_rebuild_report_digest_must_bind_the_selected_public_apk)
+py: test_release_gate_rejects_artifacts_not_emitted_by_the_bound_double_build (release_safety_gate_test.ReleaseContractAndDoubleBuildTest.test_release_gate_rejects_artifacts_not_emitted_by_the_bound_double_build)
+py: test_replica_b_starts_from_an_empty_canonical_root (release_universal_lane_test.UniversalLaneTest.test_replica_b_starts_from_an_empty_canonical_root)
+py: test_stale_sidecar_or_substituted_apk_fails_even_with_refreshed_checksums (release_safety_gate_test.Slice4ArtifactReinspectionTest.test_stale_sidecar_or_substituted_apk_fails_even_with_refreshed_checksums)
+py: test_the_shards_cover_every_test_file_exactly_once (ci_test_shards_test.CiTestShardsTest.test_the_shards_cover_every_test_file_exactly_once)
+py: test_the_split_is_even_and_the_same_every_time (ci_test_shards_test.CiTestShardsTest.test_the_split_is_even_and_the_same_every_time)
+py: test_two_inspected_aabs_stage_only_to_private_directory (release_safety_gate_test.PrivatePlayLaneTest.test_two_inspected_aabs_stage_only_to_private_directory)
+py: test_universal_lane_builds_twice_and_records_one_universal_apk (release_universal_lane_test.UniversalLaneTest.test_universal_lane_builds_twice_and_records_one_universal_apk)
+py: test_universal_output_is_not_publishable_through_the_public_binding (release_universal_lane_test.UniversalLaneTest.test_universal_output_is_not_publishable_through_the_public_binding)
+py: test_valid_fixture_is_reinspected_for_every_abi (release_safety_gate_test.Slice4ArtifactReinspectionTest.test_valid_fixture_is_reinspected_for_every_abi)
