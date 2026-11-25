@@ -3,7 +3,9 @@
 Owner-approved batch (docs/f2-change-batch.md). Never prints config contents or secrets.
 Rolls back automatically if any verification fails.
 """
-import datetime, hashlib, json, os, re, shutil, socket, subprocess, sys, time
+import datetime, hashlib, json, os, re, shutil, subprocess, sys, time
+
+import yaml
 from pathlib import Path
 
 HOME = Path(os.environ["LOCALAPPDATA"]) / "hermes"
@@ -42,7 +44,7 @@ def listeners():
 
 def dashboard_pids():
     out = ps("Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match 'hermes_cli.main\\s+dashboard' "
-             f"-and $_.CommandLine -match '--port {PORT}' }} | ForEach-Object {{ $_.ProcessId }}").stdout
+             f"-and $_.CommandLine -match '--port(=|\\s+){PORT}(\\s|$)' }} | ForEach-Object {{ $_.ProcessId }}").stdout
     return [int(x) for x in out.split() if x.isdigit()]
 
 
@@ -51,7 +53,7 @@ def gateway_state():
     raw = pid_file.read_text(encoding="utf-8").strip() if pid_file.exists() else ""
     m = re.search(r"\d+", raw)
     pid = int(m.group()) if m else None
-    alive = bool(pid) and str(pid) in ps(f"Get-Process -Id {pid} -ErrorAction SilentlyContinue | % Id").stdout
+    alive = bool(pid) and str(pid) in ps(f"Get-Process -Id {pid} -ErrorAction SilentlyContinue | % Id").stdout.split()
     platforms = {}
     try:
         state = json.loads((HOME / "gateway_state.json").read_text(encoding="utf-8"))
@@ -92,6 +94,12 @@ def mt5_info():
     return ps("(Get-Process -Name terminal64 -ErrorAction SilentlyContinue | Measure-Object).Count").stdout.strip()
 
 
+def atomic_write(path, data):
+    tmp = path.with_name(path.name + ".rtb-tmp")
+    tmp.write_bytes(data)
+    os.replace(tmp, path)
+
+
 def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
@@ -128,8 +136,13 @@ def restart_dashboard():
     owners = {int(p) for _, p in listeners() if p.isdigit()}
     targets = set(dashboard_pids()) | owners
     targets.discard(gw)
+    # Stop the launcher task first: with MultipleInstances=IgnoreNew a still-running
+    # wscript would silently drop the later Start-ScheduledTask.
+    ps(f"Stop-ScheduledTask -TaskName '{TASK}' -ErrorAction SilentlyContinue")
     for pid in sorted(targets):
         cmd = ps(f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine").stdout
+        if not cmd.strip():
+            continue  # already exited with its parent's tree
         if pid not in owners and not _is_dashboard(cmd):
             print("SKIP-KILL non-dashboard process", pid)
             continue
@@ -142,6 +155,9 @@ def restart_dashboard():
         time.sleep(1)
     if listeners():
         raise RuntimeError("port 9120 still busy after stopping the dashboard tree")
+    end = time.time() + 30
+    while time.time() < end and "Running" in ps(f"(Get-ScheduledTask -TaskName '{TASK}').State").stdout:
+        time.sleep(1)
     r = ps(f"Start-ScheduledTask -TaskName '{TASK}'; if ($?) {{ 'ok' }}")
     if "ok" not in r.stdout:
         raise RuntimeError("Start-ScheduledTask failed")
@@ -188,8 +204,8 @@ def rollback_from(bdir, ip, gw_pid):
         r = ts("serve", "--bg", "--https=443", "--set-path=/", "off")
         if r.returncode or serve_routes():
             raise RuntimeError("Serve route could not be removed; stop and inspect")
-    shutil.copy2(bdir / "config.yaml", CFG)
-    shutil.copy2(bdir / vbs_rel, VBS)
+    atomic_write(CFG, (bdir / "config.yaml").read_bytes())
+    atomic_write(VBS, (bdir / vbs_rel).read_bytes())
     if sha(CFG) != manifest["config.yaml"] or sha(VBS) != manifest[vbs_rel]:
         raise RuntimeError("restored files do not match the backup manifest")
     restart_dashboard()
@@ -204,7 +220,12 @@ def rollback_from(bdir, ip, gw_pid):
 def main():
     host = dns_name()
     ip = ts_ip()
-    redact = lambda s: s.replace(ip, "<tailscale-ip>").replace(host, "<host>.<tailnet>.ts.net")
+    def redact(s):
+        s = s.replace(ip, "<tailscale-ip>").replace(host, "<host>.<tailnet>.ts.net")
+        for var in ("LOCALAPPDATA", "USERPROFILE"):
+            if os.environ.get(var):
+                s = s.replace(os.environ[var], f"%{var}%")
+        return s
 
     if len(sys.argv) > 1 and sys.argv[1] == "--check":
         print("CHECK", redact(json.dumps(check_state(ip, host))))
@@ -226,7 +247,9 @@ def main():
 
     # 1. backup (owner-only, verified)
     bdir = Path(os.environ["USERPROFILE"]) / ".rtb-backups" / f"f2-{stamp}"
-    bdir.mkdir(parents=True)
+    bdir.parent.mkdir(parents=True, exist_ok=True)
+    protect_owner_only(bdir.parent)  # before any copy (agy W-02)
+    bdir.mkdir()
     files = [CFG, VBS] + sorted((HOME / "profiles").glob("*/config.yaml"))
     manifest = {}
     for f in files:
@@ -238,14 +261,14 @@ def main():
         if sha(dst) != manifest[str(rel)]:
             raise RuntimeError(f"backup copy mismatch: {rel}")
     (bdir / "SHA256SUMS.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-    protect_owner_only(bdir.parent)
     print("BACKUP", redact(str(bdir)), len(manifest), "files")
 
     try:
         # 2. config: dashboard.public_url under the existing dashboard: block
         lines = CFG.read_text(encoding="utf-8").splitlines(keepends=True)
         idx = next((i for i, l in enumerate(lines) if re.match(r"^dashboard:\s*(#.*)?$", l.rstrip("\r\n"))), None)
-        if idx is None or re.search(r"(?m)^\s+public_url\s*:", "".join(lines[idx + 1: idx + 40])):
+        end_blk = next((j for j in range(idx + 1, len(lines)) if re.match(r"^[^\s#]", lines[j])), len(lines))
+        if idx is None or re.search(r"(?m)^\s+public_url\s*:", "".join(lines[idx + 1: end_blk])):
             raise RuntimeError("dashboard block not found or public_url already present")
         indent = "  "
         for l in lines[idx + 1:]:
@@ -256,13 +279,17 @@ def main():
                 break
         nl = "\r\n" if lines[idx].endswith("\r\n") else "\n"
         lines.insert(idx + 1, f'{indent}public_url: "https://{host}"{nl}')
-        CFG.write_text("".join(lines), encoding="utf-8", newline="")
+        new_cfg = "".join(lines)
+        parsed = yaml.safe_load(new_cfg)
+        if parsed.get("dashboard", {}).get("public_url") != f"https://{host}":
+            raise RuntimeError("edited config.yaml does not parse to the expected public_url")
+        atomic_write(CFG, new_cfg.encode("utf-8"))
 
         # 3. launcher: --host <ip> -> --host 127.0.0.1
         vbs = VBS.read_bytes().decode("utf-8")
         if vbs.count(f"--host {ip} --port {PORT}") != 1:
             raise RuntimeError("launcher line not found exactly once")
-        VBS.write_bytes(vbs.replace(f"--host {ip} --port {PORT}", f"--host 127.0.0.1 --port {PORT}").encode("utf-8"))
+        atomic_write(VBS, vbs.replace(f"--host {ip} --port {PORT}", f"--host 127.0.0.1 --port {PORT}").encode("utf-8"))
 
         # 4. restart only the standalone dashboard
         restart_dashboard()
@@ -289,11 +316,15 @@ def main():
             "prod01_rtb_unchanged": post["rtb"] == pre["rtb"],
             "engram_ok": post["engram_health"] == "200",
             "killed_only_dashboard": bool(KILLED),
+            "serve_tailnet_only_one_route": post["serve_routes"] and "(tailnet only)" in serve_routes()
+                and "funnel" not in serve_routes().lower() and serve_routes().count("proxy") == 1,
+            "gateway_heartbeat_fresh": isinstance(post["gateway"]["state_age_s"], (int, float))
+                and post["gateway"]["state_age_s"] <= 180,
         }
         print("CHECKS", json.dumps(checks))
         if not all(checks.values()):
             raise RuntimeError("verification failed: " + ",".join(k for k, v in checks.items() if not v))
-    except Exception as exc:  # any failure after the backup rolls back
+    except BaseException as exc:  # any failure after the backup, incl. Ctrl+C, rolls back
         print("ROLLBACK:", redact(str(exc)))
         rollback_from(bdir, ip, gw0["pid"])
         return 1
