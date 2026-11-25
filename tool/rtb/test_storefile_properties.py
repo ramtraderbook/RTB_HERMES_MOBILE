@@ -1,7 +1,9 @@
 """storeFile parsing matches java.util.Properties (no keystore is opened)."""
+import io
 import subprocess
 import tempfile
 import unittest
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 import storefile_properties as props
@@ -26,6 +28,14 @@ class PropertiesTest(unittest.TestCase):
         self.assertIsNone(props.store_file("storeFile=   \n"))
         self.assertIsNone(props.store_file("other=1\n"))
 
+    def test_comment_lines_never_continue(self):
+        # java.util.Properties: a # or ! line is not continued, even when it
+        # ends in an odd number of backslashes.
+        text = "# dir C:\\keys\\\nstoreFile=C:/real/key.jks\n"
+        self.assertEqual(props.store_file(text), "C:/real/key.jks")
+        bang = "! dir C:\\keys\\\nstoreFile=C:/real/key.jks\n"
+        self.assertEqual(props.store_file(bang), "C:/real/key.jks")
+
     def test_cli_prints_only_the_path(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "key.properties"
@@ -39,24 +49,47 @@ class PropertiesTest(unittest.TestCase):
         self.assertNotIn("secret-value", proc.stderr)
 
 
-class DoubleBuildAbsoluteTest(unittest.TestCase):
-    def test_shell_treats_drive_prefixes_as_absolute(self):
+class OutsideCheckoutTest(unittest.TestCase):
+    def test_shell_asks_python_outside_root(self):
         script = Path(__file__).resolve().parents[1] / "release" / "double_build.sh"
         text = script.read_text(encoding="utf-8")
-        start = text.index("rtb_storefile_is_absolute()")
-        end = text.index("KEYSTORE_PATH=", start)
-        fn = text[start:end]
-        self.assertNotIn("head -n 1", text[text.index("storeFile"):text.index("storeFile") + 800])
-        proc = subprocess.run(
-            ["bash", "-c", fn + """
-rtb_storefile_is_absolute 'C:/keys/a.jks'
-rtb_storefile_is_absolute 'C:\\keys\\a.jks'
-rtb_storefile_is_absolute '/keys/a.jks'
-if rtb_storefile_is_absolute 'keys/a.jks'; then exit 3; fi
-if rtb_storefile_is_absolute 'C:keys'; then exit 4; fi
-"""],
-            capture_output=True, text=True, check=False)
-        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("--outside-root", text)
+        self.assertNotIn('readlink -m -- "$KEYSTORE_PATH"', text)
+
+    def test_in_repo_drive_paths_are_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = Path(tmp) / "repo"
+            repo.mkdir()
+            prop = Path(tmp) / "key.properties"
+            forward = repo.as_posix() + "/a.jks"
+            backward = str(repo) + "\\a.jks"
+            drive, rest = repo.resolve().as_posix().split(":", 1)
+            msys_root = "/" + drive.lower() + rest
+            # A properties file stores C:\ as C:\\. The parsed value is still C:\...
+            for value in (forward, backward.replace("\\", "\\\\")):
+                prop.write_bytes(f"storeFile={value}\n".encode("latin-1"))
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    rc = props.main(["storefile_properties.py", "--outside-root", str(repo), str(prop)])
+                self.assertEqual(rc, 2, value)
+                self.assertIn("inside the checkout", err.getvalue())
+                err = io.StringIO()
+                with redirect_stderr(err):
+                    rc = props.main(["storefile_properties.py", "--outside-root", msys_root, str(prop)])
+                self.assertEqual(rc, 2, msys_root)
+                self.assertIn("inside the checkout", err.getvalue())
+            prop.write_bytes(b"storeFile=C:/keys/outside.jks\n")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                rc = props.main(["storefile_properties.py", "--outside-root", msys_root, str(prop)])
+            self.assertEqual(rc, 0)
+            self.assertIn("outside.jks", out.getvalue())
+            prop.write_bytes(b"storeFile=repo/a.jks\n")
+            err = io.StringIO()
+            with redirect_stderr(err):
+                rc = props.main(["storefile_properties.py", "--outside-root", str(repo), str(prop)])
+            self.assertEqual(rc, 2)
+            self.assertIn("inside the checkout", err.getvalue())
 
 
 if __name__ == "__main__":

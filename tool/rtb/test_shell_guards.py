@@ -1,5 +1,6 @@
 """Focused checks for baseline-check.sh and install-toolchain.sh. Never installs."""
 import hashlib
+import re
 import subprocess
 import tempfile
 import unittest
@@ -36,6 +37,11 @@ echo STEP_FAIL=$STEP_FAIL
         self.assertIn("FAIL=1", proc.stdout)
         self.assertIn("STEP_FAIL=1", proc.stdout)
 
+    def test_regression_gate_is_local_gate(self):
+        text = (RTB / "baseline-check.sh").read_text(encoding="utf-8")
+        self.assertIn("tool/rtb/local-gate.sh", text)
+        self.assertNotIn("Code Quality Checks", text)
+
 
 class ToolchainGuardTest(unittest.TestCase):
     def test_free_space_floor(self):
@@ -53,16 +59,31 @@ if require_free_kb . 999999999999; then echo HUGE_OK; else echo HUGE_BAD; fi
 
     def test_pinned_hashes_match_local_zips(self):
         text = (RTB / "install-toolchain.sh").read_text(encoding="utf-8")
-        downloads = ROOT / ".toolchain" / "downloads"
-        for name, var in (("jdk.zip", "JDK_SHA256"), ("clt.zip", "CLT_SHA256")):
+        pins = {}
+        for var in ("JDK_SHA256", "CLT_SHA256", "FLUTTER_SHA256"):
+            match = re.search(rf'{var}="([0-9a-f]{{64}})"', text)
+            self.assertIsNotNone(match, var)
+            pins[var] = match.group(1)
+        self.assertIn("sha256sum -c -", text)
+        self.assertRegex(text, r"Adoptium.*\.sha256\.txt")
+        self.assertRegex(text, r"Android.*checksum")
+        self.assertNotRegex(text, r"curl\b[^\n]*\.sha256\.txt")
+        self.assertIn('require_free_kb "$ROOT"', text)
+        # A clean checkout has no .toolchain/downloads. Hash a zip only when it is there.
+        self._hash_present_zips(pins, ROOT / ".toolchain" / "downloads")
+        self._hash_present_zips(pins, ROOT / ".toolchain" / "downloads-absent")
+
+    def _hash_present_zips(self, pins, downloads):
+        names = {"jdk.zip": "JDK_SHA256", "clt.zip": "CLT_SHA256", "flutter.zip": "FLUTTER_SHA256"}
+        for name, var in names.items():
+            path = downloads / name
+            if not path.is_file():
+                continue
             digest = hashlib.sha256()
-            with (downloads / name).open("rb") as handle:
+            with path.open("rb") as handle:
                 for chunk in iter(lambda: handle.read(1 << 20), b""):
                     digest.update(chunk)
-            pin = digest.hexdigest()
-            self.assertIn(f'{var}="{pin}"', text)
-        self.assertNotIn(".sha256.txt", text)
-        self.assertIn('require_free_kb "$ROOT"', text)
+            self.assertEqual(pins[var], digest.hexdigest(), name)
 
 
 class LocalGateTest(unittest.TestCase):

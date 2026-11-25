@@ -150,6 +150,23 @@ class Prod01TaskTest(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 f.parse_rtb_task_line(line)
 
+    def test_powershell_nonzero_raises(self):
+        class Result:
+            def __init__(self, code, out=""):
+                self.returncode = code
+                self.stdout = out
+
+        def fake(_cmd):
+            fake.n += 1
+            if fake.n == 2:
+                return Result(3, "")
+            return Result(0, "1")
+
+        fake.n = 0
+        with patch.object(f, "ps", side_effect=fake):
+            with self.assertRaises(RuntimeError):
+                f.rtb_processes()
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -103,6 +103,32 @@ class MainRefusalTest(unittest.TestCase):
         self.assertEqual(len(fake.calls), 1)
         self.assertIn("recovery:", out)
 
+    def test_other_target_is_not_removed(self):
+        fake = FakeTailscale([(0, "|-- / proxy http://127.0.0.1:8000\n")])
+        rc, out = self._run(fake)
+        self.assertEqual(rc, 3)
+        self.assertEqual([call[-1] for call in fake.calls], ["status"])
+        self.assertIn("recovery:", out)
+        self.assertNotIn("Serve route removed", out)
+
+    def test_extra_route_is_not_removed(self):
+        fake = FakeTailscale([(
+            0, "|-- / proxy http://127.0.0.1:9120\n|-- /x proxy http://127.0.0.1:8000\n")])
+        rc, out = self._run(fake)
+        self.assertEqual(rc, 3)
+        self.assertEqual([call[-1] for call in fake.calls], ["status"])
+        self.assertIn("recovery:", out)
+
+    def test_tailscale_oserror_prints_recovery(self):
+        def boom(_cmd, **_kwargs):
+            raise FileNotFoundError("tailscale")
+
+        rc, out = self._run(boom)
+        self.assertEqual(rc, 3)
+        self.assertIn("failed to start", out)
+        self.assertIn("recovery:", out)
+        self.assertIn("public_url_missing", out)
+
     def test_allowed_url_does_not_call_tailscale(self):
         fake = FakeTailscale([])
         rc, out = self._run(fake, "https://host.example.ts.net")

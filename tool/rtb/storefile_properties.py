@@ -3,9 +3,16 @@
 InputStream decoding is ISO-8859-1. The last storeFile wins. Escapes such as
 \\\\ become \\. Prints that value and nothing else. Exit 2 when it is missing
 or blank. Does not print any other property.
+
+`--outside-root SOURCE_ROOT` resolves storeFile (C:/, C:\\ and MSYS /c/ are
+the same path) and exits 2 when that path is inside the checkout.
 """
+import re
 import sys
 from pathlib import Path
+
+_MSYS_DRIVE = re.compile(r"^/([A-Za-z])(?:/(.*))?$")
+_WIN_DRIVE = re.compile(r"^[A-Za-z]:/")
 
 
 def logical_lines(text):
@@ -16,6 +23,9 @@ def logical_lines(text):
     buf = ""
     cont = False
     for phys in physical:
+        if not cont and phys.lstrip(" \t\f")[:1] in "#!":
+            # A comment is never continued. A trailing \ stays on this line.
+            continue
         if cont:
             phys = phys.lstrip(" \t\f")
             buf += phys
@@ -125,20 +135,114 @@ def store_file(text):
     return value
 
 
+def _kind_and_text(path):
+    text = path.strip().replace("\\", "/")
+    msys = _MSYS_DRIVE.fullmatch(text)
+    if msys:
+        rest = msys.group(2) or ""
+        return "win", f"{msys.group(1).upper()}:/{rest}"
+    if _WIN_DRIVE.match(text):
+        return "win", text[0].upper() + text[1:]
+    return "posix", text
+
+
+def _collapse(kind, text):
+    if kind == "win":
+        drive = text[:2].upper()
+        body = text[3:]
+        absolute = True
+    else:
+        drive = ""
+        absolute = text.startswith("/")
+        body = text[1:] if absolute else text
+    parts = []
+    for part in body.split("/"):
+        if part in ("", "."):
+            continue
+        if part == "..":
+            if parts:
+                parts.pop()
+            continue
+        parts.append(part)
+    joined = "/".join(parts)
+    if kind == "win":
+        return f"{drive}/{joined}".lower().rstrip("/")
+    if absolute:
+        return ("/" + joined).rstrip("/") or "/"
+    return joined
+
+
+def is_absolute_store(value):
+    kind, text = _kind_and_text(value)
+    return kind == "win" or text.startswith("/")
+
+
+def resolved_store_path(value, properties_file):
+    if is_absolute_store(value):
+        return value
+    return str(Path(properties_file).parent / value)
+
+
+def windows_key(path):
+    """Comparable Windows path, or None for a POSIX path.
+
+    8.3 short names and long names collapse when the parent exists, so
+    C:/Users/ADMINI~1/... and /c/Users/Administrator/... are one checkout.
+    """
+    kind, text = _kind_and_text(path)
+    if kind != "win":
+        return None
+    return Path(text).resolve(strict=False).as_posix().lower().rstrip("/")
+
+
+def is_inside_checkout(store_path, source_root):
+    store_win = windows_key(store_path)
+    root_win = windows_key(source_root)
+    if store_win is not None and root_win is not None:
+        if not store_win or not root_win:
+            return False
+        return store_win == root_win or store_win.startswith(root_win + "/")
+    if store_win is not None or root_win is not None:
+        return False
+    store_kind, store_text = _kind_and_text(store_path)
+    root_kind, root_text = _kind_and_text(source_root)
+    store_key = _collapse(store_kind, store_text)
+    root_key = _collapse(root_kind, root_text)
+    if not store_key or not root_key:
+        return False
+    return store_key == root_key or store_key.startswith(root_key + "/")
+
+
 def main(argv=None):
     argv = sys.argv if argv is None else argv
-    if len(argv) != 2:
-        print("usage: storefile_properties.py <key.properties>", file=sys.stderr)
+    source_root = None
+    if len(argv) == 4 and argv[1] == "--outside-root":
+        source_root = argv[2]
+        prop_arg = argv[3]
+    elif len(argv) == 2:
+        prop_arg = argv[1]
+    else:
+        print(
+            "usage: storefile_properties.py [--outside-root SOURCE_ROOT] <key.properties>",
+            file=sys.stderr)
         return 2
     try:
-        raw = Path(argv[1]).read_bytes().decode("latin-1")
+        raw = Path(prop_arg).read_bytes().decode("latin-1")
         value = store_file(raw)
     except (OSError, ValueError):
         print("storeFile: properties file could not be read", file=sys.stderr)
         return 2
     if value is None:
         return 2
-    sys.stdout.write(value + "\n")
+    if source_root is None:
+        sys.stdout.write(value + "\n")
+        return 0
+    resolved = resolved_store_path(value, Path(prop_arg))
+    if is_inside_checkout(resolved, source_root):
+        print("storeFile is inside the checkout", file=sys.stderr)
+        return 2
+    shown = value if is_absolute_store(value) else resolved
+    sys.stdout.write(shown + "\n")
     return 0
 
 

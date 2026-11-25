@@ -90,15 +90,23 @@ def parse_rtb_task_line(line):
     return f"{name}={value}"
 
 
+def _ps_checked(cmd):
+    result = ps(cmd)
+    if result.returncode != 0:
+        raise RuntimeError("PowerShell command failed")
+    return result
+
+
 def rtb_processes():
     """PROD-01 stable state: Engram process count, RTB scheduled-task existence
     and enabled flag, and whether RTB-Flow Data (127.0.0.1:8000) is listening.
     Ready/Running flips on its own and is not compared. terminal64 (RTB-MT5
-    runs) starts and exits every few seconds on its own and is reported only."""
-    engram = ps("(Get-Process -Name engram -ErrorAction SilentlyContinue | Measure-Object).Count").stdout.strip()
-    tasks = ps("Get-ScheduledTask | Where-Object { $_.TaskName -match 'RTB' } | Sort-Object TaskName | "
-               "ForEach-Object { $_.TaskName + '=' + $_.Settings.Enabled }").stdout.splitlines()
-    data = ps("[bool](Get-NetTCPConnection -State Listen -LocalPort 8000 -ErrorAction SilentlyContinue)").stdout.strip()
+    runs) starts and exits every few seconds on its own and is reported only.
+    A non-zero PowerShell exit raises; empty stdout is not treated as success."""
+    engram = _ps_checked("(Get-Process -Name engram -ErrorAction SilentlyContinue | Measure-Object).Count").stdout.strip()
+    tasks = _ps_checked("Get-ScheduledTask | Where-Object { $_.TaskName -match 'RTB' } | Sort-Object TaskName | "
+                        "ForEach-Object { $_.TaskName + '=' + $_.Settings.Enabled }").stdout.splitlines()
+    data = _ps_checked("[bool](Get-NetTCPConnection -State Listen -LocalPort 8000 -ErrorAction SilentlyContinue)").stdout.strip()
     return {"engram": engram, "rtb_tasks": [parse_rtb_task_line(t) for t in tasks if t.strip()],
             "rtb_flow_data_8000": data}
 

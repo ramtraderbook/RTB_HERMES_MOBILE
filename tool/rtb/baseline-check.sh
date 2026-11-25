@@ -41,8 +41,8 @@ main() {
   git rev-parse HEAD >> "$OUT/summary.txt"
   step pub-get flutter pub get
   step analyze flutter analyze --no-fatal-infos
-  # Windows tests are informational only (CRLF/path/file-locking noise); the regression gate is the
-  # Linux "Code Quality Checks" workflow. Set RTB_WINDOWS_TESTS=1 to run them here anyway.
+  # Windows tests are informational only (CRLF/path/file-locking noise).
+  # The regression gate is tool/rtb/local-gate.sh. Set RTB_WINDOWS_TESTS=1 to run them here anyway.
   record_test_log flutter test --concurrency=1 -x opt-in --reporter compact
   step build-apk-debug flutter build apk --debug --flavor full
   ls -la build/app/outputs/flutter-apk/ >> "$OUT/summary.txt" 2>&1

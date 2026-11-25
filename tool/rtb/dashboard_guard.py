@@ -7,10 +7,12 @@ without sign-in, and Tailscale Serve would publish it to the tailnet.
 
 The launcher (.vbs) runs this guard with the Hermes venv before starting the
 dashboard. Exit 0 allows the start. A refusal exits 3 and the dashboard stays
-down. When `tailscale serve status` shows a route, the guard removes it and
-checks that command's result. If status or removal fails, it prints a recovery
-command and does not claim the route is gone. When status shows no route, it
-does not call `serve off` again, so a restarted task does not repeat removal.
+down. When `tailscale serve status` shows exactly one proxy and it targets
+http://127.0.0.1:9120, the guard removes that route and checks the result.
+Any other published route is left in place. If status or removal fails, or
+tailscale cannot be started, it prints a recovery command and does not claim
+the route is gone. When status shows no route, it does not call `serve off`
+again, so a restarted task does not repeat removal.
 
 The public URL is resolved with Hermes's own `resolve_public_url`, so the check
 matches the rule that drives the sign-in gate. The URL is never printed.
@@ -68,10 +70,30 @@ def _no_route(result):
     return result.returncode == 0 and _status_text(result) in ("", "No serve config")
 
 
+def _targets_this_dashboard(status_text):
+    proxies = [line for line in status_text.splitlines() if "proxy" in line]
+    return len(proxies) == 1 and "http://127.0.0.1:9120" in proxies[0]
+
+
+def _call(run, cmd):
+    try:
+        return run(cmd, capture_output=True, text=True)
+    except OSError:
+        return None
+
+
 def _refuse(reason, run, tailscale):
-    """Remove a published route once. A later restart must not remove it again."""
+    """Remove this dashboard's route once. Leave every other Serve route alone."""
     recovery = _recovery(tailscale)
-    status = run([tailscale, "serve", "status"], capture_output=True, text=True)
+
+    def cannot_start():
+        print(f"dashboard-guard: refused ({reason}); tailscale command failed to start")
+        print(recovery)
+        return 3
+
+    status = _call(run, [tailscale, "serve", "status"])
+    if status is None:
+        return cannot_start()
     if status.returncode != 0:
         print(f"dashboard-guard: refused ({reason}); tailscale serve status failed")
         print(recovery)
@@ -79,12 +101,20 @@ def _refuse(reason, run, tailscale):
     if _no_route(status):
         print(f"dashboard-guard: refused ({reason}); Serve route already absent")
         return 3
-    off = run([tailscale, *_OFF], capture_output=True, text=True)
+    if not _targets_this_dashboard(_status_text(status)):
+        print(f"dashboard-guard: refused ({reason}); Serve route is not http://127.0.0.1:9120")
+        print(recovery)
+        return 3
+    off = _call(run, [tailscale, *_OFF])
+    if off is None:
+        return cannot_start()
     if off.returncode != 0:
         print(f"dashboard-guard: refused ({reason}); Serve route removal failed")
         print(recovery)
         return 3
-    after = run([tailscale, "serve", "status"], capture_output=True, text=True)
+    after = _call(run, [tailscale, "serve", "status"])
+    if after is None:
+        return cannot_start()
     if not _no_route(after):
         print(f"dashboard-guard: refused ({reason}); Serve route still present")
         print(recovery)

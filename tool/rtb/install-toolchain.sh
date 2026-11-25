@@ -23,6 +23,10 @@ fi
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"; TC="$ROOT/.toolchain"; DL="$TC/downloads"; EV="$TC/evidence"
 require_free_kb "$ROOT" "$((10 * 1024 * 1024))"
 mkdir -p "$DL" "$EV"
+# Pins are publisher checksums, checked with sha256sum -c. Recorded here; not downloaded.
+# JDK: Adoptium Temurin release .sha256.txt.
+# Android cmdline-tools: the Android repository checksum.
+# Flutter: the stable Windows archive checksum.
 JDK_URL="https://github.com/adoptium/temurin17-binaries/releases/download/jdk-17.0.21.1%2B2/OpenJDK17U-jdk_x64_windows_hotspot_17.0.21.1_2.zip"
 CLT_URL="https://dl.google.com/android/repository/commandlinetools-win-16111833_latest.zip"
 FLUTTER_URL="https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_3.47.1-stable.zip"

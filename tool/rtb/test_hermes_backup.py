@@ -18,11 +18,13 @@ def make_home(root):
     (home / "memories").mkdir(parents=True)
     (home / "memories" / "MEMORY.md").write_text("m", encoding="utf-8")
     (home / "config.yaml").write_text("a: 1\n", encoding="utf-8")
-    (home / "auth.json").write_text("{}", encoding="utf-8")  # outside the scope
+    (home / "auth.json").write_text("{}", encoding="utf-8")
+    (home / ".env").write_text("TOKEN=credential-secret-value\n", encoding="utf-8")
     (home / "memories" / "token.txt").write_text("credential-secret-value", encoding="utf-8")  # in scope, excluded
     prof = home / "profiles" / "p1"
     (prof / "sessions").mkdir(parents=True)
     (prof / "sessions" / "s.json").write_text("{}", encoding="utf-8")
+    (prof / "auth.json").write_text("{}", encoding="utf-8")
     con = sqlite3.connect(prof / "state.db")
     con.execute("PRAGMA journal_mode=WAL")
     con.execute("create table t(x)")
@@ -53,7 +55,11 @@ class BackupTest(unittest.TestCase):
             self.assertEqual(copy.execute("select x from t").fetchall(), [(1,)])
             copy.close()
             meta = json.loads((bdir / "META.json").read_text(encoding="utf-8"))
-            self.assertEqual(meta["excluded_credential_files"], ["memories/token.txt"])
+            self.assertEqual(meta["excluded_credential_files"], [
+                ".env", "auth.json", "memories/token.txt", "profiles/p1/auth.json"])
+            self.assertFalse((bdir / "auth.json").exists())
+            self.assertFalse((bdir / ".env").exists())
+            self.assertFalse((bdir / "profiles" / "p1" / "auth.json").exists())
             self.assertTrue(meta["credentials_not_included"])
             self.assertIn("-wal/-shm", meta["sqlite_source_sidecars"])
             self.assertNotIn("credential-secret-value", json.dumps(meta))

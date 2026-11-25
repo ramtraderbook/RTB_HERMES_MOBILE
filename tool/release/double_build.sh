@@ -36,26 +36,13 @@ readonly EXPECTED_CERT_SHA256="${6,,}"
 [[ -d "$SOURCE_ROOT" && ! -L "$SOURCE_ROOT" ]] || fail
 [[ -f "$KEY_PROPERTIES" && ! -L "$KEY_PROPERTIES" ]] || fail
 [[ "$KEY_PROPERTIES" != "$SOURCE_ROOT"/* ]] || fail
-# The keystore must live outside the checkout too (relative paths resolve
-# beside key.properties, exactly as the Gradle build does). Only the path is
-# read here; no secret value is used or printed.
-# storeFile is a java.util.Properties value: last key wins and escapes such as
-# \\ are decoded by tool/rtb/storefile_properties.py. A leading / is absolute.
-# C:/ and C:\ are absolute too (java.io.File on Windows).
-rtb_storefile_is_absolute() {
-  case "$1" in
-    /*|[A-Za-z]:[/\\]*) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-KEYSTORE_PATH="$(python3 "$SCRIPT_ROOT/tool/rtb/storefile_properties.py" "$KEY_PROPERTIES")"
+# The keystore must live outside the checkout. storeFile is resolved in Python
+# (last key wins, java.util.Properties escapes). C:/, C:\ and MSYS /c/ name the
+# same path, so a Windows storeFile cannot hide a keystore inside the checkout.
+# Only the path is read here; no secret value is used or printed.
+KEYSTORE_PATH="$(python3 "$SCRIPT_ROOT/tool/rtb/storefile_properties.py" --outside-root "$SOURCE_ROOT" "$KEY_PROPERTIES")"
 [[ -n "$KEYSTORE_PATH" ]] || fail
-if ! rtb_storefile_is_absolute "$KEYSTORE_PATH"; then
-  KEYSTORE_PATH="$(dirname -- "$KEY_PROPERTIES")/$KEYSTORE_PATH"
-fi
-KEYSTORE_PATH="$(readlink -m -- "$KEYSTORE_PATH")"
 readonly KEYSTORE_PATH
-[[ "$KEYSTORE_PATH" != "$SOURCE_ROOT" && "$KEYSTORE_PATH" != "$SOURCE_ROOT"/* ]] || fail
 [[ -z "$(git -C "$SOURCE_ROOT" status --porcelain=v1 --untracked-files=all)" ]] || fail
 [[ "$(git -C "$SOURCE_ROOT" rev-parse HEAD)" == "$COMMIT" ]] || fail
 [[ "$OUTPUT_ROOT" != "$SOURCE_ROOT" && "$OUTPUT_ROOT" != "$SOURCE_ROOT"/* ]] || fail

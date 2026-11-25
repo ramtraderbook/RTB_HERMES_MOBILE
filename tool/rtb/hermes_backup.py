@@ -7,7 +7,9 @@ memories/, sessions/, cron/ and kanban/ trees and every SQLite database.
 SQLite files are copied with the online backup API from a read-only
 connection so a live WAL is included. That open can create -wal/-shm beside
 the source; those sidecars are not copied (META.json records this). Credential
-files are excluded by name. Their relative paths are listed in META.json and
+files are excluded by name. Each root is also scanned for credential-like
+names (auth.json, .env, and the same patterns). Those names are listed and
+never opened or copied. Relative paths go in META.json and
 credentials_not_included is set, so the owner knows what to back up separately.
 
 Writes SHA256SUMS.json and META.json (Hermes commit, UTC time, retention),
@@ -56,6 +58,24 @@ def roots(home):
     profiles = home / "profiles"
     if profiles.is_dir():
         yield from sorted(p for p in profiles.iterdir() if p.is_dir())
+
+
+def root_credential_rels(home):
+    """Credential-like file names in each root. The files are not opened."""
+    rels = []
+    for root in roots(home):
+        try:
+            entries = list(os.scandir(root))
+        except OSError:
+            continue
+        for entry in entries:
+            try:
+                listed = entry.is_file(follow_symlinks=False) or entry.is_symlink()
+            except OSError:
+                continue
+            if listed and SENSITIVE.search(entry.name):
+                rels.append((root / entry.name).relative_to(home).as_posix())
+    return rels
 
 
 def candidates(home):
@@ -122,10 +142,19 @@ def backup(home, dest_root, label):
     bdir = dest_root / f"hermes-{label}-{stamp}"
     bdir.mkdir()
     manifest, excluded, dbs = {}, [], []
+    seen = set()
+
+    def note(rel):
+        if rel not in seen:
+            seen.add(rel)
+            excluded.append(rel)
+
+    for rel in root_credential_rels(home):
+        note(rel)
     for src in candidates(home):
         rel = src.relative_to(home).as_posix()
         if SENSITIVE.search(src.name):
-            excluded.append(rel)
+            note(rel)
             continue
         if SKIP_SUFFIX.search(src.name):
             continue
@@ -137,6 +166,7 @@ def backup(home, dest_root, label):
         else:
             shutil.copy2(src, dst)
         manifest[rel] = sha(dst)
+    excluded.sort()
     if not manifest:
         shutil.rmtree(bdir)
         raise RuntimeError("backup manifest is empty")
