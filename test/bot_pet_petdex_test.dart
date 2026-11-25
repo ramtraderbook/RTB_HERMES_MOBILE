@@ -1,8 +1,6 @@
 // A bot's image, "Mascota": the pets the profile already has on Hermes and
 // the Petdex catalogue with its search, from the bot's card (edit) and from
 // the create form.
-@Skip('RTB: the Petdex entry is hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart)')
-library;
 
 import 'dart:async';
 import 'dart:convert';
@@ -419,7 +417,7 @@ const _zoroSheet = 'https://assets.petdex.dev/pets/chibi-zoro/sprite.webp';
 
 void main() {
   group('a bot\'s card, Mascota', () {
-    testWidgets('shows the pets it has and the way into Petdex', (
+    testWidgets('shows the pets it has and the way into Petdex', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       await _openMascotaFromBotCard(tester, pets: _Pets(), assets: _Assets());
@@ -434,7 +432,7 @@ void main() {
       );
     });
 
-    testWidgets('Petdex: search, use one, and the bot is saved with it', (
+    testWidgets('Petdex: search, use one, and the bot is saved with it', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       final pets = _Pets();
@@ -484,7 +482,7 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
-    testWidgets('leaving Petdex without choosing changes nothing', (
+    testWidgets('leaving Petdex without choosing changes nothing', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       final pets = _Pets();
@@ -508,7 +506,7 @@ void main() {
       expect(pets.selected, isEmpty);
     });
 
-    testWidgets('a list that did not load says so, with a retry', (
+    testWidgets('a list that did not load says so, with a retry', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       final pets = _Pets(galleryFails: 1);
@@ -532,7 +530,7 @@ void main() {
       );
     });
 
-    testWidgets('a profile without pets says so; Petdex is still there', (
+    testWidgets('a profile without pets says so; Petdex is still there', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       final pets = _Pets(
@@ -575,7 +573,7 @@ void main() {
       );
     });
 
-    testWidgets('Petdex out of reach says so; the retry loads it', (
+    testWidgets('Petdex out of reach says so; the retry loads it', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       final petdex = _Petdex(offlineFirst: 1);
@@ -595,7 +593,7 @@ void main() {
       expect(petdex.manifestReads, 2);
     });
 
-    testWidgets('Petdex answering badly says the catalogue did not load', (
+    testWidgets('Petdex answering badly says the catalogue did not load', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       await _openMascotaFromBotCard(
@@ -614,7 +612,7 @@ void main() {
       expect(find.byKey(const ValueKey('petdex-retry')), findsOneWidget);
     });
 
-    testWidgets('a search that finds nothing says so and can be cleared', (
+    testWidgets('a search that finds nothing says so and can be cleared', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       await _openMascotaFromBotCard(
@@ -635,7 +633,7 @@ void main() {
   });
 
   group('a new bot, Mascota', () {
-    testWidgets('shows the pets it has and the way into Petdex', (
+    testWidgets('shows the pets it has and the way into Petdex', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       await _openMascotaFromCreate(
@@ -652,7 +650,7 @@ void main() {
       expect(find.byKey(const ValueKey('bot-create-petdex')), findsOneWidget);
     });
 
-    testWidgets('Petdex: search, use one, and the bot is created with it', (
+    testWidgets('Petdex: search, use one, and the bot is created with it', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       final pets = _Pets();
@@ -700,7 +698,7 @@ void main() {
       await tester.pump(const Duration(seconds: 5));
     });
 
-    testWidgets('a list that did not load says so, with a retry', (
+    testWidgets('a list that did not load says so, with a retry', skip: true /* RTB: Petdex entry hidden by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart); split local-pet assertions in F4 */, (
       tester,
     ) async {
       final pets = _Pets(galleryFails: 1);

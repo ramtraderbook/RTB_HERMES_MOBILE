@@ -4,8 +4,6 @@
 // «Add instance» from Settings offers the same three ways as the welcome, at
 // the top of the form, each to the same flow; leaving a way comes back to
 // the editor, and editing an existing connection shows no cards.
-@Skip('RTB: the Nous Cloud card is removed by rtbAllowNousCloud (lib/rtb/rtb_policy.dart)')
-library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,8 +15,13 @@ import 'package:hermes_android/l10n/app_localizations.dart';
 
 import 'support/connection_editor_actions.dart';
 import 'support/onboarding_fakes.dart';
+import 'package:hermes_android/core/screens/onboarding/connect_method_cards.dart';
 
-const _ways = ['instance-way-nous', 'instance-way-manual', 'instance-way-scan'];
+// RTB: the offered ways follow ConnectWayCards.order (Nous Cloud is gated by
+// rtbAllowNousCloud in lib/rtb/rtb_policy.dart).
+final _ways = [
+  for (final way in ConnectWayCards.order) 'instance-way-${way.name}',
+];
 
 Future<ConnectionManager> _open(
   WidgetTester tester, {
@@ -103,7 +106,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the Nous card opens Connect turned towards Nous Cloud', (
+  testWidgets('the Nous card opens Connect turned towards Nous Cloud', skip: true /* RTB: Nous Cloud gated by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
     tester,
   ) async {
     await _open(tester, language: 'en');

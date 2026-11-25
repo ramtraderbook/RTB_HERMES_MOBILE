@@ -5,8 +5,6 @@
 // Dashboard address (including SSH), and a code or a server on the network.
 // Each opens its existing flow; scan is recommended, a short
 // explanation is one tap away, and changing one's mind loses nothing typed.
-@Skip('RTB: the Nous Cloud card is removed by rtbAllowNousCloud (lib/rtb/rtb_policy.dart)')
-library;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +17,14 @@ import 'package:hermes_android/core/services/dashboard_address.dart';
 import 'support/onboarding_fakes.dart';
 
 const _locales = ['es', 'en', 'pt', 'de', 'fr', 'it', 'ja', 'ko', 'zh'];
-const _ways = ['onboarding-way-nous', 'onboarding-manual', 'onboarding-scan'];
+// RTB: the offered ways follow ConnectWayCards.order (Nous Cloud is gated by
+// rtbAllowNousCloud in lib/rtb/rtb_policy.dart).
+const _keyOf = {
+  ConnectWay.nous: 'onboarding-way-nous',
+  ConnectWay.manual: 'onboarding-manual',
+  ConnectWay.scan: 'onboarding-scan',
+};
+final _ways = [for (final way in ConnectWayCards.order) _keyOf[way]!];
 
 Future<HostProbeResult> _silent(DiscoveryTarget _) async =>
     const HostProbeResult(HostVerdict.silent);
@@ -145,7 +150,7 @@ void main() {
     expect(find.text(s.nacWayRecommended), findsOneWidget);
   });
 
-  testWidgets('the three cards render, Nous first and scan recommended', (
+  testWidgets('the three cards render, Nous first and scan recommended', skip: true /* RTB: Nous Cloud gated by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
     tester,
   ) async {
     await _open(tester);
@@ -189,7 +194,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('the Nous card opens Connect turned towards Nous Cloud', (
+  testWidgets('the Nous card opens Connect turned towards Nous Cloud', skip: true /* RTB: Nous Cloud gated by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
     tester,
   ) async {
     await _open(tester, language: 'en');
@@ -312,11 +317,12 @@ void main() {
     expect(s.nacWayWhichBody.split('\n'), hasLength(3));
     await tapOnboarding(tester, 'connect-way-help-close');
     expect(find.byKey(const ValueKey('connect-way-help')), findsNothing);
-    expect(find.byKey(const ValueKey('onboarding-way-nous')), findsOneWidget);
+    // RTB: no Nous card under rtbAllowNousCloud.
+    expect(find.byKey(const ValueKey('onboarding-way-nous')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('switching ways keeps what was typed', (tester) async {
+  testWidgets('switching ways keeps what was typed', skip: true /* RTB: Nous Cloud gated by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (tester) async {
     await _open(tester);
     // An address through the Dashboard door.
     await tapOnboarding(tester, 'onboarding-manual');

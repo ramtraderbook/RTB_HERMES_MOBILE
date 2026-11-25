@@ -1,5 +1,3 @@
-@Skip('RTB: remote Petdex is disabled by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart)')
-library;
 
 import 'dart:convert';
 import 'dart:typed_data';
@@ -14,7 +12,7 @@ http.Client _json(Object body) => MockClient((req) async {
 });
 
 void main() {
-  group('PetdexRemoteService.fetchManifest', () {
+  group('PetdexRemoteService.fetchManifest', skip: 'RTB: remote Petdex is disabled by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart)', () {
     test(
       'parsea entradas válidas y descarta las de host no permitido',
       () async {
@@ -158,7 +156,7 @@ void main() {
       zipUrl: Uri.parse('https://assets.petdex.dev/pets/boba/zip.zip'),
     );
 
-    test('devuelve los bytes del ZIP', () async {
+    test('devuelve los bytes del ZIP', skip: 'RTB: remote Petdex is disabled by rtbAllowPetdexRemote (lib/rtb/rtb_policy.dart)', () async {
       final payload = Uint8List.fromList([80, 75, 3, 4, 1, 2, 3]);
       final client = MockClient.streaming((req, body) async {
         return http.StreamedResponse(Stream.value(payload), 200);
