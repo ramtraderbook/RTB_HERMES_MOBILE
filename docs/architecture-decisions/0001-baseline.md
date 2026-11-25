@@ -33,7 +33,16 @@ Minimal patches: remove unsafe update and local model paths, constrain onboardin
 
 ### Executed F1 dispositions
 
-Nous onboarding and remote Petdex were disabled, LiteRT local chat was stripped, and the assistant services were disabled. Remaining review items above are not represented as completed.
+Executed in F1 (commits on main via PR #1) and hardened by the final F0–F2 Judgment Day:
+
+- Server update apply: disabled by policy (`lib/rtb/rtb_policy.dart`, `rtbAllowServerUpdateApply = false`); remote installers removed; the Dashboard guidance is local `hermes dashboard` behind private HTTPS (Tailscale Serve).
+- Nous onboarding/cloud: disabled; Nous hosts are refused before any request or credential.
+- Petdex remote: disabled; LiteRT local chat: stripped; assistant services: disabled and their settings group hidden.
+- Kanban: the events URI derives from `DashboardClient.baseUrl` and keeps a saved path prefix (regression-tested).
+- Transport: HTTPS/WSS only; HTTP only to 127.0.0.1/localhost (SSH tunnels), enforced where addresses are entered and by the release network security config.
+- Signing: external-only (`RTB_KEY_PROPERTIES`, keystore outside the checkout).
+
+Items in the table above that are not listed here are not represented as completed.
 
 ## F0 risks
 
