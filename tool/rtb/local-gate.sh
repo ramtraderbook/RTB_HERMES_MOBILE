@@ -37,10 +37,16 @@ mkdir -p .toolchain/shim && printf '#!/usr/bin/env bash
 exec python "$@"
 ' > .toolchain/shim/python3 && chmod +x .toolchain/shim/python3
 export PATH="$PWD/.toolchain/shim:$PATH"
+# Python subprocess cannot run dart.bat on Windows: put the real dart.exe first.
+DART_SDK_BIN="$(dirname "$(command -v flutter)")/cache/dart-sdk/bin"
+[ -d "$DART_SDK_BIN" ] && export PATH="$DART_SDK_BIN:$PATH"
 step pub-get flutter pub get --enforce-lockfile
 step gen-l10n bash -c 'flutter gen-l10n && git diff --exit-code -- lib/l10n/app_localizations.dart lib/l10n/app_localizations_en.dart lib/l10n/app_localizations_es.dart'
 step gradle-wrapper bash -c 'echo "76805e32c009c0cf0dd5d206bddc9fb22ea42e84db904b764f3047de095493f3  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -'
-step sbom bash -c 'FLUTTER_PREBUILT_ENGINE_VERSION=11d79658c444477b06513d32b52c8c4ccb7276b0 ./tool/sbom/generate.sh && git diff --exit-code -- sbom'
+# SBOM reflects the engine of the toolchain that builds RTB releases (this host),
+# not the retired GitHub CI pin.
+ENGINE_VERSION="$(cat "$(dirname "$(command -v flutter)")/internal/engine.version")"
+step sbom bash -c "FLUTTER_PREBUILT_ENGINE_VERSION=$ENGINE_VERSION ./tool/sbom/generate.sh && git diff --ignore-cr-at-eol --exit-code -- sbom"
 # Upstream Python tests assume Linux; failures listed as "py: <id>" in
 # tool/rtb/known-windows-failures.txt (verified on main) are tolerated.
 step python-tests-raw bash -c "python -m unittest discover -s test -p '*_test.py'; true"

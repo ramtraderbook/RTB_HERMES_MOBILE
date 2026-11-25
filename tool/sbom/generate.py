@@ -17,6 +17,7 @@ import re
 import subprocess
 import sys
 import urllib.parse
+import urllib.request
 import xml.etree.ElementTree as ET  # nosemgrep: python.lang.security.use-defused-xml.use-defused-xml
 import zipfile
 from datetime import datetime, timezone
@@ -193,7 +194,8 @@ def package_roots() -> dict[str, Path]:
     for package in config["packages"]:
         uri = urllib.parse.urlparse(package["rootUri"])
         if uri.scheme == "file":
-            result[package["name"]] = Path(urllib.parse.unquote(uri.path))
+            # RTB: url2pathname maps file:///C:/x to C:\x on Windows (identity on POSIX).
+            result[package["name"]] = Path(urllib.request.url2pathname(uri.path))
         else:
             result[package["name"]] = (config_path.parent / package["rootUri"]).resolve()
     return result
@@ -355,7 +357,8 @@ def gradle_components(
 ) -> list[dict]:
     configuration = f"{variant}RuntimeClasspath"
     output = run(
-        str(ROOT / "android/gradlew"),
+        # RTB: Windows build host runs the batch wrapper (same Gradle, same graph).
+        str(ROOT / ("android/gradlew.bat" if os.name == "nt" else "android/gradlew")),
         "-p",
         str(ROOT / "android"),
         ":app:dependencies",
