@@ -987,6 +987,10 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
       setState(() => _error = Strings.of(context).ieGatewayUrlRequired);
       return;
     }
+    if (_requiresDashboardConsent) {
+      setState(() => _error = Strings.of(context).rtbPrivateHttpRefused);
+      return;
+    }
     if (widget.verifyChatBeforeSave) {
       await _runProbe();
       if (!mounted) return;
@@ -1277,13 +1281,15 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
     ).effectiveDashboardUrl;
   }
 
-  /// Private-network HTTP with credentials typed. No consent checkbox: the
-  /// probe must not leave the phone. Loopback and HTTPS stay allowed.
-  bool get _requiresDashboardConsent {
-    if (_dashPassCtrl.text.isEmpty && _dashTokenCtrl.text.trim().isEmpty) {
-      return false;
-    }
-    final url = _effectiveDashboardUrl;
+  /// Private-network HTTP on the gateway or the Dashboard. Empty password
+  /// and token fields are not a bypass: those secrets may already live in
+  /// the Keystore. No consent checkbox. Loopback and HTTPS stay allowed.
+  bool get _requiresDashboardConsent =>
+      _privateNetworkHttp(_gatewayUrlCtrl.text) ||
+      _privateNetworkHttp(_effectiveDashboardUrl);
+
+  bool _privateNetworkHttp(String url) {
+    if (url.trim().isEmpty) return false;
     if (TransportPrivacy.isRtbAllowed(url)) return false;
     return TransportPrivacy.classify(url) ==
         TransportPrivacyClass.privateCleartext;
@@ -1498,7 +1504,9 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
                   ? s.ieChecking
                   : s.commonSave,
               icon: HIcons.save_outlined,
-              onTap: _saving || _probing ? null : _save,
+              onTap: _saving || _probing || _requiresDashboardConsent
+                  ? null
+                  : _save,
             ),
           ),
         ],

@@ -502,6 +502,76 @@ void main() {
     );
 
     testWidgets(
+      '$language: v1 QR without login to private HTTP is refused',
+      (tester) async {
+        final manager = await onboardingManager();
+        final diagnostics = OnboardingDiagnostics();
+        Future<void> open(PairingLink link) async {
+          await tester.pumpWidget(
+            host(
+              OnboardingScreen(
+                simpleConnectEnabled: false,
+                connManager: manager,
+                onDone: () {},
+                diagnostics: diagnostics,
+                initialLink: link,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await open(
+          const PairingLink(
+            host: '192.168.1.50',
+            port: 8642,
+            token: 'synthetic-key',
+          ),
+        );
+        expect(
+          find.byKey(const ValueKey('pairing-http-refused')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<OnbPrimary>(
+                find.byKey(const ValueKey('onboarding-confirm')),
+              )
+              .onTap,
+          isNull,
+        );
+        await tapOnboarding(tester, 'onboarding-confirm');
+        expect(diagnostics.calls, 0);
+        expect(manager.getConnections(), isEmpty);
+
+        // HTTPS dashboard, private HTTP gateway: still refused, nothing saved.
+        await open(
+          const PairingLink(
+            host: '192.168.1.50',
+            port: 8642,
+            token: 'synthetic-key',
+            dashboardUrl: 'https://dash.example',
+          ),
+        );
+        expect(
+          find.byKey(const ValueKey('pairing-http-refused')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<OnbPrimary>(
+                find.byKey(const ValueKey('onboarding-confirm')),
+              )
+              .onTap,
+          isNull,
+        );
+        await tapOnboarding(tester, 'onboarding-confirm');
+        expect(diagnostics.calls, 0);
+        expect(manager.getConnections(), isEmpty);
+      },
+    );
+
+    testWidgets(
       '$language: closing a partial connection reaches Home with usable chat',
       (tester) async {
         final manager = await onboardingManager();

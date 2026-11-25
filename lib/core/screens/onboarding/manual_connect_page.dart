@@ -4,7 +4,6 @@
 import 'package:hermes_android/core/design/hicons.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -40,14 +39,6 @@ import 'onboarding_widgets.dart';
 
 export 'connect_method_draft.dart'
     show ConnectDraft, ConnectMethod, ConnectRoute, ConnectWay;
-
-/// Cleartext http needs the owner's word unless it stays on this phone.
-bool needsCleartextConsent(String url) {
-  final uri = Uri.tryParse(url);
-  if (uri == null || uri.scheme == 'https') return false;
-  return uri.host != 'localhost' &&
-      !(InternetAddress.tryParse(uri.host)?.isLoopback ?? false);
-}
 
 /// The Dashboard address Connect signs in to, from what was typed.
 String? manualDashboardUrl(String raw) {
@@ -198,7 +189,6 @@ class _ManualConnectPageState extends State<ManualConnectPage>
   int _seq = 0;
   _Check _check = _Check.idle;
   bool _reveal = false;
-  bool _consent = false;
   bool _busy = false;
   NativePasswordFailure? _failure;
 
@@ -337,7 +327,6 @@ class _ManualConnectPageState extends State<ManualConnectPage>
     return host != null && isNousCloudHost(host);
   }
 
-  bool get _consentNeeded => _url != null && needsCleartextConsent(_url!);
   bool get _signInReady => switch (_method) {
     ConnectMethod.password =>
       _user.text.trim().isNotEmpty && _pass.text.isNotEmpty,
@@ -353,7 +342,6 @@ class _ManualConnectPageState extends State<ManualConnectPage>
       _check != _Check.publicHttp &&
       _check != _Check.nousBlocked &&
       _signInReady &&
-      (!_consentNeeded || _consent) &&
       !_busy;
 
   int? get _sshPortNumber => int.tryParse(_sshPort.text.trim());
@@ -387,7 +375,6 @@ class _ManualConnectPageState extends State<ManualConnectPage>
     _debounce?.cancel();
     final seq = ++_seq;
     final target = parseDashboardAddress(_typedAddress);
-    _consent = false;
     _failure = null;
     _nousPasteFailed = false;
     if (target == null) {
@@ -436,7 +423,7 @@ class _ManualConnectPageState extends State<ManualConnectPage>
         url: _url!,
         name: _name.text.trim(),
         method: method,
-        consent: _consent,
+        consent: false,
         user: _user.text.trim(),
         secret: method == ConnectMethod.token ? _token.text.trim() : _pass.text,
         remember: _remember,
@@ -706,13 +693,6 @@ class _ManualConnectPageState extends State<ManualConnectPage>
           key: const ValueKey('manual-status'),
         ),
       _note(s.cnxAddressNote, c.textSecondary),
-      if (_consentNeeded && _check != _Check.publicHttp)
-        OnbConsent(
-          key: const ValueKey('manual-consent'),
-          value: _consent,
-          label: s.dashboardSetupCredentialConsent,
-          onChanged: (v) => setState(() => _consent = v),
-        ),
       ..._signIn(s, c),
     ];
   }

@@ -2274,8 +2274,8 @@ class DashboardClient {
     required String pathPrefix,
   }) {
     var prefix = pathPrefix.trim();
-    if (prefix == '/') prefix = '';
-    if (prefix.length > 1 && prefix.endsWith('/')) {
+    // RTB (JDW R6): trim every trailing slash, not just one.
+    while (prefix.endsWith('/')) {
       prefix = prefix.substring(0, prefix.length - 1);
     }
     if (prefix.isNotEmpty && !prefix.startsWith('/')) prefix = '/$prefix';

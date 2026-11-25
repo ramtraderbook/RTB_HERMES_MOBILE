@@ -58,6 +58,12 @@ void main() {
       expect(socket.queryParameters, {'since': '3', 'board': 'ops'});
     });
 
+    test('every trailing slash of a saved prefix is trimmed (JDW R6)', () {
+      final dash = DashboardClient.lazy(_saved('https://h.example/prefix///'));
+      addTearDown(dash.close);
+      expect(dash.baseUrl, 'https://h.example:443/prefix');
+    });
+
     test('a root dashboard and a loopback prefix stay on that base', () {
       final root = DashboardClient.lazy(_saved('https://h.example/'));
       addTearDown(root.close);
@@ -81,6 +87,30 @@ void main() {
       expect(socket.scheme, 'ws');
       expect(socket.port, 9120);
       expect(socket.path, '/hermes/api/plugins/kanban/events');
+    });
+
+    test('every trailing slash is trimmed from the saved prefix', () {
+      final many = DashboardClient.lazy(_saved('https://h.example/prefix///'));
+      addTearDown(many.close);
+      expect(many.baseUrl, 'https://h.example:443/prefix');
+      expect(
+        KanbanClient(
+          _saved('https://h.example/prefix///'),
+          dashboardClient: many,
+        ).eventsUriForTest().path,
+        '/prefix/api/plugins/kanban/events',
+      );
+
+      final slashes = DashboardClient.lazy(_saved('https://h.example///'));
+      addTearDown(slashes.close);
+      expect(slashes.baseUrl, 'https://h.example:443');
+      expect(
+        KanbanClient(
+          _saved('https://h.example///'),
+          dashboardClient: slashes,
+        ).eventsUriForTest().path,
+        '/api/plugins/kanban/events',
+      );
     });
 
     test('a query on the saved dashboard URL is not part of the base', () async {

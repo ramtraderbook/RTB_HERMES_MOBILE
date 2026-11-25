@@ -547,12 +547,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _go(_Step.connecting);
     NativePasswordFailure? failure;
     try {
-      final connection = await _signInAndSave(
-        draft,
-        link.user,
-        secret,
-        false,
-      );
+      final connection = await _signInAndSave(draft, link.user, secret);
       if (connection == null) return;
       await _signedIn(connection);
       return;
@@ -596,7 +591,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     SavedConnection draft,
     String user,
     String secret,
-    bool consent,
   ) async {
     final session = await NativePasswordLogin().run(
       connectionId: draft.id,
@@ -604,7 +598,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       username: user,
       password: secret,
       authorityCurrent: () => mounted,
-      allowPrivateHttp: consent,
+      allowPrivateHttp: false,
     );
     if (!mounted) return null;
     return _saveSession(draft, session.encode());
@@ -676,13 +670,18 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     unawaited(_openWhenReady());
   }
 
-  /// Private-network HTTP (not loopback). RTB refuses it: no checkbox, nothing
-  /// leaves the phone. HTTPS/WSS and http://127.0.0.1|localhost stay allowed.
+  /// Private-network HTTP on the gateway or the Dashboard (not loopback).
+  /// RTB refuses it with no checkbox and no login-field bypass. HTTPS/WSS
+  /// and http://127.0.0.1|localhost stay allowed.
   bool _needsConsent(SavedConnection connection) {
-    final url = connection.effectiveDashboardUrl;
-    if (TransportPrivacy.isRtbAllowed(url)) return false;
-    return TransportPrivacy.classify(url) ==
-        TransportPrivacyClass.privateCleartext;
+    bool refused(String url) {
+      if (TransportPrivacy.isRtbAllowed(url)) return false;
+      return TransportPrivacy.classify(url) ==
+          TransportPrivacyClass.privateCleartext;
+    }
+
+    return refused(connection.gatewayUrl) ||
+        refused(connection.effectiveDashboardUrl);
   }
 
   MobileOAuthLogin? _browserLogin;
@@ -742,7 +741,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     draft,
                     request.user,
                     request.secret,
-                    request.consent,
                   );
                   if (request.remember && done != null) {
                     await widget.connManager.setDashboardSecrets(
@@ -767,7 +765,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       connectionId: draft.id,
                       baseUrl: draft.effectiveDashboardUrl,
                       authorityCurrent: () => mounted,
-                      allowPrivateHttp: request.consent,
+                      allowPrivateHttp: false,
                     );
                     done = await _saveSession(draft, session.encode());
                   } finally {
@@ -887,7 +885,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final link = _link;
     if (_busy || link == null) return;
     final draft = _draft(link);
-    if (link.hasDashboardLogin && _needsConsent(draft)) {
+    if (_needsConsent(draft)) {
       _showIssue((s) => s.rtbPrivateHttpRefused, _goScan);
       return;
     }
@@ -2173,11 +2171,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final label = v2 == null ? link!.label : v2.label;
     final hasLogin = v2 != null || link!.hasDashboardLogin;
     final v2Draft = v2 == null ? null : _v2Draft(v2);
-    final needsConsent =
-        hasLogin &&
-        (v2Draft == null
-            ? _needsConsent(_draft(link!))
-            : _needsConsent(v2Draft) && !_v2Public(v2Draft));
+    final needsConsent = v2Draft == null
+        ? _needsConsent(_draft(link!))
+        : _needsConsent(v2Draft) && !_v2Public(v2Draft);
     final needsField = _v2NeedsField;
     return _frame(
       back: true,

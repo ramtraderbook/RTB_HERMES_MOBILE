@@ -380,6 +380,8 @@ void main() {
     await tapOnboarding(tester, 'cnx-tab-ssh');
     expect(find.byKey(const ValueKey('cnx-ssh-host')), findsOneWidget);
     expect(find.text('bastion.example'), findsOneWidget);
+    await _popPage(tester);
+    expect(find.byKey(const ValueKey('onboarding-manual')), findsOneWidget);
     // Nous Cloud is off in this build: that door is not on the welcome.
     expect(find.byKey(const ValueKey('onboarding-way-nous')), findsNothing);
     expect(tester.takeException(), isNull);

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/screens/voice_settings_screen.dart';
+import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/core/widgets/assistant_settings_row.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
@@ -14,6 +16,22 @@ void main() {
   test('RTB voice settings do not offer the device assistant group', () {
     expect(rtbShowsDeviceAssistantSettings(true), isFalse);
     expect(rtbShowsDeviceAssistantSettings(false), isFalse);
+  });
+
+  testWidgets('Voice settings omits the device assistant group', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: Strings.localizationsDelegates,
+        supportedLocales: Strings.supportedLocales,
+        theme: AppTheme.fromId('dark'),
+        home: const VoiceSettingsScreen(),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const ValueKey('voice_main_list')), findsOneWidget);
+    expect(find.byType(AssistantSettingsGroup), findsNothing);
+    expect(find.byKey(const ValueKey('assistant_settings_row')), findsNothing);
   });
 
   testWidgets('shows nothing when the native side does not say', (t) async {
