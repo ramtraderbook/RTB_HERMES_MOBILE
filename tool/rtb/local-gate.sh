@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# RTB local regression gate. GitHub is storage and version control only:
+# GitHub Actions is disabled for this repository (owner decision, 2026-11-25),
+# so this script replaces the "Code Quality Checks" workflow on the build host.
+#
+# Usage: bash tool/rtb/local-gate.sh [label] [--quick]
+#   --quick skips the full Flutter test suite (use only for docs/tooling slices).
+# Run at low priority on the production host:
+#   cmd //c "start /belownormal /wait /b bash tool/rtb/local-gate.sh <label>"
+# Evidence: .toolchain/evidence/gate-<label>/ (summary.txt + one log per step).
+# Exit 0 only when every step passed. Not available locally (no Docker):
+# the Gitleaks/TruffleHog history scans and REUSE lint; they are reported as SKIP.
+set -uo pipefail
+cd "$(dirname "$0")/../.."
+LABEL="${1:-$(git rev-parse --short HEAD)}"
+QUICK=0; [ "${2:-}" = "--quick" ] && QUICK=1
+# shellcheck disable=SC1091
+source tool/rtb/env.sh >/dev/null 2>&1
+OUT=".toolchain/evidence/gate-$LABEL"
+rm -rf "$OUT"; mkdir -p "$OUT"
+FAIL=0
+step() {
+  local name="$1"; shift
+  local t0=$SECONDS
+  if "$@" >"$OUT/$name.log" 2>&1; then
+    echo "PASS $name secs=$((SECONDS - t0))" | tee -a "$OUT/summary.txt"
+  else
+    echo "FAIL $name exit=$? secs=$((SECONDS - t0))" | tee -a "$OUT/summary.txt"
+    FAIL=1
+  fi
+}
+skip() { echo "SKIP $1 ($2)" | tee -a "$OUT/summary.txt"; }
+
+echo "gate $LABEL at $(git rev-parse HEAD) dirty=$(git status --porcelain | wc -l)" | tee "$OUT/summary.txt"
+step pub-get flutter pub get --enforce-lockfile
+step gen-l10n bash -c 'flutter gen-l10n && git diff --exit-code -- lib/l10n/app_localizations.dart lib/l10n/app_localizations_en.dart lib/l10n/app_localizations_es.dart'
+step gradle-wrapper bash -c 'echo "76805e32c009c0cf0dd5d206bddc9fb22ea42e84db904b764f3047de095493f3  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -'
+step sbom bash -c 'FLUTTER_PREBUILT_ENGINE_VERSION=11d79658c444477b06513d32b52c8c4ccb7276b0 ./tool/sbom/generate.sh && git diff --exit-code -- sbom'
+step python-tests python -m unittest discover -s test -p '*_test.py'
+step rtb-tool-tests bash -c 'cd tool/rtb && python -m unittest'
+step analyze flutter analyze --fatal-infos
+skip secret-history-scan "Gitleaks/TruffleHog need Docker"
+skip reuse-lint "not installed in the repo toolchain"
+if [ "$QUICK" = 1 ]; then
+  skip flutter-tests "--quick"
+else
+  step flutter-tests flutter test --concurrency=1 -x opt-in --reporter=expanded
+fi
+echo "GATE $([ $FAIL = 0 ] && echo PASS || echo FAIL)" | tee -a "$OUT/summary.txt"
+exit $FAIL
