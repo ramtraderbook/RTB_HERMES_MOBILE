@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import '../bots/data/fresh_profile.dart';
 import '../models/agent_profile.dart';
 import '../models/desktop_model_catalog.dart';
 
@@ -54,8 +55,10 @@ final class BotProfileClient
     }
   }
 
-  Future<List<Map<String, dynamic>>> _profiles() async {
-    final result = await request('profiles.list', {'include_sessions': false});
+  Future<List<Map<String, dynamic>>> _profiles({bool sessions = false}) async {
+    final result = await request('profiles.list', {
+      'include_sessions': sessions,
+    });
     final rows = result['profiles'];
     if (rows is! List) throw const FormatException('Invalid profile roster');
     return rows
@@ -282,6 +285,51 @@ final class BotProfileClient
       throw const FormatException('Unsupported profile change');
     }
     return request('profiles.configure', {'name': profile, ...changes});
+  }
+
+  /// Fresh profile: no clone, no copied skills, no copied credentials
+  /// unless [FreshProfileRequest.shareCredentials] was acknowledged.
+  Future<FreshProfileCreated> createFresh(FreshProfileRequest draft) {
+    return submitFreshProfile(
+      draft,
+      FreshProfileTransport(
+        listNames: () async => {
+          for (final row in await _profiles()) row['name'].toString(),
+        },
+        create: (body) => request('profiles.create', body),
+        setTitle: (name, title) => patchBotMetadata(name, {'title': title}),
+        setToolsets: (name, toolsets) => configureBotProfile(name, {
+          'enabled_toolsets': toolsets,
+        }),
+        listRows: () => _profiles(sessions: true),
+      ),
+    );
+  }
+
+  /// Official avatar write (`profiles.set_asset`), same payload Desktop uses.
+  Future<void> setProfileAvatar(String profile, String dataUri) async {
+    validateProfile(profile);
+    AgentProfileAvatar.fromDataUri(dataUri);
+    final result = await request('profiles.set_asset', {
+      'name': profile,
+      'asset': 'avatar',
+      'data': dataUri,
+    });
+    if (result['ok'] != true) {
+      throw StateError('Hermes did not store the profile avatar');
+    }
+  }
+
+  Future<void> clearProfileAvatar(String profile) async {
+    validateProfile(profile);
+    final result = await request('profiles.set_asset', {
+      'name': profile,
+      'asset': 'avatar',
+      'clear': true,
+    });
+    if (result['ok'] != true) {
+      throw StateError('Hermes did not clear the profile avatar');
+    }
   }
 
   @override

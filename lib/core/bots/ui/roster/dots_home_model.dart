@@ -6,6 +6,17 @@ import 'roster_model.dart';
 bool isMainBot(AgentProfile profile) =>
     profile.isDefault || profile.name == 'default';
 
+/// Hermes General is the server's real `default` profile. Another profile
+/// is not a second orchestrator, even when a row is flagged `is_default`.
+bool isHermesGeneral(AgentProfile profile) => profile.name == 'default';
+
+/// The one principal profile, or null when `default` is missing or repeated.
+AgentProfile? hermesGeneral(Iterable<AgentProfile> profiles) {
+  final matches = profiles.where(isHermesGeneral).toList();
+  if (matches.length != 1) return null;
+  return matches.single;
+}
+
 /// Pure layout of the Bots home in the Dots style (owner decision 1.2.15,
 /// variant C).
 ///
@@ -37,6 +48,9 @@ final class DotsHomeLayout {
   final int waiting;
   final int hiddenCount;
 
+  /// Profiles hidden only on this phone (not Hermes `hidden`).
+  final int phoneArchivedCount;
+
   const DotsHomeLayout({
     this.pinned = const [],
     required this.main,
@@ -45,6 +59,7 @@ final class DotsHomeLayout {
     required this.working,
     required this.waiting,
     required this.hiddenCount,
+    this.phoneArchivedCount = 0,
   });
 
   bool get isEmpty =>
@@ -55,6 +70,8 @@ final class DotsHomeLayout {
     required List<RoomRosterEntry> rooms,
     String query = '',
     bool showHidden = false,
+    Set<String> phoneArchived = const {},
+    bool showPhoneArchived = false,
   }) {
     BotRosterEntry? main;
     final others = <BotRosterEntry>[];
@@ -65,10 +82,17 @@ final class DotsHomeLayout {
         others.add(bot);
       }
     }
-    final hiddenCount = others.where((b) => b.profile.botHidden).length;
-    final visible = others
-        .where((b) => showHidden || !b.profile.botHidden)
-        .toList();
+    bool onThisPhone(BotRosterEntry bot) =>
+        phoneArchived.contains(bot.profile.name) && !isMainBot(bot.profile);
+    final phoneArchivedCount = others.where(onThisPhone).length;
+    final hiddenCount = others
+        .where((b) => b.profile.botHidden && !onThisPhone(b))
+        .length;
+    final visible = others.where((b) {
+      if (onThisPhone(b) && !showPhoneArchived) return false;
+      if (!showHidden && b.profile.botHidden) return false;
+      return true;
+    }).toList();
     final counted = [?main, ...visible];
     final working = counted.where((b) => b.working).length;
     final waiting = counted.where((b) => b.needsYou).length;
@@ -140,6 +164,7 @@ final class DotsHomeLayout {
       working: working,
       waiting: waiting,
       hiddenCount: hiddenCount,
+      phoneArchivedCount: phoneArchivedCount,
     );
   }
 }

@@ -35,6 +35,7 @@ import '../../../services/active_profile_scope.dart';
 import '../../../services/bot_profile_client.dart';
 import '../../../services/bot_roster_store.dart';
 import '../../../services/connection_manager.dart';
+import '../../../services/profile_transfer_service.dart';
 import '../../../services/shared_gateway_pool.dart';
 import '../../../services/ssh_profile_presence.dart';
 import '../../../services/tui_gateway_client.dart';
@@ -47,7 +48,13 @@ import '../../../widgets/hermes_ui.dart' show HermesGroup;
 import '../../../widgets/owned_resource_host.dart';
 import '../../../widgets/profile_face.dart';
 import '../../../widgets/profile_switcher.dart';
+import '../../data/fresh_profile.dart';
+import 'f3_profile_actions.dart';
+import 'fresh_profile_wizard.dart';
+import 'profile_capability_editor.dart';
+import 'profile_delete_flow.dart';
 import 'profile_model_picker.dart';
+import 'profile_rename_sheet.dart';
 
 /// Where a row of the profile hub sits.
 enum ProfileHubSection { integrations, work, agent, advanced }
@@ -421,6 +428,17 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
         _AdvancedToggle(open: _advancedOpen, onToggle: _toggleAdvanced),
         if (_advancedOpen)
           HermesToolGroup(destinations: advanced, onOpen: open),
+        const SizedBox(height: 8),
+        F3ProfileActions(
+          profileName: _profile,
+          principal: _agentProfile?.isMainProfile ?? _profile == 'default',
+          readOnly: widget.connection.readOnly,
+          archived: false,
+          onCreate: widget.connection.readOnly ? null : _openFreshWizard,
+          onRename: widget.connection.readOnly ? null : _openRename,
+          onDelete: widget.connection.readOnly ? null : _openDelete,
+          onCapabilities: _profileGateway == null ? null : _openCapabilities,
+        ),
       ],
     );
     // Keyed by the profile: the page of another profile starts clean (the
@@ -428,6 +446,117 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
     return KeyedSubtree(
       key: ValueKey('profile-hub-body-${Session.profileOwner(_profile)}'),
       child: list,
+    );
+  }
+
+  Future<void> _openFreshWizard() async {
+    final gateway = _profileGateway;
+    final dash = DashboardClient.lazy(widget.connection);
+    final names = {for (final profile in _roster.profiles) profile.name};
+    try {
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (context) => FreshProfileWizard(
+            existingNames: names,
+            onSubmit: (request) => submitFreshProfile(
+              request,
+              FreshProfileTransport(
+                listNames: () async => names,
+                create: (body) => dash.apiPost('profiles', body: body),
+                setTitle: (name, title) async {
+                  if (gateway == null) return;
+                  await gateway.patchBotMetadata(name, {'title': title});
+                },
+                setToolsets: (name, toolsets) async {
+                  if (gateway == null) return const {};
+                  return gateway.configureBotProfile(name, {
+                    'enabled_toolsets': toolsets,
+                  });
+                },
+                listRows: () async {
+                  final client = _lease?.client;
+                  if (client is! TuiGatewayClient) return const [];
+                  final profiles = await client.listProfiles(
+                    includeSessions: true,
+                  );
+                  return [
+                    for (final profile in profiles)
+                      {
+                        'name': profile.name,
+                        if (profile.canonicalSession != null)
+                          'canonical_session': {
+                            'id': profile.canonicalSession!.id,
+                          },
+                      },
+                  ];
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+    } finally {
+      dash.close();
+    }
+  }
+
+  Future<void> _openRename() async {
+    final profile = _agentProfile;
+    final dash = DashboardClient.lazy(widget.connection);
+    try {
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => ProfileRenameSheet(
+          name: _profile,
+          isDefault: profile?.isMainProfile ?? _profile == 'default',
+          existing: {for (final row in _roster.profiles) row.name},
+          rename: (next) async {
+            await dash.renameProfile(_profile, next);
+          },
+        ),
+      );
+    } finally {
+      dash.close();
+    }
+  }
+
+  Future<void> _openDelete() async {
+    final dash = DashboardClient.lazy(widget.connection);
+    try {
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => ProfileDeleteDialog(
+          name: _profile,
+          isPrincipal: _agentProfile?.isMainProfile ?? _profile == 'default',
+          export: () => ProfileTransferService(
+            client: dash,
+            readOnly: widget.connection.readOnly,
+          ).exportProfile(_profile, share: (_) async {}),
+          delete: () => dash.deleteProfile(_profile),
+        ),
+      );
+    } finally {
+      dash.close();
+    }
+  }
+
+  void _openCapabilities() {
+    final gateway = _profileGateway;
+    if (gateway == null) return;
+    final client = _lease?.client;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (context) => ProfileCapabilityEditor(
+          profile: _profile,
+          gateway: gateway,
+          setAvatar: client is TuiGatewayClient
+              ? (dataUri) => client.setProfileAvatar(
+                  profile: _profile,
+                  dataUri: dataUri,
+                )
+              : null,
+        ),
+      ),
     );
   }
 
