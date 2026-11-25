@@ -2,6 +2,13 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('home-screen widget glyph uses the RTB mark, not the Console mark', () {
+    final glyph = File('android/app/src/main/res/drawable/ic_console_mark.xml')
+        .readAsStringSync();
+    expect(glyph, contains('M5,6h14v3H5z'));
+    expect(glyph, isNot(contains('Console mark')));
+  });
+
   test('themed (monochrome) launcher icon uses the RTB mark, not Console', () {
     final mono = File('android/app/src/main/res/drawable/ic_launcher_monochrome.xml')
         .readAsStringSync();
