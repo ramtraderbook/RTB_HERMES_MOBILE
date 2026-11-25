@@ -96,8 +96,8 @@ Future<void> renameOnProfilesScreen(
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('profile-rename')));
   await tester.pumpAndSettle();
-  await tester.enterText(find.byType(TextField), to);
-  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+  await tester.enterText(find.byKey(const ValueKey('f3-rename-next')), to);
+  await tester.tap(find.byKey(const ValueKey('f3-rename-confirm')));
   await tester.pump();
   await tester.pump();
 }

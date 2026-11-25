@@ -5997,8 +5997,8 @@ class TuiGatewayClient
     String soul = '',
     String model = '',
     String provider = '',
-    bool noSkills = false,
-    bool shareAuth = true,
+    bool noSkills = true,
+    bool shareAuth = false,
   }) async {
     const method = 'profiles.create';
     if (_connection.readOnly) {
@@ -6028,10 +6028,12 @@ class TuiGatewayClient
     }
 
     await _connectForRequest('gateway.connect');
+    final cloning = source != null && source.isNotEmpty;
     final payload = <String, dynamic>{
       'name': profile,
       'description': safeDescription,
-      'clone_from': source == null || source.isEmpty ? null : source,
+      'clone_from_default': false,
+      if (cloning) 'clone_from': source,
       'no_skills': noSkills,
       'share_auth': shareAuth,
       'mirror_credentials': shareAuth,
@@ -10951,6 +10953,16 @@ class TuiGatewayClient
     };
   }
 
+  void _requireActualInterrupt(Map<String, dynamic> result) {
+    if (result['interrupted'] == true || result['status'] == 'interrupted') {
+      return;
+    }
+    throw const TuiGatewayRpcError(
+      'session.interrupt',
+      'Hermes did not interrupt the session',
+    );
+  }
+
   @override
   Future<void> interrupt(String runtimeSessionId) async {
     if (_sessionAuthority.isCanonical ||
@@ -10961,7 +10973,7 @@ class TuiGatewayClient
         method,
         _validatedRuntimeId(method, runtimeSessionId),
       );
-      await _requestConnected(
+      final result = await _requestConnected(
         method,
         CanonicalWire.interrupt(
           sessionId: ledger.sessionId,
@@ -10970,11 +10982,13 @@ class TuiGatewayClient
         ),
         timeout: const Duration(seconds: 10),
       );
+      _requireActualInterrupt(result);
       return;
     }
-    await _request('session.interrupt', {
+    final result = await _request('session.interrupt', {
       'session_id': runtimeSessionId,
     }, timeout: const Duration(seconds: 10));
+    _requireActualInterrupt(result);
   }
 
   @override

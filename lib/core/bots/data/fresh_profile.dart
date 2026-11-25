@@ -1,4 +1,5 @@
 import '../../models/agent_profile.dart';
+import '../../models/desktop_model_catalog.dart';
 
 /// A credential-shaped value in a field the user can type. Fresh create,
 /// rename, and the editor refuse these. Secrets are not profile text and
@@ -10,6 +11,18 @@ final RegExp credentialMaterial = RegExp(
 
 bool containsCredentialMaterial(String value) =>
     credentialMaterial.hasMatch(value);
+
+/// Models `model.options` says this connection can use.
+Set<String> availableModelIds(DesktopModelCatalog catalog) {
+  final ids = <String>{};
+  for (final provider in catalog.providers) {
+    final blocked = provider.unavailableModels.toSet();
+    for (final id in provider.models) {
+      if (!blocked.contains(id)) ids.add(id);
+    }
+  }
+  return ids;
+}
 
 /// Same slug Hermes accepts for a profile directory name.
 final RegExp profileSlug = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');

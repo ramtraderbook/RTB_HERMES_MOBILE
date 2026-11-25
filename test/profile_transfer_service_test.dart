@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/bots/data/profile_lifecycle.dart';
 import 'package:hermes_android/core/services/attachment_uploader.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/services/profile_transfer_service.dart';
@@ -58,6 +59,7 @@ void main() {
             'POST',
             'GET',
           ]);
+          return true;
         },
       );
 
@@ -83,7 +85,7 @@ void main() {
     });
 
     await expectLater(
-      _service(transport, temp).exportProfile('ops', share: (_) async {}),
+      _service(transport, temp).exportProfile('ops', share: (_) async => true),
       throwsA(
         isA<ProfileTransferException>()
             .having(
@@ -112,7 +114,7 @@ void main() {
       );
 
       await expectLater(
-        _service(transport, temp).exportProfile('ops', share: (_) async {}),
+        _service(transport, temp).exportProfile('ops', share: (_) async => true),
         throwsA(
           isA<ProfileTransferException>().having(
             (error) => error.code,
@@ -219,7 +221,7 @@ void main() {
         transport,
         temp,
         isCurrent: () => current,
-      ).exportProfile('ops', share: (_) async {}),
+      ).exportProfile('ops', share: (_) async => true),
       throwsA(
         isA<ProfileTransferException>().having(
           (error) => error.code,
@@ -253,7 +255,7 @@ void main() {
     service = _service(transport, temp);
 
     await expectLater(
-      service.exportProfile('ops', share: (_) async {}),
+      service.exportProfile('ops', share: (_) async => true),
       throwsA(
         isA<ProfileTransferException>().having(
           (error) => error.code,
@@ -288,7 +290,7 @@ void main() {
         transport,
         temp,
         isCurrent: () => current,
-      ).exportProfile('ops', share: (_) async {}),
+      ).exportProfile('ops', share: (_) async => true),
       throwsA(
         isA<ProfileTransferException>().having(
           (error) => error.code,
@@ -316,7 +318,7 @@ void main() {
     });
 
     await expectLater(
-      _service(transport, temp).exportProfile('ops', share: (_) async {}),
+      _service(transport, temp).exportProfile('ops', share: (_) async => true),
       throwsA(
         isA<ProfileTransferException>().having(
           (error) => error.code,
@@ -346,7 +348,7 @@ void main() {
     });
 
     await expectLater(
-      _service(transport, temp).exportProfile('ops', share: (_) async {}),
+      _service(transport, temp).exportProfile('ops', share: (_) async => true),
       throwsA(isA<StateError>()),
     );
     expect(transport.requests.map((request) => request.method), [
@@ -354,6 +356,34 @@ void main() {
       'GET',
       'DELETE',
     ]);
+  });
+
+  test('a no-op share is not a successful backup', () async {
+    final transport = _Transport((request) {
+      if (request.method == 'POST') {
+        return _Response.json(200, {'ok': true, 'archive': '/srv/ops.tar.gz'});
+      }
+      if (request.method == 'GET') {
+        return _Response.bytes(200, utf8.encode('archive'));
+      }
+      return _Response.json(200, {'ok': true});
+    });
+
+    var deleted = 0;
+    final blocked = await runProfileDelete(
+      name: 'ops',
+      typed: 'ops',
+      confirmed: true,
+      isPrincipal: false,
+      export: () => _service(
+        transport,
+        temp,
+      ).exportProfile('ops', share: (_) async => false),
+      delete: () async => deleted += 1,
+    );
+    expect(blocked.status, ProfileDeleteStatus.exportFailed);
+    expect(blocked.deletedCalled, isFalse);
+    expect(deleted, 0);
   });
 
   test('a failing share still deletes the server archive', () async {
@@ -395,14 +425,17 @@ void main() {
     await _service(
       transport,
       temp,
-    ).exportProfile('ops', share: (file) async => shared = file);
+    ).exportProfile('ops', share: (file) async {
+      shared = file;
+      return true;
+    });
     expect(transport.requests.last.method, 'DELETE');
     expect(await shared!.exists(), isFalse);
 
     downloadFails = true;
     transport.requests.clear();
     await expectLater(
-      _service(transport, temp).exportProfile('ops', share: (_) async {}),
+      _service(transport, temp).exportProfile('ops', share: (_) async => true),
       throwsA(
         isA<ProfileTransferException>()
             .having(
@@ -434,7 +467,7 @@ void main() {
         transport,
         temp,
         readOnly: true,
-      ).exportProfile('ops', share: (_) async {}),
+      ).exportProfile('ops', share: (_) async => true),
       throwsA(
         isA<ProfileTransferException>().having(
           (error) => error.code,

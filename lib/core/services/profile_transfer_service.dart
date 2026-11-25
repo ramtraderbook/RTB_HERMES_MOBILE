@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import 'attachment_uploader.dart';
 import 'connection_manager.dart';
@@ -12,6 +13,7 @@ enum ProfileTransferErrorCode {
   fileTooLarge,
   invalidArchive,
   cancelled,
+  backupNotKept,
   stale,
   readOnly,
   server,
@@ -32,7 +34,9 @@ class ProfileTransferException implements Exception {
   String toString() => detail.isEmpty ? code.name : detail;
 }
 
-typedef ProfileArchiveShare = Future<void> Function(File archive);
+/// True only when the caller kept a copy of the archive. A no-op share
+/// returns false and is not a backup.
+typedef ProfileArchiveShare = Future<bool> Function(File archive);
 typedef ProfileTransferProgress = void Function(int received, int? total);
 
 class ProfileTransferService {
@@ -115,7 +119,13 @@ class ProfileTransferService {
         rethrow;
       }
       _ensureCurrent();
-      await share(localArchive);
+      final kept = await share(localArchive);
+      if (!kept) {
+        throw const ProfileTransferException(
+          ProfileTransferErrorCode.backupNotKept,
+          detail: 'The archive was not kept.',
+        );
+      }
     } on DashboardDownloadCancelled {
       _throwCancelledOrStale();
     } on DashboardHttpException catch (error) {
@@ -267,6 +277,23 @@ bool _alwaysCurrent() => true;
 bool _isArchiveName(String filename) {
   final lower = filename.toLowerCase();
   return lower.endsWith('.tar.gz') || lower.endsWith('.tgz');
+}
+
+/// Copies the export into app documents and opens the share sheet.
+/// Returns false when that copy is missing. A thrown share cancels delete.
+Future<bool> keepProfileArchive(File archive) async {
+  final root = await getApplicationDocumentsDirectory();
+  final directory = Directory('${root.path}/hermes-profile-backups');
+  await directory.create(recursive: true);
+  final segments = archive.uri.pathSegments;
+  final base = segments.isEmpty ? 'profile.tar.gz' : segments.last;
+  final kept = File('${directory.path}/${_safeArchiveName(base)}');
+  await archive.copy(kept.path);
+  if (!await kept.exists() || await kept.length() == 0) return false;
+  await Share.shareXFiles([
+    XFile(kept.path, mimeType: 'application/gzip'),
+  ]);
+  return true;
 }
 
 String _safeArchiveName(String path) {

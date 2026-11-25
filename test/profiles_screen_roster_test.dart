@@ -37,6 +37,7 @@ Widget twoScreens(
               connManager: manager,
               rosterRegistry: registry,
               clientOverride: server.client,
+              profileExportOverride: (_) async {},
             ),
           ),
         ),
@@ -69,8 +70,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const ValueKey('profile-rename')));
       await tester.pumpAndSettle();
-      await tester.enterText(find.byType(TextField), 'ops2');
-      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.enterText(find.byKey(const ValueKey('f3-rename-next')), 'ops2');
+      await tester.tap(find.byKey(const ValueKey('f3-rename-confirm')));
       await tester.pump();
       await tester.pump();
       expect(a.mutations, 1);
@@ -117,7 +118,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('profile-delete')));
     await tester.pumpAndSettle();
-    await tester.tap(find.widgetWithText(TextButton, 'Delete'));
+    await tester.enterText(find.byKey(const ValueKey('f3-delete-typed')), 'ops');
+    await tester.tap(find.byKey(const ValueKey('f3-delete-confirm')));
     await tester.pump();
     await tester.pump();
     expect(a.mutations, 1);

@@ -451,6 +451,16 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
 
   Future<void> _openFreshWizard() async {
     final gateway = _profileGateway;
+    final modelGateway = _modelGateway;
+    var known = <String>{};
+    if (modelGateway != null) {
+      try {
+        known = availableModelIds(await modelGateway.botModelOptions(_profile));
+      } on Object {
+        known = <String>{};
+      }
+    }
+    if (!mounted) return;
     final dash = DashboardClient.lazy(widget.connection);
     final names = {for (final profile in _roster.profiles) profile.name};
     try {
@@ -458,6 +468,7 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
         MaterialPageRoute<void>(
           builder: (context) => FreshProfileWizard(
             existingNames: names,
+            knownModels: known,
             onSubmit: (request) => submitFreshProfile(
               request,
               FreshProfileTransport(
@@ -531,7 +542,7 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
           export: () => ProfileTransferService(
             client: dash,
             readOnly: widget.connection.readOnly,
-          ).exportProfile(_profile, share: (_) async {}),
+          ).exportProfile(_profile, share: keepProfileArchive),
           delete: () => dash.deleteProfile(_profile),
         ),
       );

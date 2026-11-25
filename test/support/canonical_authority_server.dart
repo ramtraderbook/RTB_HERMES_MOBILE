@@ -478,6 +478,8 @@ class CanonicalAuthorityServer {
           'revision': revision,
           'execution_generation': generation,
           'execution_state': running ? 'running' : 'idle',
+          'status': 'interrupted',
+          'interrupted': true,
         });
       case 'session.events.since':
         final seqParam = params['last_sequence'] ?? params['last_seen'] ?? 0;

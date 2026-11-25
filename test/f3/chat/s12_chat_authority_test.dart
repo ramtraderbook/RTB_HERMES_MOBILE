@@ -374,7 +374,7 @@ void main() {
       expect(server.methods, isNot(contains('session.create')));
     });
 
-    test('not_interrupted is a server ack and does not mint a session', () async {
+    test('not_interrupted is not an interrupt and does not mint a session', () async {
       final server = await _script(
         onCall: (method, params) {
           if (method == 'session.interrupt') {
@@ -384,8 +384,12 @@ void main() {
         },
       );
       await server.client.connect();
-      await server.client.interrupt('runtime-1');
+      await expectLater(
+        server.client.interrupt('runtime-1'),
+        throwsA(isA<TuiGatewayRpcError>()),
+      );
       expect(server.methods, ['session.interrupt']);
+      expect(server.methods, isNot(contains('session.create')));
     });
 
     test('the canonical chat is looked up and pinned without session.create', () async {

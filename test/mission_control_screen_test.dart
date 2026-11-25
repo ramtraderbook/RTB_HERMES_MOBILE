@@ -282,6 +282,7 @@ Widget _host({
   BotChatTitleLookup? botChatTitleLookup,
   BotProfileGateway? botProfileGateway,
   Future<void> Function(String name)? profileDeleteOverride,
+  Future<void> Function(String name)? profileExportOverride,
 }) => MaterialApp(
   locale: const Locale('es'),
   localizationsDelegates: Strings.localizationsDelegates,
@@ -314,6 +315,7 @@ Widget _host({
     botProfileGateway: botProfileGateway,
     modelOptionsLoader: botCreateGateway == null ? null : (_) async => const [],
     profileDeleteOverride: profileDeleteOverride,
+    profileExportOverride: profileExportOverride,
   ),
 );
 
@@ -498,6 +500,22 @@ Future<void> _scrollCreateFormTo(
         )
         .first,
   );
+}
+
+/// The fixed submit bar covers the last advanced row. Scroll it clear, then
+/// turn off the fresh-profile "no skills" default so the catalog can load.
+Future<void> _optIntoCreateSkills(WidgetTester tester) async {
+  await _scrollCreateFormTo(tester, 'bot-create-advanced');
+  await tester.tap(find.byKey(const ValueKey('bot-create-advanced')));
+  await _pumpCreateUi(tester);
+  await _scrollCreateFormTo(tester, 'bot-create-no-skills');
+  await tester.drag(
+    find.byKey(const ValueKey('bot-create-form')),
+    const Offset(0, -180),
+  );
+  await _pumpCreateUi(tester);
+  await tester.tap(find.byKey(const ValueKey('bot-create-no-skills')));
+  await _pumpCreateUi(tester);
 }
 
 Future<void> _enterCreateName(WidgetTester tester, String name) async {
@@ -2783,9 +2801,9 @@ void main() {
       final created = gateway.createdProfile;
       expect(created, isNotNull);
       expect(created?['name'], 'research-bot');
-      expect(created?['cloneFrom'], 'default');
-      expect(created?['shareAuth'], true);
-      expect(created?['noSkills'], false);
+      expect(created?['cloneFrom'], isNull);
+      expect(created?['shareAuth'], false);
+      expect(created?['noSkills'], true);
       expect(created?['model'], '');
       final soul = created?['soul'] as String? ?? '';
       expect(soul, contains('# research-bot'));
@@ -2884,6 +2902,8 @@ void main() {
       await tester.pumpAndSettle();
 
       await _openCreateBot(tester);
+      // Fresh create starts with no skills. Opting out loads the catalog.
+      await _optIntoCreateSkills(tester);
       // Skills opens the shared floating switch editor from Personalizar.
       await _scrollCreateFormTo(tester, 'bot-create-skills-row');
       await tester.tap(find.byKey(const ValueKey('bot-create-skills-row')));
@@ -2929,6 +2949,7 @@ void main() {
       await tester.pumpAndSettle();
       await _openCreateBot(tester);
       gateway.skills = null;
+      await _optIntoCreateSkills(tester);
       await _scrollCreateFormTo(tester, 'bot-create-skills-row');
       await tester.tap(find.byKey(const ValueKey('bot-create-skills-row')));
       await _pumpCreateUi(tester);
@@ -3281,6 +3302,7 @@ void main() {
         manager: manager,
         snapshot: _snapshot(profiles: const [AgentProfile(name: 'infra')]),
         profileDeleteOverride: (name) async => deleted.add(name),
+        profileExportOverride: (_) async {},
       ),
     );
     await tester.pumpAndSettle();
@@ -3291,11 +3313,9 @@ void main() {
     await tester.pumpAndSettle();
     // No jump to another screen: the confirmation opens over the card.
     expect(find.byType(ProfilesScreen), findsNothing);
-    expect(
-      find.byKey(const ValueKey('profile-delete-confirm')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('profile-delete-confirm-yes')));
+    expect(find.byKey(const ValueKey('f3-delete-dialog')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('f3-delete-typed')), 'infra');
+    await tester.tap(find.byKey(const ValueKey('f3-delete-confirm')));
     await tester.pumpAndSettle();
     expect(deleted, ['infra']);
     expect(find.byKey(const ValueKey('bot-profile')), findsNothing);
@@ -3315,6 +3335,7 @@ void main() {
         manager: manager,
         snapshot: _snapshot(profiles: const [AgentProfile(name: 'scout')]),
         profileDeleteOverride: (_) async {},
+        profileExportOverride: (_) async {},
       ),
     );
     await tester.pumpAndSettle();
@@ -3323,7 +3344,8 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('bot-profile-delete')));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('profile-delete-confirm-yes')));
+    await tester.enterText(find.byKey(const ValueKey('f3-delete-typed')), 'scout');
+    await tester.tap(find.byKey(const ValueKey('f3-delete-confirm')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('bot-profile')), findsNothing);
 

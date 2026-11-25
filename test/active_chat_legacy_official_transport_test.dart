@@ -335,6 +335,7 @@ void main() {
       await client.createProfileNative(
         name: 'new-work',
         cloneFrom: 'nb-work',
+        noSkills: false,
         shareAuth: false,
       );
       final frame = server.frames.singleWhere(
@@ -343,6 +344,7 @@ void main() {
       expect(frame['params'], {
         'name': 'new-work',
         'description': '',
+        'clone_from_default': false,
         'clone_from': 'nb-work',
         'no_skills': false,
         'share_auth': false,

@@ -1,19 +1,16 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../main.dart';
+import '../bots/ui/profile/profile_delete_flow.dart';
 import '../services/active_profile_scope.dart';
 import '../services/bot_roster_store.dart';
 import '../services/connection_manager.dart';
+import '../services/profile_transfer_service.dart';
 import '../services/tui_gateway_client.dart';
-import '../theme/app_theme.dart';
-import '../utils/api_error.dart';
 import 'bot_create_screen.dart';
 import 'lock_screen.dart';
 import '../feedback/feedback_policy.dart';
-import '../design/modal.dart' show showHermesDialogRoute;
 
 /// The one create flow for a profile. Profiles and Bot Mode both open it:
 /// a bot is a profile, so there is one form (Desktop's "New Bot" dialog,
@@ -39,24 +36,22 @@ Future<String?> openCreateProfile(
   ),
 );
 
-/// The one delete flow for a profile, from Profiles or from a bot in Bot
-/// Mode: App Lock, the same confirmation, the server delete, the shared
-/// roster and, when it was the active profile, back to the default one.
-/// Returns true once the profile is gone.
-Future<bool> deleteProfileFlow(
+/// Delete from Profiles or Bot Mode. Typed name, principal refused, export
+/// kept, then DELETE. A failed or no-op export does not delete.
+Future<bool> deleteProfileWithBackup(
   BuildContext context, {
   required SavedConnection connection,
   required ConnectionManager connManager,
   required String profile,
+  bool isPrincipal = false,
   BotRosterRegistry? rosterRegistry,
   Future<void> Function(String name)? deleteRemote,
+  Future<void> Function(String name)? exportRemote,
 }) async {
   final name = profile.trim();
-  if (connection.readOnly || name.isEmpty || name == 'default') return false;
+  if (connection.readOnly || name.isEmpty) return false;
   final str = Strings.of(context);
-  final colors = Theme.of(context).hermes;
   final notice = AppFeedback.of(context);
-  // Destructive server action: App Lock when enabled.
   final lock = context.findAncestorStateOfType<HermesAppState>()?.appLock;
   if (lock != null && lock.enabled) {
     final ok = await LockScreen.verify(
@@ -66,58 +61,45 @@ Future<bool> deleteProfileFlow(
     );
     if (!ok || !context.mounted) return false;
   }
-  final confirm = await showHermesDialogRoute<bool>(
+  final removed = await showDialog<bool>(
     context: context,
-    builder: (ctx) {
-      final s = Strings.of(ctx);
-      return AlertDialog(
-        key: const ValueKey('profile-delete-confirm'),
-        title: Text(s.prfDeleteTitle),
-        content: Text(
-          s.prfDeleteContent(name),
-          style: TextStyle(color: colors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(s.prfCancel),
-          ),
-          TextButton(
-            key: const ValueKey('profile-delete-confirm-yes'),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(
-              s.prfDeleteConfirm,
-              style: TextStyle(color: colors.error),
-            ),
-          ),
-        ],
-      );
-    },
+    builder: (ctx) => ProfileDeleteDialog(
+      name: name,
+      isPrincipal: isPrincipal || name == 'default',
+      export: () async {
+        if (exportRemote != null) {
+          await exportRemote(name);
+          return;
+        }
+        final client = DashboardClient.lazy(connection);
+        try {
+          await ProfileTransferService(
+            client: client,
+            readOnly: connection.readOnly,
+          ).exportProfile(name, share: keepProfileArchive);
+        } finally {
+          client.close();
+        }
+      },
+      delete: () async {
+        if (deleteRemote != null) {
+          await deleteRemote(name);
+          return;
+        }
+        final client = DashboardClient.lazy(connection);
+        try {
+          await client.deleteProfile(name);
+        } finally {
+          client.close();
+        }
+      },
+    ),
   );
-  if (confirm != true) return false;
-  try {
-    if (deleteRemote != null) {
-      await deleteRemote(name);
-    } else {
-      final client = DashboardClient.lazy(connection);
-      try {
-        await client.deleteProfile(name);
-      } finally {
-        client.close();
-      }
-    }
-  } catch (error) {
-    notice.notify(
-      FeedbackKind.error,
-      str.prfDeleteError(localizedApiError(str, error)),
-    );
-    return false;
-  }
+  if (removed != true || !context.mounted) return false;
   (rosterRegistry ?? BotRosterRegistry.shared).profileDeleted(
     connection.id,
     name,
   );
-  // The deleted profile cannot stay active: the app goes back to default.
   final scope = ActiveProfileScope.of(connManager, connection.id);
   if (scope.owner == name) await scope.switchTo('');
   notice.notify(FeedbackKind.routine, str.prfDeleted(name));

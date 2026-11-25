@@ -21,10 +21,11 @@ import 'package:hermes_android/core/design/hicons.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../bots/data/profile_lifecycle.dart';
 import '../bots/ui/profile/profile_hub_screen.dart';
+import '../bots/ui/profile/profile_rename_sheet.dart';
 import '../design/modal.dart' show HermesAction, showHermesMenu;
 import '../models/agent_profile.dart';
 import '../services/active_profile_scope.dart';
@@ -46,9 +47,6 @@ import 'profile_flows.dart';
 import '../widgets/console_loader.dart';
 import '../feedback/feedback_policy.dart';
 
-/// Validación del nombre de perfil (debe coincidir con el servidor).
-final _profileNameRe = RegExp(r'^[a-z0-9][a-z0-9_-]{0,63}$');
-
 class ProfilesScreen extends StatefulWidget {
   final SavedConnection connection;
   final ConnectionManager connManager;
@@ -63,6 +61,9 @@ class ProfilesScreen extends StatefulWidget {
 
   /// Stands in for the chat route of «Abrir chat» in tests.
   final Future<void> Function(AgentProfile profile)? chatOpenerOverride;
+
+  /// Stands in for the backup export in tests. Production keeps the archive.
+  final Future<void> Function(String name)? profileExportOverride;
   const ProfilesScreen({
     required this.connection,
     required this.connManager,
@@ -70,6 +71,7 @@ class ProfilesScreen extends StatefulWidget {
     @visibleForTesting this.clientOverride,
     @visibleForTesting this.gatewayProfilesOverride,
     @visibleForTesting this.chatOpenerOverride,
+    @visibleForTesting this.profileExportOverride,
     super.key,
   });
 
@@ -288,28 +290,39 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
 
   Future<void> _rename(AgentProfile p) async {
     final str = Strings.of(context);
-    final newName = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (_) => _NameEntryScreen(
-          title: str.prfRenameDialogTitle,
-          initial: p.name,
-          taken: _profiles.map((e) => e.name).where((n) => n != p.name).toSet(),
-        ),
+    final displayOnly =
+        profileRenameKind(
+          p.name,
+          isDefault: p.isDefault || p.name == 'default',
+        ) ==
+        ProfileRenameKind.displayNameOnly;
+    String? applied;
+    final renamed = await showDialog<bool>(
+      context: context,
+      builder: (_) => ProfileRenameSheet(
+        name: p.name,
+        isDefault: p.isDefault || p.name == 'default',
+        existing: _profiles.map((e) => e.name).toSet(),
+        rename: (next) async {
+          await _client.renameProfile(p.name, next);
+          applied = next;
+        },
       ),
     );
-    if (newName == null || newName == p.name || !mounted) return;
+    if (renamed != true || applied == null || !mounted) return;
+    final next = applied!;
     try {
-      final wasActive = _activeProfile == p.name;
-      await _client.renameProfile(p.name, newName);
-      _roster.profileRenamed(widget.connection.id, p.name, newName);
-      if (wasActive) {
-        await ActiveProfileScope.of(
-          widget.connManager,
-          widget.connection.id,
-        ).switchTo(newName);
+      if (!displayOnly && next != p.name) {
+        final wasActive = _activeProfile == p.name;
+        _roster.profileRenamed(widget.connection.id, p.name, next);
+        if (wasActive) {
+          await ActiveProfileScope.of(
+            widget.connManager,
+            widget.connection.id,
+          ).switchTo(next);
+        }
+        _snack(str.prfRenamedTo(next));
       }
-      _snack(str.prfRenamedTo(newName));
       await _load();
     } catch (e) {
       _snack(str.prfRenameError(localizedApiError(str, e)), ok: false);
@@ -318,12 +331,14 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
 
   Future<void> _delete(AgentProfile p) async {
     if (p.isDefault) return;
-    final deleted = await deleteProfileFlow(
+    final deleted = await deleteProfileWithBackup(
       context,
       connection: widget.connection,
       connManager: widget.connManager,
       profile: p.name,
+      isPrincipal: p.isDefault || p.name == 'default',
       rosterRegistry: _roster,
+      exportRemote: widget.profileExportOverride,
       deleteRemote: widget.clientOverride == null
           ? null
           : (name) => _client.deleteProfile(name),
@@ -654,118 +669,6 @@ class _ErrorState extends StatelessWidget {
               icon: HIcons.refresh,
               onTap: onRetry,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-// ── Entrada de nombre (ruta, no diálogo: evita _dependents.isEmpty) ──────────
-
-class _NameEntryScreen extends StatefulWidget {
-  final String title;
-  final String initial;
-  final Set<String> taken;
-  const _NameEntryScreen({
-    required this.title,
-    required this.initial,
-    required this.taken,
-  });
-
-  @override
-  State<_NameEntryScreen> createState() => _NameEntryScreenState();
-}
-
-class _NameEntryScreenState extends State<_NameEntryScreen> {
-  late final TextEditingController _ctrl;
-  String? _error;
-
-  @override
-  void initState() {
-    super.initState();
-    _ctrl = TextEditingController(text: widget.initial);
-  }
-
-  void _releaseFocus() {
-    final f = FocusManager.instance.primaryFocus;
-    if (f != null && f.hasFocus) f.unfocus();
-  }
-
-  String? _validate(String v, Strings str) {
-    final s = v.trim();
-    if (s.isEmpty) return str.prfNameRequired;
-    if (!_profileNameRe.hasMatch(s)) return str.prfNamePatternError;
-    if (widget.taken.contains(s)) return str.prfNameTaken;
-    return null;
-  }
-
-  void _save() {
-    final str = Strings.of(context);
-    final s = _ctrl.text.trim();
-    final err = _validate(s, str);
-    if (err != null) {
-      setState(() => _error = err);
-      return;
-    }
-    _releaseFocus();
-    Navigator.of(context).pop(s);
-  }
-
-  @override
-  void deactivate() {
-    _releaseFocus();
-    super.deactivate();
-  }
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).hermes;
-    final str = Strings.of(context);
-    return Scaffold(
-      appBar: HermesAppBar(
-        leading: IconButton(
-          icon: const Icon(HIcons.close),
-          tooltip: str.commonClose,
-          onPressed: () {
-            _releaseFocus();
-            Navigator.pop(context);
-          },
-        ),
-        title: Text(widget.title),
-      ),
-      body: SafeArea(
-        child: ListView(
-          clipBehavior: hermesUnderHeader,
-          padding: const EdgeInsets.all(20),
-          children: [
-            HermesField(
-              controller: _ctrl,
-              autofocus: true,
-              label: str.prfNameLabel,
-              hint: str.prfNameHint,
-              errorText: _error,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[a-z0-9_-]')),
-              ],
-              onChanged: (_) {
-                if (_error != null) setState(() => _error = null);
-              },
-              onSubmitted: (_) => _save(),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              str.prfNameFormatHint,
-              style: TextStyle(fontSize: 12, color: colors.textTertiary),
-            ),
-            const SizedBox(height: 20),
-            FilledButton(onPressed: _save, child: Text(str.prfSave)),
           ],
         ),
       ),

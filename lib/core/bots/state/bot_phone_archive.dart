@@ -72,3 +72,20 @@ final class BotPhoneArchive extends ChangeNotifier {
     notifyListeners();
   }
 }
+
+/// Phone archive never calls [gateway]. The callback is the profile writer
+/// the rest of Bot Mode uses, so a test can prove this path sends nothing.
+Future<void> archiveOnThisPhone({
+  required BotPhoneArchive archive,
+  required String name,
+  required Future<Map<String, dynamic>> Function(
+    String method,
+    Map<String, dynamic> params,
+  )
+  gateway,
+}) async {
+  await archive.archive(name);
+  if (!archive.phoneOnly) {
+    await gateway('profiles.configure', {'name': name});
+  }
+}

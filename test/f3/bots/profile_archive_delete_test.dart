@@ -42,12 +42,19 @@ BotRosterEntry _bot(String name, {bool isDefault = false}) => BotRosterEntry(
 void main() {
   setUp(BotPhoneArchive.instance.debugReset);
 
-  test('archive is phone-only and never calls a profile writer', () async {
+  test('archive is phone-only and the gateway receives no method', () async {
     final archive = BotPhoneArchive.instance;
     expect(archive.phoneOnly, isTrue);
-    var writes = 0;
-    await archive.archive('nova');
-    expect(writes, 0);
+    final methods = <String>[];
+    await archiveOnThisPhone(
+      archive: archive,
+      name: 'nova',
+      gateway: (method, params) async {
+        methods.add(method);
+        return const {};
+      },
+    );
+    expect(methods, isEmpty);
     expect(archive.names, {'nova'});
     await archive.archive('default');
     expect(archive.names, {'nova'});

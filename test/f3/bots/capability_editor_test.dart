@@ -163,4 +163,53 @@ void main() {
     expect(gateway.configures, hasLength(2));
     expect(gateway.configures.last['enabled_toolsets'], contains('web'));
   });
+
+  testWidgets('a soul save does not rewrite skills or MCP, and a skill toggle does', (
+    tester,
+  ) async {
+    final gateway = _Gateway();
+    await _pump(
+      tester,
+      ProfileCapabilityEditor(profile: 'nova', gateway: gateway),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('f3-soul')), 'Brisk');
+    await tester.ensureVisible(find.byKey(const ValueKey('f3-save')));
+    await tester.tap(find.byKey(const ValueKey('f3-save')));
+    await tester.pumpAndSettle();
+    expect(gateway.configures.single.containsKey('disabled_skills'), isFalse);
+    expect(
+      gateway.configures.single.containsKey('enabled_mcp_servers'),
+      isFalse,
+    );
+
+    await tester.ensureVisible(find.byKey(const ValueKey('f3-skill-memory')));
+    await tester.tap(find.byKey(const ValueKey('f3-skill-memory')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('f3-save')));
+    await tester.tap(find.byKey(const ValueKey('f3-save')));
+    await tester.pumpAndSettle();
+    expect(gateway.configures.last['disabled_skills'], ['memory']);
+    expect(find.byKey(const ValueKey('f3-mcp-docs')), findsOneWidget);
+  });
+
+  testWidgets('provider text is scanned for credentials before configure', (
+    tester,
+  ) async {
+    final gateway = _Gateway();
+    await _pump(
+      tester,
+      ProfileCapabilityEditor(profile: 'nova', gateway: gateway),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const ValueKey('f3-provider')),
+      'api_key=sk-test',
+    );
+    await tester.ensureVisible(find.byKey(const ValueKey('f3-save')));
+    await tester.tap(find.byKey(const ValueKey('f3-save')));
+    await tester.pumpAndSettle();
+    expect(gateway.configures, isEmpty);
+    expect(find.text('Credentials do not belong in this form.'), findsOneWidget);
+  });
 }

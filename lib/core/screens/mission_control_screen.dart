@@ -241,6 +241,9 @@ class MissionControlScreen extends StatefulWidget {
 
   /// Stands in for the Dashboard profile delete in tests.
   final Future<void> Function(String name)? profileDeleteOverride;
+
+  /// Stands in for the backup export in tests. Production keeps the archive.
+  final Future<void> Function(String name)? profileExportOverride;
   @visibleForTesting
   final HermesDesktopProfileAssetsGateway? profileAssetsGateway;
   final BotProfileGateway? botProfileGateway;
@@ -274,6 +277,7 @@ class MissionControlScreen extends StatefulWidget {
     this.botChatOpenObserver,
     this.botCreateGateway,
     @visibleForTesting this.profileDeleteOverride,
+    @visibleForTesting this.profileExportOverride,
     this.profileAssetsGateway,
     this.botProfileGateway,
     this.botModelGateway,
@@ -2121,12 +2125,14 @@ class _MissionControlScreenState extends State<MissionControlScreen>
   Future<void> _deleteBot(String profile) async {
     if (widget.connection.readOnly || profile == 'default') return;
     final missionRoute = _ownRoute;
-    final deleted = await deleteProfileFlow(
+    final deleted = await deleteProfileWithBackup(
       context,
       connection: widget.connection,
       connManager: widget.connManager,
       profile: profile,
+      isPrincipal: profile == 'default',
       rosterRegistry: _roster,
+      exportRemote: widget.profileExportOverride,
       deleteRemote: widget.profileDeleteOverride,
     );
     if (!deleted || !mounted) return;

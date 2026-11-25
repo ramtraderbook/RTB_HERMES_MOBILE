@@ -41,6 +41,8 @@ class _ProfileCapabilityEditorState extends State<ProfileCapabilityEditor> {
   final Set<String> _enabledToolsets = {};
   final Set<String> _enabledMcp = {};
   bool _toolsetsDirty = false;
+  bool _skillsDirty = false;
+  bool _mcpDirty = false;
   bool _authorized = false;
   bool _busy = false;
   String? _error;
@@ -107,6 +109,8 @@ class _ProfileCapabilityEditorState extends State<ProfileCapabilityEditor> {
               if (server.enabled) server.name,
           ]);
         _toolsetsDirty = false;
+        _skillsDirty = false;
+        _mcpDirty = false;
         _authorized = false;
         _loadError = null;
       });
@@ -119,7 +123,8 @@ class _ProfileCapabilityEditorState extends State<ProfileCapabilityEditor> {
     final s = Strings.of(context);
     if (containsCredentialMaterial(_soul.text) ||
         containsCredentialMaterial(_alias.text) ||
-        containsCredentialMaterial(_model.text)) {
+        containsCredentialMaterial(_model.text) ||
+        containsCredentialMaterial(_provider.text)) {
       setState(() => _error = s.f3SecretRejected);
       return;
     }
@@ -154,11 +159,15 @@ class _ProfileCapabilityEditorState extends State<ProfileCapabilityEditor> {
         soul: _soul.text,
         model: model.isEmpty ? null : model,
         provider: provider.isEmpty ? null : provider,
-        disabledSkills: _disabledSkills.toList()..sort(),
+        disabledSkills: _skillsDirty
+            ? (_disabledSkills.toList()..sort())
+            : null,
         enabledToolsets: _toolsetsDirty
             ? (_enabledToolsets.toList()..sort())
             : null,
-        enabledMcpServers: _enabledMcp.toList()..sort(),
+        enabledMcpServers: _mcpDirty
+            ? (_enabledMcp.toList()..sort())
+            : null,
       );
       if (toolsetChangeNeedsAuthorization(
             changes['enabled_toolsets'] as List<String>?,
@@ -229,6 +238,38 @@ class _ProfileCapabilityEditorState extends State<ProfileCapabilityEditor> {
                   controller: _provider,
                   decoration: InputDecoration(labelText: s.f3FieldProvider),
                 ),
+                for (final skill in effective.skills)
+                  SwitchListTile(
+                    key: ValueKey('f3-skill-${skill.name}'),
+                    title: Text(skill.name),
+                    value: !_disabledSkills.contains(skill.name),
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() {
+                            _skillsDirty = true;
+                            if (value) {
+                              _disabledSkills.remove(skill.name);
+                            } else {
+                              _disabledSkills.add(skill.name);
+                            }
+                          }),
+                  ),
+                for (final server in effective.mcpServers)
+                  SwitchListTile(
+                    key: ValueKey('f3-mcp-${server.name}'),
+                    title: Text(server.name),
+                    value: _enabledMcp.contains(server.name),
+                    onChanged: _busy
+                        ? null
+                        : (value) => setState(() {
+                            _mcpDirty = true;
+                            if (value) {
+                              _enabledMcp.add(server.name);
+                            } else {
+                              _enabledMcp.remove(server.name);
+                            }
+                          }),
+                  ),
                 for (final tool in effective.toolsets)
                   SwitchListTile(
                     key: ValueKey('f3-toolset-${tool.name}'),

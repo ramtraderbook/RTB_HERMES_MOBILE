@@ -195,6 +195,8 @@ void main() {
         soul: '# QA\nVerify the build.',
         model: 'gpt-5.6-codex',
         provider: 'openai-codex',
+        noSkills: false,
+        shareAuth: true,
       );
 
       expect(requests, hasLength(1));
@@ -202,6 +204,7 @@ void main() {
       expect(requests.single['params'], {
         'name': 'release-qa',
         'description': 'Release quality',
+        'clone_from_default': false,
         'clone_from': 'default',
         'no_skills': false,
         'share_auth': true,

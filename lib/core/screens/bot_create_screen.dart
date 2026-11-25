@@ -181,9 +181,9 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
   final _descCtrl = TextEditingController();
   final _soulCtrl = TextEditingController();
 
-  late String _cloneFrom = widget.initialCloneFrom ?? 'default';
-  bool _shareAuth = true;
-  bool _noSkills = false;
+  late String _cloneFrom = widget.initialCloneFrom ?? _freshClone;
+  bool _shareAuth = false;
+  late bool _noSkills = widget.initialCloneFrom == null;
   late bool _advanced = widget.initialCloneFrom != null;
   bool _busy = false;
   bool _profileCreated = false;
@@ -305,9 +305,9 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
       _descCtrl.text.isNotEmpty ||
       _soulCtrl.text.isNotEmpty ||
       _model != null ||
-      _cloneFrom != (widget.initialCloneFrom ?? 'default') ||
-      !_shareAuth ||
-      _noSkills ||
+      _cloneFrom != (widget.initialCloneFrom ?? _freshClone) ||
+      _shareAuth ||
+      _noSkills != (widget.initialCloneFrom == null) ||
       _skillsTouched ||
       _capabilityChanges.isNotEmpty ||
       _identityMode != _CreateIdentityMode.face ||
@@ -1182,11 +1182,7 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
                                           setState(() => _shareAuth = value),
                               ),
                               Text(
-                                _cloneFrom != _freshClone
-                                    ? Strings.of(
-                                        context,
-                                      ).botCloneCredentialsHint
-                                    : copy.shareAuthHint,
+                                Strings.of(context).f3ShareWarning,
                                 style: TextStyle(
                                   color: colors.textTertiary,
                                   fontSize: HermesType.captionSize,
