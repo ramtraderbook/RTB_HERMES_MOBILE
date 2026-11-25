@@ -32,11 +32,27 @@ step() {
 skip() { echo "SKIP $1 ($2)" | tee -a "$OUT/summary.txt"; }
 
 echo "gate $LABEL at $(git rev-parse HEAD) dirty=$(git status --porcelain | wc -l)" | tee "$OUT/summary.txt"
+# Windows has no python3; a repo-local shim keeps machine PATH untouched.
+mkdir -p .toolchain/shim && printf '#!/usr/bin/env bash
+exec python "$@"
+' > .toolchain/shim/python3 && chmod +x .toolchain/shim/python3
+export PATH="$PWD/.toolchain/shim:$PATH"
 step pub-get flutter pub get --enforce-lockfile
 step gen-l10n bash -c 'flutter gen-l10n && git diff --exit-code -- lib/l10n/app_localizations.dart lib/l10n/app_localizations_en.dart lib/l10n/app_localizations_es.dart'
 step gradle-wrapper bash -c 'echo "76805e32c009c0cf0dd5d206bddc9fb22ea42e84db904b764f3047de095493f3  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -'
 step sbom bash -c 'FLUTTER_PREBUILT_ENGINE_VERSION=11d79658c444477b06513d32b52c8c4ccb7276b0 ./tool/sbom/generate.sh && git diff --exit-code -- sbom'
-step python-tests python -m unittest discover -s test -p '*_test.py'
+# Upstream Python tests assume Linux; failures listed as "py: <id>" in
+# tool/rtb/known-windows-failures.txt (verified on main) are tolerated.
+step python-tests-raw bash -c "python -m unittest discover -s test -p '*_test.py'; true"
+grep -E "^(ERROR|FAIL): " "$OUT/python-tests-raw.log" | sed -E 's/^(ERROR|FAIL): /py: /; s/ \(mutation=.*\)$//' | sort -u > "$OUT/python-failing.txt"
+grep -vxF -f <(grep "^py: " tool/rtb/known-windows-failures.txt) "$OUT/python-failing.txt" > "$OUT/python-new-failures.txt" || true
+if [ -s "$OUT/python-new-failures.txt" ]; then
+  echo "FAIL python-tests new_failures=$(wc -l < "$OUT/python-new-failures.txt")" | tee -a "$OUT/summary.txt"; FAIL=1
+elif ! grep -qE "^Ran [0-9]+ tests" "$OUT/python-tests-raw.log"; then
+  echo "FAIL python-tests (no summary)" | tee -a "$OUT/summary.txt"; FAIL=1
+else
+  echo "PASS python-tests known_windows_failures=$(wc -l < "$OUT/python-failing.txt")" | tee -a "$OUT/summary.txt"
+fi
 step rtb-tool-tests bash -c 'cd tool/rtb && python -m unittest'
 step analyze flutter analyze --fatal-infos
 skip secret-history-scan "Gitleaks/TruffleHog need Docker"
