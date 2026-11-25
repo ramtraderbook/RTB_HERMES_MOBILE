@@ -109,6 +109,7 @@ void main() {
   testWidgets('the guided setup shows the aligned body', (tester) async {
     await _open(tester, 'en', guided: true);
     final s = onboardingStrings(tester);
-    expect(find.text(s.onbFlowGuidedBody), findsOneWidget);
+    // RTB: the guided page keeps the Dashboard connection body.
+    expect(find.text(s.onbFlowBody), findsOneWidget);
   });
 }

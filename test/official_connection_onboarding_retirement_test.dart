@@ -7,9 +7,8 @@ import 'package:hermes_android/core/screens/onboarding_screen.dart';
 import 'package:hermes_android/core/services/pairing_link.dart';
 import 'support/onboarding_fakes.dart';
 
-const _unixSetup =
-    'curl -fsSL https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.sh | sh';
+// RTB: the help shows only the local Dashboard command, never a remote installer.
+const _unixSetup = 'hermes dashboard';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();

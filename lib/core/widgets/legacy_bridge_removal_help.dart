@@ -24,7 +24,7 @@ enum BridgeHost { linux, macos, windows }
 ///    `launchctl bootout gui/$(id -u)/<label>`);
 ///  * Windows: Scheduled Tasks `HermesConsole-MobileBridge` and
 ///    `HermesConsole-Restart-MobileBridge`.
-/// They are the ones the installer's `--retire-bridge` removes.
+/// They are exactly the ones the original installer created for the bridge.
 const bridgeRemovalCommands = <BridgeHost, String>{
   BridgeHost.linux:
       'systemctl --user disable --now hermes-bridge.service\n'

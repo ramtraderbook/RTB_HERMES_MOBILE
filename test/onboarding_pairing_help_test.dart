@@ -89,7 +89,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     await tapOnboarding(tester, 'onboarding-help');
-    expect(find.text('Instala Hermes'), findsOneWidget);
+    expect(find.text('Iniciar el Dashboard'), findsOneWidget); // RTB
     for (final n in ['1', '2', '3']) {
       expect(find.text(n), findsOneWidget);
     }
@@ -100,7 +100,7 @@ void main() {
     expect(find.byType(InstanceEditScreen), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Instala Hermes'), findsOneWidget);
+    expect(find.text('Iniciar el Dashboard'), findsOneWidget); // RTB
     expect(manager.getConnections(), isEmpty);
     expect(tester.takeException(), isNull);
   });
