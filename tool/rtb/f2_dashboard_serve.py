@@ -78,11 +78,18 @@ def gateway_state():
 
 
 def rtb_processes():
-    # terminal64 (RTB-MT5 runs) starts and exits every few seconds on its own:
-    # only long-lived services are compared; terminal64 is reported separately.
-    out = ps("Get-Process | Where-Object { $_.ProcessName -match 'engram' } | Group-Object ProcessName | "
-             "ForEach-Object { $_.Name + '=' + $_.Count }").stdout
-    return sorted(out.split())
+    """PROD-01 stable state: Engram process count, RTB scheduled-task states and
+    whether RTB-Flow Data (127.0.0.1:8000) is listening. terminal64 (RTB-MT5
+    runs) starts and exits every few seconds on its own and is reported only."""
+    engram = ps("(Get-Process -Name engram -ErrorAction SilentlyContinue | Measure-Object).Count").stdout.strip()
+    tasks = ps("Get-ScheduledTask | Where-Object { $_.TaskName -match 'RTB' } | Sort-Object TaskName | "
+               "ForEach-Object { $_.TaskName + '=' + $_.State }").stdout.splitlines()
+    data = ps("[bool](Get-NetTCPConnection -State Listen -LocalPort 8000 -ErrorAction SilentlyContinue)").stdout.strip()
+    return {"engram": engram, "rtb_tasks": [t.strip() for t in tasks if t.strip()], "rtb_flow_data_8000": data}
+
+
+def mt5_info():
+    return ps("(Get-Process -Name terminal64 -ErrorAction SilentlyContinue | Measure-Object).Count").stdout.strip()
 
 
 def sha(p):
@@ -110,42 +117,114 @@ def wait_listen(addr, timeout=60):
 KILLED = []
 
 
+def _is_dashboard(cmd):
+    c = cmd.lower()
+    return ("hermes_cli" in c or "hermes-agent" in c) and "gateway" not in c and (
+        re.search(r"dashboard", c) is not None or "runpy" in c)
+
+
 def restart_dashboard():
     gw = gateway_state()["pid"]
-    # The dashboard runs as a 3-process chain (venv launcher -> interpreter ->
-    # listener); kill each matched process tree plus the 9120 owner. Never the gateway.
-    targets = set(dashboard_pids()) | {int(p) for _, p in listeners() if p.isdigit()}
+    owners = {int(p) for _, p in listeners() if p.isdigit()}
+    targets = set(dashboard_pids()) | owners
     targets.discard(gw)
     for pid in sorted(targets):
         cmd = ps(f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').CommandLine").stdout
-        if "dashboard" not in cmd or "gateway" in cmd:
-            print("SKIP-KILL unexpected process", pid)
+        if pid not in owners and not _is_dashboard(cmd):
+            print("SKIP-KILL non-dashboard process", pid)
             continue
         KILLED.append(pid)
-        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, text=True)
+        r = subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True, text=True)
+        if r.returncode not in (0, 128):  # 128: already gone with its tree
+            raise RuntimeError(f"taskkill failed for {pid} rc={r.returncode}")
     end = time.time() + 30
     while time.time() < end and listeners():
         time.sleep(1)
-    ps(f"Start-ScheduledTask -TaskName '{TASK}'")
+    if listeners():
+        raise RuntimeError("port 9120 still busy after stopping the dashboard tree")
+    r = ps(f"Start-ScheduledTask -TaskName '{TASK}'; if ($?) {{ 'ok' }}")
+    if "ok" not in r.stdout:
+        raise RuntimeError("Start-ScheduledTask failed")
+
+
+def serve_routes():
+    out = ts("serve", "status").stdout.strip()
+    return "" if out in ("No serve config", "") else out
+
+
+def protect_owner_only(path):
+    r = ps(f"icacls '{path}' /inheritance:r /grant:r \"$($env:USERNAME):(OI)(CI)F\" /T | Out-Null; $LASTEXITCODE")
+    acl = ps(f"$a = Get-Acl '{path}'; '' + $a.AreAccessRulesProtected + ' ' + $a.Access.Count").stdout.split()
+    if r.stdout.strip() != "0" or acl[:2] != ["True", "1"]:
+        raise RuntimeError("backup ACL is not owner-only")
+
+
+def check_state(ip, host):
+    base = f"https://{host}"
+    return {
+        "listeners": ["loopback" if a == "127.0.0.1" else "non-loopback" for a, _ in listeners()],
+        "old_cleartext": http_code(f"http://{ip}:{PORT}/api/status"),
+        "https_status": http_code(f"{base}/api/status"),
+        "https_profiles": http_code(f"{base}/api/profiles"),
+        "https_sessions": http_code(f"{base}/api/sessions"),
+        "https_config": http_code(f"{base}/api/config"),
+        "https_ws": ws_code(f"{base}/api/ws"),
+        # Invalid TLS: same Serve endpoint by address, whose certificate does not
+        # match; curl must fail closed (no response code), never fall back.
+        "invalid_tls": http_code(f"https://{ip}/api/status"),
+        "serve_routes": bool(serve_routes()),
+        "gateway": gateway_state(),
+        "rtb": rtb_processes(),
+        "terminal64_info": mt5_info(),
+        "engram_health": http_code("http://127.0.0.1:7437/health"),
+    }
+
+
+def rollback_from(bdir, ip, gw_pid):
+    """Route-scoped rollback from a backup made by this script. Verified."""
+    manifest = json.loads((bdir / "SHA256SUMS.json").read_text(encoding="utf-8"))
+    vbs_rel = str(VBS.relative_to(HOME))
+    if serve_routes():
+        r = ts("serve", "--bg", "--https=443", "--set-path=/", "off")
+        if r.returncode or serve_routes():
+            raise RuntimeError("Serve route could not be removed; stop and inspect")
+    shutil.copy2(bdir / "config.yaml", CFG)
+    shutil.copy2(bdir / vbs_rel, VBS)
+    if sha(CFG) != manifest["config.yaml"] or sha(VBS) != manifest[vbs_rel]:
+        raise RuntimeError("restored files do not match the backup manifest")
+    restart_dashboard()
+    back = wait_listen(ip)
+    gw = gateway_state()
+    result = {"old_bind_back": back, "gateway_unchanged": gw["pid"] == gw_pid and gw["alive"],
+              "serve_empty": not serve_routes()}
+    print("ROLLBACK-RESULT", json.dumps(result))
+    return 0 if all(result.values()) else 4
 
 
 def main():
-    log = {}
     host = dns_name()
     ip = ts_ip()
     redact = lambda s: s.replace(ip, "<tailscale-ip>").replace(host, "<host>.<tailnet>.ts.net")
+
+    if len(sys.argv) > 1 and sys.argv[1] == "--check":
+        print("CHECK", redact(json.dumps(check_state(ip, host))))
+        return 0
+    if len(sys.argv) > 2 and sys.argv[1] == "--rollback":
+        return rollback_from(Path(sys.argv[2]), ip, gateway_state()["pid"])
+
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     gw0 = gateway_state()
-    log["pre"] = {"gateway": gw0, "rtb": rtb_processes(), "listeners": [[redact(a), p] for a, p in listeners()],
-                  "engram_health": http_code("http://127.0.0.1:7437/health"),
-                  "old_profiles": http_code(f"http://{ip}:{PORT}/api/profiles")}
-    print("PRE", json.dumps(log["pre"]))
-    if not gw0["alive"] or not any(l[0] == ip for l in listeners()):
-        print("ABORT: unexpected pre-state; nothing changed"); return 2
-    if ts("serve", "status").stdout.strip() not in ("No serve config", ""):
-        print("ABORT: Serve already has routes; nothing changed"); return 2
+    pre = check_state(ip, host)
+    print("PRE", redact(json.dumps(pre)))
+    if not gw0["alive"] or not gw0["platforms"]:
+        print("ABORT: gateway or platform states unavailable; nothing changed"); return 2
+    if pre["listeners"] == ["loopback"] or pre["serve_routes"]:
+        print("ABORT: already applied or half-applied. Inspect with --check; repair with "
+              "--rollback <backup dir>. Nothing changed."); return 3
+    if pre["listeners"] != ["non-loopback"]:
+        print("ABORT: unexpected 9120 listener state; nothing changed"); return 2
 
-    # 1. backup (owner-only)
+    # 1. backup (owner-only, verified)
     bdir = Path(os.environ["USERPROFILE"]) / ".rtb-backups" / f"f2-{stamp}"
     bdir.mkdir(parents=True)
     files = [CFG, VBS] + sorted((HOME / "profiles").glob("*/config.yaml"))
@@ -156,89 +235,68 @@ def main():
         dst.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(f, dst)
         manifest[str(rel)] = sha(f)
-        assert sha(dst) == manifest[str(rel)]
+        if sha(dst) != manifest[str(rel)]:
+            raise RuntimeError(f"backup copy mismatch: {rel}")
     (bdir / "SHA256SUMS.json").write_text(json.dumps(manifest, indent=1), encoding="utf-8")
-    ps(f"icacls '{bdir.parent}' /inheritance:r /grant:r \"$env:USERNAME:(OI)(CI)F\" | Out-Null")
+    protect_owner_only(bdir.parent)
     print("BACKUP", redact(str(bdir)), len(manifest), "files")
 
-    def rollback(reason):
-        print("ROLLBACK:", reason)
-        ts("serve", "--bg", "--https=443", "--set-path=/", "off")
-        shutil.copy2(bdir / "config.yaml", CFG)
-        shutil.copy2(bdir / VBS.relative_to(HOME), VBS)
-        assert sha(CFG) == manifest["config.yaml"] and sha(VBS) == manifest[str(VBS.relative_to(HOME))]
+    try:
+        # 2. config: dashboard.public_url under the existing dashboard: block
+        lines = CFG.read_text(encoding="utf-8").splitlines(keepends=True)
+        idx = next((i for i, l in enumerate(lines) if re.match(r"^dashboard:\s*(#.*)?$", l.rstrip("\r\n"))), None)
+        if idx is None or re.search(r"(?m)^\s+public_url\s*:", "".join(lines[idx + 1: idx + 40])):
+            raise RuntimeError("dashboard block not found or public_url already present")
+        indent = "  "
+        for l in lines[idx + 1:]:
+            if l.strip() and not l.lstrip().startswith("#"):
+                m = re.match(r"^(\s+)\S", l)
+                if m:
+                    indent = m.group(1)
+                break
+        nl = "\r\n" if lines[idx].endswith("\r\n") else "\n"
+        lines.insert(idx + 1, f'{indent}public_url: "https://{host}"{nl}')
+        CFG.write_text("".join(lines), encoding="utf-8", newline="")
+
+        # 3. launcher: --host <ip> -> --host 127.0.0.1
+        vbs = VBS.read_bytes().decode("utf-8")
+        if vbs.count(f"--host {ip} --port {PORT}") != 1:
+            raise RuntimeError("launcher line not found exactly once")
+        VBS.write_bytes(vbs.replace(f"--host {ip} --port {PORT}", f"--host 127.0.0.1 --port {PORT}").encode("utf-8"))
+
+        # 4. restart only the standalone dashboard
         restart_dashboard()
-        ok = wait_listen(ip)
-        print("ROLLBACK-RESULT", {"old_bind_back": ok, "gateway": gateway_state()["pid"] == gw0["pid"],
-                                  "serve": ts("serve", "status").stdout.strip()[:40]})
+        if not wait_listen("127.0.0.1"):
+            raise RuntimeError("dashboard did not come back on 127.0.0.1")
+
+        # 5. Tailscale Serve, one route
+        if ts("serve", "--bg", "--https=443", "--set-path=/", f"http://127.0.0.1:{PORT}").returncode:
+            raise RuntimeError("tailscale serve failed")
+        time.sleep(4)
+
+        post = check_state(ip, host)
+        print("POST", redact(json.dumps(post)))
+        print("INFO killed dashboard PIDs:", KILLED, "terminal64 (cyclic):", post["terminal64_info"])
+        checks = {
+            "only_loopback_9120": post["listeners"] == ["loopback"],
+            "old_cleartext_refused": post["old_cleartext"] == "000",
+            "invalid_tls_refused": post["invalid_tls"] == "000",
+            "https_public_ok": post["https_status"] == "200",
+            "https_protected_401": all(post[k] == "401" for k in ("https_profiles", "https_sessions", "https_config")),
+            "https_ws_rejected": post["https_ws"] in ("401", "403"),
+            "gateway_unchanged": post["gateway"]["pid"] == gw0["pid"] and post["gateway"]["alive"],
+            "platforms_present_unchanged": bool(post["gateway"]["platforms"]) and post["gateway"]["platforms"] == gw0["platforms"],
+            "prod01_rtb_unchanged": post["rtb"] == pre["rtb"],
+            "engram_ok": post["engram_health"] == "200",
+            "killed_only_dashboard": bool(KILLED),
+        }
+        print("CHECKS", json.dumps(checks))
+        if not all(checks.values()):
+            raise RuntimeError("verification failed: " + ",".join(k for k, v in checks.items() if not v))
+    except Exception as exc:  # any failure after the backup rolls back
+        print("ROLLBACK:", redact(str(exc)))
+        rollback_from(bdir, ip, gw0["pid"])
         return 1
-
-    # 2. config: dashboard.public_url under the existing dashboard: block
-    text = CFG.read_text(encoding="utf-8")
-    lines = text.splitlines(keepends=True)
-    idx = next((i for i, l in enumerate(lines) if re.match(r"^dashboard:\s*(#.*)?$", l.rstrip("\r\n"))), None)
-    if idx is None or re.search(r"(?m)^\s+public_url\s*:", "".join(lines[idx + 1: idx + 40])):
-        return rollback("dashboard block not found or public_url already present")
-    indent = "  "
-    for l in lines[idx + 1:]:
-        if l.strip() and not l.lstrip().startswith("#"):
-            m = re.match(r"^(\s+)\S", l)
-            if m:
-                indent = m.group(1)
-            break
-    nl = "\r\n" if lines[idx].endswith("\r\n") else "\n"
-    lines.insert(idx + 1, f'{indent}public_url: "https://{host}"{nl}')
-    CFG.write_text("".join(lines), encoding="utf-8", newline="")
-
-    # 3. launcher: --host <ip> -> --host 127.0.0.1
-    vbs = VBS.read_bytes().decode("utf-8", errors="strict")
-    if vbs.count(f"--host {ip} --port {PORT}") != 1:
-        return rollback("launcher line not found exactly once")
-    VBS.write_bytes(vbs.replace(f"--host {ip} --port {PORT}", f"--host 127.0.0.1 --port {PORT}").encode("utf-8"))
-
-    # 4. restart only the standalone dashboard
-    restart_dashboard()
-    if not wait_listen("127.0.0.1"):
-        return rollback("dashboard did not come back on 127.0.0.1")
-
-    # 5. Tailscale Serve, one route
-    r = ts("serve", "--bg", "--https=443", "--set-path=/", f"http://127.0.0.1:{PORT}")
-    if r.returncode:
-        return rollback(f"tailscale serve failed rc={r.returncode}")
-    time.sleep(4)
-
-    # verification
-    base = f"https://{host}"
-    post = {
-        "listeners": [[redact(a), p] for a, p in listeners()],
-        "old_cleartext": http_code(f"http://{ip}:{PORT}/api/status"),
-        "https_status": http_code(f"{base}/api/status"),
-        "https_profiles": http_code(f"{base}/api/profiles"),
-        "https_sessions": http_code(f"{base}/api/sessions"),
-        "https_config": http_code(f"{base}/api/config"),
-        "https_ws": ws_code(f"{base}/api/ws"),
-        "gateway": gateway_state(),
-        "rtb": rtb_processes(),
-        "engram_health": http_code("http://127.0.0.1:7437/health"),
-        "serve": redact(ts("serve", "status").stdout.strip()),
-    }
-    print("POST", json.dumps(post))
-    checks = {
-        "only_loopback_9120": bool(post["listeners"]) and all(a == "127.0.0.1" for a, _ in post["listeners"]),
-        "old_cleartext_refused": post["old_cleartext"] == "000",
-        "https_public_ok": post["https_status"] == "200",
-        "https_protected_401": all(post[k] == "401" for k in ("https_profiles", "https_sessions", "https_config")),
-        "https_ws_rejected": post["https_ws"] in ("401", "403"),
-        "gateway_unchanged": post["gateway"]["pid"] == gw0["pid"] and post["gateway"]["alive"],
-        "platforms_unchanged": post["gateway"]["platforms"] == gw0["platforms"],
-        "rtb_unchanged": post["rtb"] == log["pre"]["rtb"],
-        "engram_ok": post["engram_health"] == "200",
-        "killed_only_dashboard": bool(KILLED),
-    }
-    print("INFO terminal64 is cyclic and not compared; killed dashboard PIDs:", KILLED)
-    print("CHECKS", json.dumps(checks))
-    if not all(checks.values()):
-        return rollback("verification failed: " + ",".join(k for k, v in checks.items() if not v))
     print("F2 BATCH OK; backup:", redact(str(bdir)))
     return 0
 

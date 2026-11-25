@@ -56,8 +56,7 @@ Scope: the standalone Hermes Dashboard only. The Hermes gateway (Telegram, Disco
 
 ## Open follow-ups (Judgment Day F2)
 
-- Script hardening: roll back on any exception after the backup, detect and repair its own half-applied state, fail on a non-zero Serve `off`/`icacls`/`taskkill`/task start, structured dashboard-process matching.
-- PROD-01: compare an RTB-Flow keepalive task and a stable RTB-MT5 parent; keep `terminal64` informational; fail on missing platform states.
+- Done (script, not re-run against production): any failure after the backup rolls back; an applied or half-applied state aborts with exit 3 and points to `--check` (read-only) or `--rollback <backup dir>` (verified: Serve route removed, files match the manifest, old bind back, gateway unchanged); non-zero `icacls`/Serve `off`/`taskkill`/task start fail the run; the backup folder is asserted owner-only; the 9120 owner is never skipped; an invalid-TLS probe must fail closed; PROD-01 compares the RTB scheduled-task states and the RTB-Flow Data listener, keeps `terminal64` informational, and fails on missing platform states.
 - Launcher guard (production change, needs approval): refuse to start the loopback dashboard unless `dashboard.public_url` is a non-loopback HTTPS URL, and remove the Serve route on refusal, so a lost key can never publish an ungated dashboard.
 - §19 full backup (sessions, native memory, cron, Kanban; SQLite-consistent copies) with an off-path restore drill before the next production edit. Encrypted credentials are backed up by the owner, never by an agent.
 - CON-01/03/04/05 on the owner's device; invalid-TLS probe for CON-02; Tailscale grant limited to the owner's device (recorded without node names).
