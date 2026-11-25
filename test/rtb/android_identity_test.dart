@@ -2,6 +2,41 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('release signing config is robust and points outside the repo', () {
+    final gradle = File('android/app/build.gradle.kts').readAsStringSync();
+    expect(gradle, contains('?.trim()?.takeIf { it.isNotEmpty() }'));
+    expect(gradle, contains('keystorePath?.isFile == true'));
+    expect(gradle, contains('keystorePath?.parentFile'));
+    expect(gradle, contains('!it.toPath().startsWith(repositoryRoot.toPath())'));
+    expect(gradle, isNot(contains('.resolve("key.properties")')));
+    expect(gradle, contains('getProperty("storePassword")'));
+    expect(gradle, contains('RTB_KEY_PROPERTIES (outside the repository)'));
+    expect(gradle, isNot(contains('Add key.properties at the project root.')));
+  });
+
+  test('launcher shortcut targets the RTB package (main and qa)', () {
+    // Action/meta-data names keep the upstream prefix on purpose: they are
+    // internal identifiers read by the Kotlin code, not the install identity.
+    String target(String path) => RegExp(
+          r'name="new_session_target_package"[^>]*>([^<]+)<',
+        ).firstMatch(File(path).readAsStringSync())!.group(1)!;
+    expect(target('android/app/src/main/res/values/new_session_widget.xml'),
+        'com.rtb.hermes.mobile');
+    expect(target('android/app/src/qa/res/values/new_session_widget.xml'),
+        'com.rtb.hermes.mobile.qa');
+  });
+
+  test('recognition service is neither enabled nor exported', () {
+    final manifest = File('android/app/src/main/AndroidManifest.xml')
+        .readAsStringSync();
+    final name = manifest.indexOf('HermesAssistantRecognitionService');
+    final start = manifest.lastIndexOf('<service', name);
+    final end = manifest.indexOf('>', name);
+    final decl = manifest.substring(start, end);
+    expect(decl, contains('android:enabled="false"'));
+    expect(decl, contains('android:exported="false"'));
+  });
+
   test('home-screen widget glyph uses the RTB mark, not the Console mark', () {
     final glyph = File('android/app/src/main/res/drawable/ic_console_mark.xml')
         .readAsStringSync();

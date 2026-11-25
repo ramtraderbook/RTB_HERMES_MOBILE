@@ -92,6 +92,13 @@ def double_build(root: Path, channel: str, source: Path, commit: str, tools: Pat
 
 
 class UniversalLaneTest(unittest.TestCase):
+    def test_release_commands_receive_external_properties_without_copying(self):
+        script = (ROOT / "tool/release/double_build.sh").read_text(encoding="utf-8")
+        self.assertNotIn('"$clone/key.properties"', script)
+        for command in ("flutter build apk", "flutter build appbundle"):
+            build = script[:script.index(command)].rsplit("env -i", 1)[1]
+            self.assertIn('RTB_KEY_PROPERTIES="$KEY_PROPERTIES"', build)
+
     def test_universal_lane_builds_twice_and_records_one_universal_apk(self):
         with tempfile.TemporaryDirectory(prefix="univ-lane-") as temporary:
             root = Path(temporary)

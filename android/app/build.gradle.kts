@@ -1,3 +1,4 @@
+import java.io.File
 import java.io.FileInputStream
 import java.util.Properties
 
@@ -8,10 +9,21 @@ plugins {
 }
 
 val keystoreProperties = Properties()
-val keystorePath = System.getenv("RTB_KEY_PROPERTIES")?.let { file(it) } ?: rootProject.projectDir.parentFile.resolve("key.properties")
-val hasReleaseKeystore = keystorePath.exists()
-if (hasReleaseKeystore) {
-   keystoreProperties.load(FileInputStream(keystorePath))
+// RTB: release signing material lives outside the repository; RTB_KEY_PROPERTIES
+// points to its key.properties (empty/blank values are treated as unset).
+val repositoryRoot = rootProject.projectDir.parentFile.canonicalFile
+fun File.outsideRepository(): File? = canonicalFile.takeIf {
+   !it.toPath().startsWith(repositoryRoot.toPath())
+}
+val keystorePath = System.getenv("RTB_KEY_PROPERTIES")?.trim()?.takeIf { it.isNotEmpty() }
+   ?.let(::File)?.takeIf { it.isAbsolute }?.outsideRepository()
+if (keystorePath?.isFile == true) {
+   FileInputStream(keystorePath).use { keystoreProperties.load(it) }
+}
+val releaseStore = keystoreProperties.getProperty("storeFile")?.takeUnless { it.isBlank() }?.let { path ->
+   val candidate = File(path)
+   if (candidate.isAbsolute) candidate.outsideRepository()
+   else keystorePath?.parentFile?.let { File(it, path).outsideRepository() }
 }
 
 android {
@@ -45,11 +57,11 @@ android {
 
    signingConfigs {
        create("release") {
-           if (keystoreProperties.containsKey("storeFile")) {
-               storeFile = file(keystoreProperties["storeFile"] as String)
-               storePassword = keystoreProperties["storePassword"] as String
-               keyAlias = keystoreProperties["keyAlias"] as String
-               keyPassword = keystoreProperties["keyPassword"] as String
+           if (releaseStore != null) {
+               storeFile = releaseStore
+               storePassword = keystoreProperties.getProperty("storePassword")
+               keyAlias = keystoreProperties.getProperty("keyAlias")
+               keyPassword = keystoreProperties.getProperty("keyPassword")
            }
        }
    }
@@ -126,11 +138,14 @@ dependencies {
 
 val validateReleaseSigning by tasks.registering {
    doLast {
-       if (!hasReleaseKeystore ||
-           !keystoreProperties.containsKey("storeFile") ||
-           !keystoreProperties.containsKey("keyAlias")) {
+       val missing = listOf("storeFile", "storePassword", "keyAlias", "keyPassword")
+           .filter { keystoreProperties.getProperty(it).isNullOrBlank() }
+       if (keystorePath?.isFile != true || missing.isNotEmpty() || releaseStore?.isFile != true) {
            throw GradleException(
-               "Release signing is not configured. Add key.properties at the project root."
+               "Release signing is not configured. Set RTB_KEY_PROPERTIES (outside the repository) " +
+                   "to a key.properties with storeFile, storePassword, keyAlias and keyPassword " +
+                   "(see tool/rtb/create-signing-key.ps1). Missing: " +
+                   (missing + listOfNotNull(if (releaseStore?.isFile != true) "external keystore file" else null)).joinToString()
            )
        }
    }

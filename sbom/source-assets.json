@@ -317,88 +317,88 @@
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/drawable-nodpi/splash_logo.png",
-      "sha256": "9cbddc6c6a619f157dfd9f37fbeb01d4b35f85134174902a6ef7cfa65eff5038",
-      "size": 42141
+      "sha256": "3c0d18d2ca7e6a9d0f4abceaa9190bb1f62b4b7f3362258c87e020903a6cc376",
+      "size": 47806
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher.png",
-      "sha256": "eedebf3ce6981f5334508a1a8389b5b45db091465dd53ae4e91e0ac607b6c781",
-      "size": 3431
+      "sha256": "a2cc5b14aa07c44a9ac48c80f8a118bc8411b5b6998d4d4c32aea29653aafc8e",
+      "size": 1146
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-hdpi/ic_launcher_round.png",
-      "sha256": "b03b543f0270449a82ff44a9ea6799697aaac62738a944fc996634306f279525",
-      "size": 4507
+      "sha256": "6eb36cba82a698d0c4d5285a126ee497881de26d783eaec8b3ff7d652a5e4021",
+      "size": 2489
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher.png",
-      "sha256": "e85dfc192c8d7b80103b58b113ac6758b69901cd80793ef8e3fe6c6fb81df61f",
-      "size": 2377
+      "sha256": "bfbf5ec5bba77fb3615091e0743610cb1c8b353befb7b96001cdd7d7746debe1",
+      "size": 1228
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-mdpi/ic_launcher_round.png",
-      "sha256": "e388512b7f562ff11d15ee323ce1079c679034c3e3556574d64b8f07da2dd685",
-      "size": 2998
+      "sha256": "f1e7123f089cc39a4333b224f764ba914b7d307e78ef64ccfce87ff9b9dad561",
+      "size": 1976
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher.png",
-      "sha256": "cab31c3514ab7466ed6d8c5cfa496616d6c42328838fc48d298aece24687114e",
-      "size": 4746
+      "sha256": "af335a0e7c4a864f9fa25b08cb578315ed20ecc9056d7957acca633ea423ff42",
+      "size": 1981
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-xhdpi/ic_launcher_round.png",
-      "sha256": "b12f11cc38fdec36b2f61ca8226e3110a03e5f358b44f27d071798fc01e08364",
-      "size": 6071
+      "sha256": "15271a8979bfff54aed81fc7d38dd51162818745fa3c944fdb9da569e4be6d3c",
+      "size": 3731
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher.png",
-      "sha256": "db472db3248de11180e2a518aca0387922d1e0763c8572ba461eb53d10ce72b8",
-      "size": 7230
+      "sha256": "cab1800392f734208f714c08981124de5c56f92c393d380dc5b6252884acddcd",
+      "size": 2539
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-xxhdpi/ic_launcher_round.png",
-      "sha256": "8529828dd14e76d7cc92189663e329586c558b907fcbc96bdc547b0fa5cac8c5",
-      "size": 9274
+      "sha256": "f2d25b8522c481c0fbe1d942d920e6389fbd6fb205e4394620de4665a66dbc27",
+      "size": 5558
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png",
-      "sha256": "3e107401475ee38cb16f43979b30df3ff4384790c558d6f6c047d610249fa6a6",
-      "size": 9637
+      "sha256": "7e62ca0f528405cde24ec5040fd0c83a2d4857ddee71e1fee18b7d1482ab3b94",
+      "size": 3557
     },
     {
       "kind": "asset",
       "license": "GPL-3.0-only",
       "licenseEvidence": "assets/branding/android-launcher-splash.sha256",
       "path": "android/app/src/main/res/mipmap-xxxhdpi/ic_launcher_round.png",
-      "sha256": "b9ab4b34b4d140cad393107adbdf10f10daa6f5a31d8b26215ca08140df356a5",
-      "size": 12499
+      "sha256": "07d25d88fadfdbf5109a5c5a55a2468a6ec8b954cdb7ab44e2ae1b6aad3e37a9",
+      "size": 7342
     },
     {
       "kind": "asset",
@@ -561,5 +561,5 @@
       "size": 10103
     }
   ],
-  "inputFingerprint": "1c919767f49965463daf93af43eccde3339f8252b35600d61c081a0a10318ae1"
+  "inputFingerprint": "19a626772000956d09bd1a34dda5835dd6662245e84f08ac29b22852d50ac87f"
 }

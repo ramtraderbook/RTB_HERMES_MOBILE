@@ -168,7 +168,7 @@
         <service
             android:enabled="false"
             android:name="com.hermesagent.hermes_android.HermesAssistantRecognitionService"
-            android:exported="true" />
+            android:exported="false" />
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.generated_file_provider"

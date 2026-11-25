@@ -102,6 +102,9 @@ bash tool/release/double_build.sh \
   86edaa150fabd33d8184f5b958400cabadacb49632f7ec50ecbe49608058d159
 ```
 
+The script passes the absolute external signing configuration to each release
+build via `RTB_KEY_PROPERTIES`. Neither it nor the keystore belongs in the
+source checkout; relative keystore paths resolve beside that configuration.
 The script verifies required commands, preserves Android/JDK discovery through
 its clean environment, and builds the two replicas one after the other at ONE
 canonical absolute path (`$WORK/build`: the source clone, `HOME`, `PUB_CACHE`

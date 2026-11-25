@@ -35,6 +35,7 @@ readonly EXPECTED_CERT_SHA256="${6,,}"
 [[ "$EXPECTED_CERT_SHA256" =~ ^[0-9a-f]{64}$ ]] || fail
 [[ -d "$SOURCE_ROOT" && ! -L "$SOURCE_ROOT" ]] || fail
 [[ -f "$KEY_PROPERTIES" && ! -L "$KEY_PROPERTIES" ]] || fail
+[[ "$KEY_PROPERTIES" != "$SOURCE_ROOT"/* ]] || fail
 [[ -z "$(git -C "$SOURCE_ROOT" status --porcelain=v1 --untracked-files=all)" ]] || fail
 [[ "$(git -C "$SOURCE_ROOT" rev-parse HEAD)" == "$COMMIT" ]] || fail
 [[ "$OUTPUT_ROOT" != "$SOURCE_ROOT" && "$OUTPUT_ROOT" != "$SOURCE_ROOT"/* ]] || fail
@@ -122,7 +123,6 @@ build_replica() {
   git -C "$clone" submodule update --init --recursive >/dev/null
   [[ -z "$(git -C "$clone" status --porcelain=v1 --untracked-files=all)" ]]
   printf '%s  %s\n' "$LOCK_SHA256" "$clone/pubspec.lock" | sha256sum --strict -c -
-  install -m 600 -- "$KEY_PROPERTIES" "$clone/key.properties"
   local source_epoch
   source_epoch="$(git -C "$clone" show -s --format=%ct HEAD)"
   if [[ "$CHANNEL" == direct-public || "$CHANNEL" == direct-universal ]]; then
@@ -141,6 +141,7 @@ build_replica() {
         GRADLE_USER_HOME="$gradle_home" SOURCE_DATE_EPOCH="$source_epoch" \
         ANDROID_HOME="$CLEAN_ANDROID_HOME" \
         ANDROID_SDK_ROOT="$CLEAN_ANDROID_SDK_ROOT" JAVA_HOME="$CLEAN_JAVA_HOME" \
+        RTB_KEY_PROPERTIES="$KEY_PROPERTIES" \
         flutter build apk --release --flavor full "${split[@]}" \
           --dart-define=HERMES_FLAVOR=full
     )
@@ -163,6 +164,7 @@ build_replica() {
         GRADLE_USER_HOME="$gradle_home" SOURCE_DATE_EPOCH="$source_epoch" \
         ANDROID_HOME="$CLEAN_ANDROID_HOME" \
         ANDROID_SDK_ROOT="$CLEAN_ANDROID_SDK_ROOT" JAVA_HOME="$CLEAN_JAVA_HOME" \
+        RTB_KEY_PROPERTIES="$KEY_PROPERTIES" \
         flutter build appbundle --release --flavor play \
           --dart-define=HERMES_FLAVOR=play
     )
@@ -170,7 +172,6 @@ build_replica() {
       "$clone/build/app/outputs/bundle/playRelease/app-play-release.aab" \
       "$destination/app-play-release.aab"
   fi
-  rm -f -- "$clone/key.properties"
 }
 
 manifest_tools=()
