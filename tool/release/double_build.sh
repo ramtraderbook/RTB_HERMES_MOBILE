@@ -36,6 +36,15 @@ readonly EXPECTED_CERT_SHA256="${6,,}"
 [[ -d "$SOURCE_ROOT" && ! -L "$SOURCE_ROOT" ]] || fail
 [[ -f "$KEY_PROPERTIES" && ! -L "$KEY_PROPERTIES" ]] || fail
 [[ "$KEY_PROPERTIES" != "$SOURCE_ROOT"/* ]] || fail
+# The keystore must live outside the checkout too (relative paths resolve
+# beside key.properties, exactly as the Gradle build does). Only the path is
+# read here; no secret value is used or printed.
+KEYSTORE_PATH="$(sed -n 's/^storeFile=//p' "$KEY_PROPERTIES" | head -n 1)"
+[[ -n "$KEYSTORE_PATH" ]] || fail
+[[ "$KEYSTORE_PATH" == /* ]] || KEYSTORE_PATH="$(dirname -- "$KEY_PROPERTIES")/$KEYSTORE_PATH"
+KEYSTORE_PATH="$(readlink -m -- "$KEYSTORE_PATH")"
+readonly KEYSTORE_PATH
+[[ "$KEYSTORE_PATH" != "$SOURCE_ROOT" && "$KEYSTORE_PATH" != "$SOURCE_ROOT"/* ]] || fail
 [[ -z "$(git -C "$SOURCE_ROOT" status --porcelain=v1 --untracked-files=all)" ]] || fail
 [[ "$(git -C "$SOURCE_ROOT" rev-parse HEAD)" == "$COMMIT" ]] || fail
 [[ "$OUTPUT_ROOT" != "$SOURCE_ROOT" && "$OUTPUT_ROOT" != "$SOURCE_ROOT"/* ]] || fail
