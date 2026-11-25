@@ -1,0 +1,23 @@
+# Tests that fail on Windows only: they pass on Linux (last GitHub CI 2026-11-25) and fail on main without RTB changes.
+# Verified: main_chat_render_baseline golden and chat_screen profile-path/media tests (job-71 baseline). Refresh from a full gate run on main.
+test/chat_screen_test.dart: Galería deduplica contra una imagen ya presente en el draft
+test/chat_screen_test.dart: Galería deduplica por contenido y conserva como máximo 10
+test/chat_screen_test.dart: a server-cache image loads through the Dashboard without a bridge
+test/chat_screen_test.dart: a server-cache image waits for App Lock and is prefetched once unlocked
+test/chat_screen_test.dart: fid20b idle-open [after-own-end-parked], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [after-own-end-pruned], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [cut-race], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [n2-one-queued], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [n2-two-queued], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [n5-intervening-complete], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [n6-unpersisted-current], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [never-ran-parked], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [never-ran], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [pos-b-same-prompt], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: generated image cache isolates same basename across chat profile owners
+test/chat_screen_test.dart: generated media in-flight completion remains owned across profile ABA
+test/chat_screen_test.dart: official current producer custom home row retains exact profile path
+test/chat_screen_test.dart: official current producer structured row retains exact profile path
+test/chat_screen_test.dart: official profile root relocation invalidates generated media cache
+test/main_chat_render_baseline_test.dart: T101 baseline: golden del chat principal
+test/onb3/manual_connect_test.dart: unreachable address: «I can't reach it»

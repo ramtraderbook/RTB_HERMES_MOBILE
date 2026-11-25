@@ -12,8 +12,6 @@ import 'package:hermes_android/core/screens/dashboard_setup_screen.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
-import 'package:hermes_android/core/widgets/hermes_ui.dart'
-    show HermesPrimaryButton;
 
 void main() {
   testWidgets(
@@ -58,17 +56,14 @@ void main() {
     },
   );
   testWidgets(
-    'Dashboard private HTTP requires consent before secret admission',
+    // RTB (spec §5.1): no consent path to cleartext. A private-network HTTP
+    // Dashboard is refused before any request; no secret can be admitted.
+    'RTB: Dashboard private HTTP is refused before any request or secret',
     (tester) async {
       final hits = <http.Request>[];
       final client = MockClient((r) async {
         hits.add(r);
-        return http.Response(
-          r.url.path == '/api/status'
-              ? '{"auth_required":false}'
-              : '{"profiles":[]}',
-          200,
-        );
+        return http.Response('{"auth_required":false}', 200);
       });
       await http.runWithClient(() async {
         await tester.pumpWidget(
@@ -91,27 +86,11 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        await tester.enterText(
-          find.byType(TextField),
-          'synthetic-consented-token',
-        );
+        expect(hits, isEmpty);
+        expect(find.byType(Checkbox), findsNothing);
         expect(
-          tester
-              .widget<HermesPrimaryButton>(
-                find.byKey(const ValueKey('dashboard-login-submit')),
-              )
-              .onTap,
-          isNull,
-        );
-        expect(hits, hasLength(1));
-        await tester.tap(find.byType(Checkbox));
-        await tester.pump();
-        await tester.tap(find.byKey(const ValueKey('dashboard-login-submit')));
-        await tester.pumpAndSettle();
-        expect(hits.where((r) => r.url.path == '/api/profiles'), hasLength(1));
-        expect(
-          hits.last.headers['X-Hermes-Session-Token'],
-          'synthetic-consented-token',
+          find.byKey(const ValueKey('dashboard-login-submit')),
+          findsNothing,
         );
         await tester.pumpWidget(const SizedBox.shrink());
       }, () => client);

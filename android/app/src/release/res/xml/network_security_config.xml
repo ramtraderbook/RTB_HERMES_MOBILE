@@ -20,9 +20,15 @@
   Debug usa su propia config (src/debug/res/xml). Ver docs/RELEASE_DISTRIBUTION.md.
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- RTB (spec §5.1): cleartext only to the phone's own loopback, used by
+         SSH port forwarding (the tunnel itself is encrypted). -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
 </network-security-config>

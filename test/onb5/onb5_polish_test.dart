@@ -121,7 +121,8 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('Connect by hand: the consent is the same widget', (
+  // RTB (spec §5.1): no consent path to cleartext when connecting by hand.
+  testWidgets('RTB: Connect by hand offers no cleartext consent', (
     tester,
   ) async {
     await loadDesignFonts();
@@ -132,12 +133,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(Checkbox), findsNothing);
-    final key = find.byKey(const ValueKey('manual-consent'));
-    expect(tester.widget(key), isA<OnbConsent>());
-    expect(tester.getSize(key).height, greaterThanOrEqualTo(48));
-    await tester.tap(key);
-    await tester.pumpAndSettle();
-    expect(tester.widget<OnbConsent>(key).value, isTrue);
+    expect(find.byKey(const ValueKey('manual-consent')), findsNothing);
   });
 
   for (final theme in ['console', 'console-light']) {

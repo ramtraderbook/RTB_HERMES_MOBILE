@@ -1,3 +1,5 @@
+import '../../rtb/rtb_policy.dart';
+
 /// Clasificación de privacidad de transporte para la URL de un servidor
 /// Hermes (gateway o dashboard), usada para avisar al usuario cuando una
 /// conexión viajaría en claro (sin TLS) fuera de una red que controla.
@@ -64,12 +66,36 @@ class TransportPrivacy {
   /// Tailscale. La network security config de Android no entiende CIDR, así que
   /// esta comprobación debe ejecutarse antes de construir cualquier cliente.
   static String requireAllowed(String url) {
+    // Upstream boundary (public cleartext). RTB's stricter rule is enforced
+    // where an address is entered (isRtbAllowed) and, in release, by the
+    // Android network security config (cleartext only to loopback).
     if (classify(url) == TransportPrivacyClass.publicCleartext) {
       throw ArgumentError(
         'HTTP/WS público bloqueado: configura HTTPS/WSS o usa una dirección privada/Tailscale.',
       );
     }
     return url;
+  }
+
+  /// RTB transport policy (spec §5.1): HTTPS/WSS always; HTTP/WS only to the
+  /// phone's own loopback (an SSH tunnel, already encrypted by SSH) unless
+  /// [rtbAllowCleartext] is switched on, and never to a public host.
+  static bool isRtbAllowed(String url) {
+    final c = classify(url);
+    if (c == TransportPrivacyClass.secure) return true;
+    if (c == TransportPrivacyClass.publicCleartext) return false;
+    return rtbAllowCleartext || isLoopback(url);
+  }
+
+  /// True when the URL's host is 127.0.0.0/8, ::1 or localhost.
+  static bool isLoopback(String url) {
+    var raw = url.trim();
+    if (!raw.contains('://')) raw = 'http://$raw';
+    final host = (Uri.tryParse(raw)?.host ?? '').toLowerCase();
+    if (host == 'localhost' || host == '::1' || host == '[::1]') return true;
+    final parts = host.split('.');
+    return parts.length == 4 && parts[0] == '127' &&
+        parts.every((p) => int.tryParse(p) != null);
   }
 
   /// Whether credentials may be sent to [url] with nobody at the keyboard (a

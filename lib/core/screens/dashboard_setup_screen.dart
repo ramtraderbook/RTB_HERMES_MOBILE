@@ -208,8 +208,15 @@ class _DashboardSetupScreenState extends State<DashboardSetupScreen>
       _showPasswordForm = false;
     });
     final url = widget.connection.effectiveDashboardUrl;
-    if (TransportPrivacy.classify(url) ==
-        TransportPrivacyClass.publicCleartext) {
+    if (!rtbAllowNousCloud && isNousCloudHost(Uri.tryParse(url)?.host ?? '')) {
+      setState(() {
+        _loading = false;
+        _gaveUp = true;
+        _nousBlocked = true;
+      });
+      return;
+    }
+    if (!TransportPrivacy.isRtbAllowed(url)) {
       // Policy refusal, not a server failure: nothing is sent.
       setState(() {
         _loading = false;

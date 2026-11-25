@@ -23,6 +23,7 @@ import '../../design/hermes_design.dart'
 import '../../services/dashboard_address.dart';
 import '../../services/native_password_login.dart';
 import '../../../rtb/rtb_policy.dart';
+import '../../utils/transport_privacy.dart';
 import '../../services/server_warmup.dart' show isNousCloudHost;
 import '../../services/ssh_manager.dart' show SshAuthMethod;
 import '../../services/ssh_tunnel_connector.dart';
@@ -323,7 +324,7 @@ class _ManualConnectPageState extends State<ManualConnectPage>
   /// means https: Nous Cloud is never reached in the clear.
   String get _typedAddress {
     final text = _address.text.trim();
-    return _nous && text.isNotEmpty && !text.contains('://')
+    return text.isNotEmpty && !text.contains('://')
         ? 'https://$text'
         : _address.text;
   }
@@ -347,6 +348,8 @@ class _ManualConnectPageState extends State<ManualConnectPage>
   bool get _ready =>
       _route == ConnectRoute.direct &&
       _url != null &&
+      (rtbAllowNousCloud || !_nousHost) &&
+      TransportPrivacy.isRtbAllowed(_url!) &&
       _check != _Check.publicHttp &&
       _signInReady &&
       (!_consentNeeded || _consent) &&
@@ -390,7 +393,8 @@ class _ManualConnectPageState extends State<ManualConnectPage>
       setState(() => _check = _Check.idle);
       return;
     }
-    if (target.publicCleartext) {
+    if ((!rtbAllowNousCloud && isNousCloudHost(target.host)) ||
+        !TransportPrivacy.isRtbAllowed(target.url) || target.publicCleartext) {
       // Nothing to ask: cleartext to a public host never leaves the phone.
       setState(() => _check = _Check.publicHttp);
       return;

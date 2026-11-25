@@ -78,11 +78,9 @@ void main() {
       expect(SshSessionKind.tmux.survivesDisconnect, isTrue);
     });
 
-    test('install help: Herdr command from its README, tmux only a link', () {
-      expect(
-        SshSessionKind.herdr.installCommand,
-        'curl -fsSL https://herdr.dev/install.sh | sh',
-      );
+    // RTB (F1): no copyable pipe-to-shell installer; Herdr shows only its link.
+    test('install help: Herdr and tmux only a link (RTB: no curl | sh)', () {
+      expect(SshSessionKind.herdr.installCommand, isNull);
       expect(
         SshSessionKind.herdr.installUrl,
         'https://github.com/herdrdev/herdr',

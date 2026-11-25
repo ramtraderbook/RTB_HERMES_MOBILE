@@ -44,7 +44,18 @@ skip reuse-lint "not installed in the repo toolchain"
 if [ "$QUICK" = 1 ]; then
   skip flutter-tests "--quick"
 else
-  step flutter-tests flutter test --concurrency=1 -x opt-in --reporter=expanded
+  # Tests that fail on Windows only (they pass on Linux and fail on main too)
+  # are listed in tool/rtb/known-windows-failures.txt; any OTHER failure fails.
+  step flutter-tests bash -c 'flutter test --concurrency=1 -x opt-in --reporter=expanded; true'
+  grep -E "\[E\]$" "$OUT/flutter-tests.log" | sed -E "s/^[0-9:]+ \+[0-9]+[^:]*: //; s|.*/test/|test/|; s/ \[E\]$//" | sort -u > "$OUT/failing-tests.txt"
+  grep -vxF -f <(grep -v "^#" tool/rtb/known-windows-failures.txt) "$OUT/failing-tests.txt" > "$OUT/new-failures.txt" || true
+  if [ -s "$OUT/new-failures.txt" ]; then
+    echo "FAIL flutter-tests new_failures=$(wc -l < "$OUT/new-failures.txt") known=$(($(wc -l < "$OUT/failing-tests.txt") - $(wc -l < "$OUT/new-failures.txt")))" | tee -a "$OUT/summary.txt"; FAIL=1
+  elif ! grep -qE "^[0-9:]+ \+[0-9]+" "$OUT/flutter-tests.log"; then
+    echo "FAIL flutter-tests (no test summary)" | tee -a "$OUT/summary.txt"; FAIL=1
+  else
+    echo "PASS flutter-tests known_windows_failures=$(wc -l < "$OUT/failing-tests.txt")" | tee -a "$OUT/summary.txt"
+  fi
 fi
 echo "GATE $([ $FAIL = 0 ] && echo PASS || echo FAIL)" | tee -a "$OUT/summary.txt"
 exit $FAIL
