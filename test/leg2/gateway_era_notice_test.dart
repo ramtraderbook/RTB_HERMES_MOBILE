@@ -163,7 +163,7 @@ void main() {
       find.text(dashboardSetupCommand(SetupHostSystem.unix)),
       findsOneWidget,
     );
-    expect(find.text(kOfficialDashboardCommand), findsNothing);
+    expect(find.text(kOfficialDashboardCommand), findsOneWidget);
     expect(find.textContaining('0.0.0.0'), findsNothing);
   });
 

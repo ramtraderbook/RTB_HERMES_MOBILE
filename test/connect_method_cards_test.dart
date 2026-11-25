@@ -258,6 +258,28 @@ void main() {
     expect(find.byKey(const ValueKey('manual-address')), findsNothing);
   });
 
+  testWidgets('a disabled Nous entry returns to the caller', (tester) async {
+    final manager = await onboardingManager();
+    await tester.pumpWidget(onboardingHost(Builder(builder: (context) {
+      return TextButton(
+        onPressed: () => Navigator.of(context).push<void>(MaterialPageRoute(
+          builder: (_) => OnboardingScreen(
+            connManager: manager,
+            onDone: () {},
+            playOpening: false,
+            initialWay: ConnectWay.nous,
+          ),
+        )),
+        child: const Text('Open legacy route'),
+      );
+    })));
+    await tester.tap(find.text('Open legacy route'));
+    await tester.pumpAndSettle();
+    expect(find.byType(OnboardingScreen), findsNothing);
+    expect(find.byType(ManualConnectPage), findsNothing);
+    expect(find.text('Open legacy route'), findsOneWidget);
+  });
+
   testWidgets('an entry opening SSH directly still selects its route', (
     tester,
   ) async {

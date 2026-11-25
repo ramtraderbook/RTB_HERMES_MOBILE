@@ -12,13 +12,8 @@ import 'package:hermes_android/l10n/app_localizations.dart';
 
 import '../support/onboarding_fakes.dart';
 
-const _unix =
-    'curl -fsSL https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.sh | sh';
-const _windows =
-    '& ([scriptblock]::Create((irm '
-    'https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.ps1)))';
+const _unix = 'hermes dashboard';
+const _windows = 'hermes dashboard';
 
 Future<(Strings, List<String>, List<String>)> _open(
   WidgetTester tester,
@@ -79,7 +74,7 @@ String _shown(WidgetTester tester) =>
 
 void main() {
   for (final language in ['es', 'en']) {
-    testWidgets('$language: each tab shows, copies and sends its own line', (
+    testWidgets('$language: both tabs show, copy and send only the local command', (
       tester,
     ) async {
       final (s, copied, shared) = await _open(tester, language);
@@ -96,8 +91,13 @@ void main() {
         expect(line, isNot(contains('sudo')));
         expect(line, isNot(contains('0.0.0.0')));
       }
-      expect(find.text(s.onb4HelpSafe, skipOffstage: false), findsOneWidget);
-      expect(find.text(s.onb3HelpStepScan, skipOffstage: false), findsOne);
+      expect(
+        find.text(language == 'es' ? 'Iniciar el Dashboard' : 'Start the Dashboard'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Tailscale Serve'), findsOneWidget);
+      expect(find.text(s.ieNetworkNote, skipOffstage: false), findsOneWidget);
+      expect(find.text(s.o2Manual, skipOffstage: false), findsWidgets);
       expect(tester.takeException(), isNull);
     });
 
@@ -138,8 +138,7 @@ void main() {
     final src = File(
       'lib/core/services/official_dashboard_command.dart',
     ).readAsStringSync();
-    expect('raw.githubusercontent.com'.allMatches(src).length, 1);
-    expect('const String kHermesSetupRef = '.allMatches(src).length, 1);
+    expect(src, isNot(contains('raw.githubusercontent.com')));
     expect(src, isNot(contains('hermes-setup/main')));
     // No screen names the scripts' branch either: one ref, a release tag.
     for (final f in Directory('lib').listSync(recursive: true)) {

@@ -686,7 +686,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   /// same page serves the Nous, Dashboard and SSH doors, turned towards
   /// [way]; what was typed survives a change of door.
   Future<void> _manualConnect({ConnectWay way = ConnectWay.manual}) async {
-    if (!rtbAllowNousCloud && way == ConnectWay.nous) return; // RTB (D-04)
+    if (!rtbAllowNousCloud && way == ConnectWay.nous) {
+      _leaveIfEntered();
+      return;
+    }
     SavedConnection? done;
     var browser = false;
     String? tunnelId;
@@ -1916,7 +1919,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           style: onbTitle(c, size: 19),
         ),
         const SizedBox(height: 6),
-        Text(s.onb4NoCodeBody, style: onbBody(c)),
+        Text(s.rtbDashboardPrivateHttps, style: onbBody(c)),
         const SizedBox(height: 14),
         _systemTabs(s),
         const SizedBox(height: 14),
@@ -2009,7 +2012,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               child: Semantics(
                 header: true,
                 child: Text(
-                  widget.guided ? s.leg3SetupTitle : s.onb4HelpTitle,
+                  s.rtbDashboardStartTitle,
                   textScaler: onbTitleScaler(context),
                   style: onbTitle(c, size: 26),
                 ),
@@ -2021,7 +2024,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         ),
         const SizedBox(height: 10),
         Text(
-          widget.guided ? s.onbFlowGuidedBody : s.onb4HelpIntro,
+          widget.guided ? s.onbFlowBody : s.onb4HelpIntro,
           style: TextStyle(fontSize: 15, height: 1.4, color: c.textSecondary),
         ),
         const SizedBox(height: 18),
@@ -2049,7 +2052,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             ],
           ),
         ),
-        step(3, line(s.onb3HelpStepScan), last: true),
+        step(3, line(s.o2Manual), last: true),
         const SizedBox(height: 18),
         OnbCard(
           key: const ValueKey('onboarding-help-safe'),
@@ -2059,13 +2062,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             children: [
               line(s.onb4HelpSafeTitle),
               const SizedBox(height: 3),
-              Text(s.onb4HelpSafe, style: small),
+              Text(s.ieNetworkNote, style: small),
             ],
           ),
         ),
         const SizedBox(height: 12),
         Text(
-          s.onb4HelpVps,
+          s.rtbDashboardPrivateHttps,
           key: const ValueKey('onboarding-help-vps'),
           style: small,
         ),

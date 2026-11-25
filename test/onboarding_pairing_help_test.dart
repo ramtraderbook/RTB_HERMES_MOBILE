@@ -10,13 +10,8 @@ import 'package:hermes_android/l10n/app_localizations.dart';
 import 'support/connection_editor_actions.dart';
 import 'support/onboarding_fakes.dart';
 
-const _unixSetup =
-    'curl -fsSL https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.sh | sh';
-const _windowsSetup =
-    '& ([scriptblock]::Create((irm '
-    'https://raw.githubusercontent.com/xP3ta/hermes-setup/setup-v1.6.0/'
-    'hermes-dashboard-setup.ps1)))';
+const _unixSetup = 'hermes dashboard';
+const _windowsSetup = 'hermes dashboard';
 
 void main() {
   for (final language in ['es', 'en']) {

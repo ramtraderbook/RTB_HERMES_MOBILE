@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
 import '../design/modal.dart';
 import '../design/tokens.dart';
-import '../services/official_dashboard_command.dart' show kHermesSetupRef;
 import '../theme/app_theme.dart';
 import 'command_block.dart';
 import 'hermes_premium_ui.dart';
@@ -13,21 +12,7 @@ import 'hermes_premium_ui.dart';
 /// The system of the computer that still runs the Mobile Bridge.
 enum BridgeHost { linux, macos, windows }
 
-const _setupRaw =
-    'https://raw.githubusercontent.com/xP3ta/hermes-setup/$kHermesSetupRef';
-const _setupUnix = 'curl -fsSL $_setupRaw/hermes-mobile-setup.sh | sh';
-const _setupWindows =
-    '& ([scriptblock]::Create((irm $_setupRaw/hermes-mobile-setup.ps1)))';
-
-/// The recommended way: the old assistant's own `--retire-bridge`, which
-/// stops, disables and removes only the bridge, is safe to run twice and
-/// refuses when the service is not its own. This is the only place the app
-/// still names that assistant (nothing else can remove what it installed).
-String bridgeRetireCommand(BridgeHost host) => host == BridgeHost.windows
-    ? '$_setupWindows -RetireBridge'
-    : '$_setupUnix -s -- --retire-bridge';
-
-/// The same by hand, for whoever prefers not to run the installer: stops and
+/// Manual retirement stops and
 /// removes ONLY the Mobile Bridge that the Console installer
 /// (github.com/xP3ta/hermes-setup) created. The Gateway and the Dashboard
 /// services it also created are not named here and stay as they are.
@@ -56,9 +41,7 @@ const bridgeRemovalCommands = <BridgeHost, String>{
       r'Unregister-ScheduledTask -TaskName HermesConsole-Restart-MobileBridge -Confirm:$false',
 };
 
-/// How to stop and remove the old bridge, per system, as one line to copy
-/// and run on the computer where Hermes lives, with the manual steps one tap
-/// away. The phone removes nothing itself.
+/// Manual steps for the old bridge, revealed on request. The app runs nothing.
 Future<void> showBridgeRemovalHelp(BuildContext context) {
   return showHermesSurface<void>(
     context: context,
@@ -105,8 +88,6 @@ class _BridgeRemovalHelpState extends State<_BridgeRemovalHelp> {
               HermesSpace.x5,
             ),
             children: [
-              Text(s.bridgeRemovalIntro, style: support),
-              const SizedBox(height: HermesSpace.x4),
               HermesSegmentedControl<BridgeHost>(
                 value: _host,
                 semanticLabel: s.bridgeRemovalTitle,
@@ -130,19 +111,6 @@ class _BridgeRemovalHelpState extends State<_BridgeRemovalHelp> {
                 onChanged: (host) => setState(() => _host = host),
               ),
               const SizedBox(height: HermesSpace.x3),
-              CommandBlock(
-                bridgeRetireCommand(_host),
-                key: const ValueKey('bridge-removal-command'),
-              ),
-              const SizedBox(height: HermesSpace.x3),
-              Text(
-                _host == BridgeHost.windows
-                    ? s.bridgeRemovalWhereWindows
-                    : s.bridgeRemovalWhereTerminal,
-                style: support,
-              ),
-              const SizedBox(height: HermesSpace.x2),
-              Text(s.bridgeRemovalKeeps, style: support),
               Align(
                 alignment: Alignment.centerLeft,
                 child: TextButton(
@@ -154,9 +122,23 @@ class _BridgeRemovalHelpState extends State<_BridgeRemovalHelp> {
               if (_byHand)
                 KeyedSubtree(
                   key: _byHandKey,
-                  child: CommandBlock(
-                    bridgeRemovalCommands[_host]!,
-                    key: const ValueKey('bridge-removal-manual-command'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        _host == BridgeHost.windows
+                            ? s.bridgeRemovalWhereWindows
+                            : s.bridgeRemovalWhereTerminal,
+                        style: support,
+                      ),
+                      const SizedBox(height: HermesSpace.x2),
+                      Text(s.bridgeRemovalKeeps, style: support),
+                      const SizedBox(height: HermesSpace.x2),
+                      CommandBlock(
+                        bridgeRemovalCommands[_host]!,
+                        key: const ValueKey('bridge-removal-manual-command'),
+                      ),
+                    ],
                   ),
                 ),
             ],

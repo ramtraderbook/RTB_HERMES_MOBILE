@@ -85,14 +85,13 @@ void main() {
       final s = await _open(tester, language);
       await tapOnboarding(tester, 'onboarding-help');
       for (final text in [
-        s.onb4HelpTitle,
+        s.rtbDashboardStartTitle,
         s.onb4HelpIntro,
         s.onb4HelpSafeTitle,
-        s.onb4HelpSafe,
-        s.onb4HelpVps,
+        s.ieNetworkNote,
+        s.rtbDashboardPrivateHttps,
         s.onb4StepOpenTerminal,
         s.onb4StepWhere,
-        s.onb3HelpStepScan,
       ]) {
         expect(
           find.text(text, skipOffstage: false),
@@ -163,7 +162,7 @@ void main() {
       // «I don't know these» goes to the install help.
       await tapOnboarding(tester, 'manual-dont-know');
       expect(find.byType(ManualConnectPage), findsNothing);
-      expect(find.text(s.onb4HelpTitle), findsOneWidget);
+      expect(find.text(s.rtbDashboardStartTitle), findsOneWidget);
     });
   }
 

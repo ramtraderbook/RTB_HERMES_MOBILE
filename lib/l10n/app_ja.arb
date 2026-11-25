@@ -4909,6 +4909,8 @@
   "onb4ScanHint": "コンピューター画面のコードに向けてください",
   "onb4NoCodeTitle": "コードが表示されませんか？",
   "onb4NoCodeBody": "Hermesが動作するコンピューターで、このコマンド行を貼り付けてください。ターミナル、Windowsの場合はPowerShell、サーバーの場合はSSHウィンドウを使います。完了するとコードが表示されます。",
+  "rtbDashboardStartTitle": "ダッシュボードを起動",
+  "rtbDashboardPrivateHttps": "Hermes がすでにインストールされているホストで、ローカルのダッシュボードを起動します。リモートアクセスには Tailscale Serve などの承認済みのプライベート HTTPS エンドポイントを使い、そのアドレスを手動で入力してください。",
   "onb4HelpTitle": "Hermesをインストール",
   "onb4HelpIntro": "Hermesは自分のコンピューターやサーバーで動作します。Consoleは、パスワードで保護されたHermesの管理画面であるDashboardに接続します。",
   "onb4StepOpenTerminal": "そのコンピューターでターミナルを開く",

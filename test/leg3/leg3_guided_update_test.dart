@@ -130,18 +130,18 @@ void main() {
       );
       await tester.pumpAndSettle();
       final s = Strings.of(tester.element(find.byType(ManualSetupPage)));
-      expect(find.text(s.leg3SetupTitle), findsOneWidget);
-      expect(find.text(s.onbFlowGuidedBody), findsOneWidget);
+      expect(find.text(s.rtbDashboardStartTitle), findsOneWidget);
+      expect(find.text(s.onbFlowBody), findsOneWidget);
       expect(find.text(dashboardSetupCommand(_unix)), findsOneWidget);
       expect(find.text(s.onb4HelpSafeTitle), findsOneWidget);
-      expect(find.text(s.onb4HelpVps), findsOneWidget);
+      expect(find.text(s.rtbDashboardPrivateHttps), findsOneWidget);
       expect(find.byKey(const ValueKey('pairing-helper-copy')), findsOneWidget);
       expect(
         find.byKey(const ValueKey('onboarding-help-scan')),
         findsOneWidget,
       );
       expect(find.textContaining('0.0.0.0'), findsNothing);
-      expect(find.textContaining('hermes dashboard'), findsNothing);
+      expect(find.text('hermes dashboard'), findsOneWidget);
       expect(
         tester.widget<OnboardingScreen>(find.byType(OnboardingScreen)).guided,
         isTrue,
@@ -320,13 +320,13 @@ void main() {
       );
       await tester.pumpAndSettle();
       final s = Strings.of(tester.element(find.byType(RecoverAccessPage)));
-      expect(find.text(s.leg3RecoverBody), findsOneWidget);
+      expect(find.text(s.dashPasswordHelpIntro), findsOneWidget);
       expect(
-        s.leg3RecoverBody,
+        s.dashPasswordHelpIntro,
         contains(
           language == 'es'
-              ? 'usuario y la contraseña'
-              : 'username and password',
+              ? 'contraseña del Dashboard'
+              : 'Dashboard password',
         ),
       );
     }
@@ -339,7 +339,7 @@ void main() {
             f.path.endsWith('.dart') &&
             !f.path.contains('lib/l10n/') &&
             f.readAsStringSync().contains('kOfficialDashboardCommand'))
-          f.path,
+          f.path.replaceAll(r'\', '/'),
     ]..sort();
     expect(users, ['lib/core/services/official_dashboard_command.dart']);
   });
@@ -357,7 +357,11 @@ void main() {
             f.readAsStringSync(),
       ].join('\n');
       for (final key in arb.keys.where((k) => k.startsWith('leg3'))) {
-        if (key.startsWith('@')) continue;
+        // Retained upstream translations for remote setup and recovery.
+        if (key.startsWith('@') ||
+            const {'leg3RecoverBody', 'leg3SetupTitle'}.contains(key)) {
+          continue;
+        }
         expect(src, contains('.$key'), reason: key);
       }
       for (final gone in [

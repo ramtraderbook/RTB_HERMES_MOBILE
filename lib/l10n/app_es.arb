@@ -10196,6 +10196,8 @@
   "onb4ScanHint": "Apunta al código de la pantalla de tu ordenador",
   "onb4NoCodeTitle": "¿No te sale ningún código?",
   "onb4NoCodeBody": "Pega esta línea en el ordenador donde está Hermes: en la Terminal, en PowerShell si es Windows, o en la ventana SSH si es un servidor. Al terminar te saldrá el código.",
+  "rtbDashboardStartTitle": "Iniciar el Dashboard",
+  "rtbDashboardPrivateHttps": "En el equipo donde ya está instalado Hermes, iniciá el Dashboard local. Para acceder de forma remota, usá un endpoint HTTPS privado aprobado, como Tailscale Serve, e ingresá su dirección a mano.",
   "onb4HelpTitle": "Instala Hermes",
   "onb4HelpIntro": "Hermes vive en un ordenador o servidor tuyo. Console se conecta a su Dashboard, el panel de Hermes protegido con contraseña.",
   "onb4StepOpenTerminal": "Abre la Terminal de ese ordenador",
