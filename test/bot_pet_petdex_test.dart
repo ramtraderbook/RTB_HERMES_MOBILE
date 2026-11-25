@@ -720,9 +720,7 @@ void main() {
     });
   });
 
-  // Mascotas opens the same catalogue to install on the device: that is as
-  // it was.
-  testWidgets('from Mascotas the catalogue still installs', (tester) async {
+  testWidgets('direct Petdex gallery stays offline when disabled', (tester) async {
     SharedPreferences.setMockInitialValues({});
     _tallView(tester);
     final controller = CompanionController(
@@ -730,17 +728,14 @@ void main() {
       await CompanionPreferences.load(),
     );
     await controller.init();
+    final petdex = _Petdex();
     await tester.pumpWidget(
-      _app(
-        home: PetdexGalleryScreen(controller: controller, service: _Petdex()),
-      ),
+      _app(home: PetdexGalleryScreen(controller: controller, service: petdex)),
     );
     await _pumpUi(tester);
-    await tester.tap(find.text('Chibi Zoro'));
-    await _pumpUi(tester);
-
-    expect(find.text('Instalar mascota'), findsOneWidget);
-    expect(find.text('Usar esta mascota'), findsNothing);
+    expect(petdex.manifestReads, 0);
+    expect(petdex.zipDownloads, 0);
+    expect(find.text('Chibi Zoro'), findsNothing);
   });
 }
 
