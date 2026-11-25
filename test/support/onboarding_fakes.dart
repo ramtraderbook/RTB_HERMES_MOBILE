@@ -174,7 +174,17 @@ void expectOnboardingWays(WidgetTester tester, Strings s) {
   final cards = tester.widget<ConnectWayCards>(ways);
   expect(cards.recommended, ConnectWay.scan);
   expect(find.byKey(const ValueKey('onboarding-way-ssh')), findsNothing);
-  const keys = ['onboarding-way-nous', 'onboarding-manual', 'onboarding-scan'];
+  // RTB: the offered ways follow ConnectWayCards.order (Nous Cloud is gated
+  // by rtbAllowNousCloud in lib/rtb/rtb_policy.dart).
+  const keyOf = {
+    ConnectWay.nous: 'onboarding-way-nous',
+    ConnectWay.manual: 'onboarding-manual',
+    ConnectWay.scan: 'onboarding-scan',
+  };
+  final keys = [for (final way in ConnectWayCards.order) keyOf[way]!];
+  if (!ConnectWayCards.order.contains(ConnectWay.nous)) {
+    expect(find.byKey(const ValueKey('onboarding-way-nous')), findsNothing);
+  }
   Rect? previous;
   for (final (i, key) in keys.indexed) {
     final card = find.byKey(ValueKey(key));

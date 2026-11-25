@@ -2,6 +2,22 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('themed (monochrome) launcher icon uses the RTB mark, not Console', () {
+    final mono = File('android/app/src/main/res/drawable/ic_launcher_monochrome.xml')
+        .readAsStringSync();
+    expect(mono, contains('M30,32h48v10H30z'));
+    final fg = File('android/app/src/main/res/drawable/ic_launcher_foreground.xml')
+        .readAsStringSync();
+    expect(fg, contains('M30,32h48v10H30z'));
+    expect(File('android/app/src/main/res/values/colors.xml').readAsStringSync(),
+        contains('#0B3D2E'));
+    for (final name in ['ic_launcher.xml', 'ic_launcher_round.xml']) {
+      final xml = File('android/app/src/main/res/mipmap-anydpi-v26/$name')
+          .readAsStringSync();
+      expect(xml, contains('@drawable/ic_launcher_monochrome'), reason: name);
+    }
+  });
+
   test('Android identity and disabled assistant services', () {
     final gradle = File('android/app/build.gradle.kts').readAsStringSync();
     final manifest = File('android/app/src/main/AndroidManifest.xml').readAsStringSync();

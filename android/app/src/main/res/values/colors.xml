@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#26262A</color>
+    <color name="ic_launcher_background">#0B3D2E</color> <!-- RTB launcher background -->
     <!-- Console graphite: launch window and Android 12+ splash, light and dark. -->
     <color name="splash_background">#26262A</color>
     <color name="voice_notification_action_text">#9C4700</color>

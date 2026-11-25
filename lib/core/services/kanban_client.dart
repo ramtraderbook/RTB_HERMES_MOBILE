@@ -816,8 +816,10 @@ class KanbanClient {
     String token = '',
     String? board,
   }) {
+    // RTB: same absolute base as the REST calls (DashboardClient.baseUrl), so
+    // the events socket and /api/... requests can never diverge.
     return kanbanEventsUri(
-      _conn.effectiveDashboardUrl,
+      _dash.baseUrl,
       _base,
       <String, String>{
         if (since > 0) 'since': '$since',
@@ -868,8 +870,8 @@ Uri kanbanEventsUri(
 ) {
   final base = Uri.parse(dashboardUrl);
   final scheme = base.scheme == 'https' ? 'wss' : 'ws';
-  // Keep the dashboard path prefix (reverse proxy / Tailscale Serve route),
-  // like the REST endpoints built from the same base URL do.
+  // Keep any path prefix of [dashboardUrl]; callers pass DashboardClient.baseUrl
+  // so the socket follows exactly the base the REST requests use.
   final prefix = base.path.endsWith('/')
       ? base.path.substring(0, base.path.length - 1)
       : base.path;

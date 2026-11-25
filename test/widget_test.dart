@@ -362,11 +362,9 @@ void main() {
       await tester.pump(const Duration(milliseconds: 3000));
       expect(find.text('Conectar un agente'), findsOneWidget);
       final s = Strings.of(tester.element(find.byType(OnboardingScreen)));
-      for (final title in [
-        s.nacWayNousTitle,
-        s.nacWayManualTitle,
-        s.nacWayScanTitle,
-      ]) {
+      // RTB: Nous Cloud is gated by rtbAllowNousCloud (lib/rtb/rtb_policy.dart).
+      expect(find.text(s.nacWayNousTitle), findsNothing);
+      for (final title in [s.nacWayManualTitle, s.nacWayScanTitle]) {
         expect(find.text(title), findsOneWidget);
       }
       expect(find.text('Emparejar con un comando'), findsOneWidget);
