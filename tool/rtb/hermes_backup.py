@@ -1,0 +1,164 @@
+"""Consistent Hermes backup with an off-path restore drill (spec §19.2).
+
+Usage: python tool/rtb/hermes_backup.py <label> [--home DIR] [--dest DIR]
+
+Copies, for HERMES_HOME and every profile: config.yaml, SOUL.md, the
+memories/, sessions/, cron/ and kanban/ trees and every SQLite database.
+SQLite files are copied with the online backup API from a read-only
+connection (never a raw copy of a live DB/WAL); -wal/-shm/lock files are
+skipped because the backup is already consistent. Credential files are
+excluded by name and must be backed up by the owner.
+
+Writes SHA256SUMS.json and META.json (Hermes commit, UTC time, retention),
+makes the backup root owner-only before any copy, then restores the backup
+into a temporary directory, re-hashes every file and runs
+PRAGMA integrity_check on every database copy. The live path is only read.
+Exit 0 only when the drill passes. Never prints file contents.
+"""
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import re
+import shutil
+import sqlite3
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+TREES = ("memories", "sessions", "cron", "kanban")
+FILES = ("config.yaml", "SOUL.md")
+SKIP_SUFFIX = re.compile(r"(-wal|-shm|-journal|\.lock)$", re.I)
+SENSITIVE = re.compile(r"(auth|secret|token|credential|password|apikey|api_key|\.env$|\.pem$|\.key$|\.p12$|\.pfx$)", re.I)
+RETENTION = "keep the 3 most recent hermes-* backups; older ones are removed by the owner"
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def is_sqlite(path):
+    with open(path, "rb") as f:
+        return f.read(16) == b"SQLite format 3\x00"
+
+
+def roots(home):
+    yield home
+    profiles = home / "profiles"
+    if profiles.is_dir():
+        yield from sorted(p for p in profiles.iterdir() if p.is_dir())
+
+
+def candidates(home):
+    for root in roots(home):
+        for name in FILES:
+            if (root / name).is_file():
+                yield root / name
+        for db in sorted(root.glob("*.db")):
+            if db.is_file():
+                yield db
+        for tree in TREES:
+            if (root / tree).is_dir():
+                yield from sorted(p for p in (root / tree).rglob("*") if p.is_file())
+
+
+def sqlite_copy(src, dst):
+    uri = Path(src).resolve().as_uri() + "?mode=ro"
+    s = sqlite3.connect(uri, uri=True)
+    try:
+        d = sqlite3.connect(dst)
+        try:
+            s.backup(d)
+        finally:
+            d.close()
+    finally:
+        s.close()
+
+
+def protect_owner_only(path):
+    if os.name != "nt":
+        os.chmod(path, 0o700)
+        return
+    user = os.environ["USERNAME"]
+    r = subprocess.run(["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:(OI)(CI)F"],
+                       capture_output=True, text=True)
+    if r.returncode != 0:
+        raise RuntimeError("icacls failed on the backup root")
+
+
+def backup(home, dest_root, label):
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    dest_root.mkdir(parents=True, exist_ok=True)
+    protect_owner_only(dest_root)
+    bdir = dest_root / f"hermes-{label}-{stamp}"
+    bdir.mkdir()
+    manifest, excluded, dbs = {}, 0, []
+    for src in candidates(home):
+        rel = src.relative_to(home).as_posix()
+        if SENSITIVE.search(src.name):
+            excluded += 1
+            continue
+        if SKIP_SUFFIX.search(src.name):
+            continue
+        dst = bdir / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        if is_sqlite(src):
+            sqlite_copy(src, dst)
+            dbs.append(rel)
+        else:
+            shutil.copy2(src, dst)
+        manifest[rel] = sha(dst)
+    commit = subprocess.run(["git", "-C", str(home / "hermes-agent"), "rev-parse", "--short", "HEAD"],
+                            capture_output=True, text=True).stdout.strip() or "unknown"
+    (bdir / "SHA256SUMS.json").write_text(json.dumps(manifest, indent=1, sort_keys=True), encoding="utf-8")
+    (bdir / "META.json").write_text(json.dumps({
+        "hermes_commit": commit, "utc": stamp, "label": label, "files": len(manifest),
+        "sqlite_databases": len(dbs), "excluded_credential_files": excluded, "retention": RETENTION,
+    }, indent=1), encoding="utf-8")
+    return bdir, manifest, dbs, excluded
+
+
+def restore_drill(bdir, manifest, dbs):
+    drill = Path(tempfile.mkdtemp(prefix="rtb-restore-drill-"))
+    try:
+        for rel in manifest:
+            dst = drill / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(bdir / rel, dst)
+        bad_hash = [rel for rel, h in manifest.items() if sha(drill / rel) != h]
+        bad_db = []
+        for rel in dbs:
+            uri = (drill / rel).resolve().as_uri() + "?mode=ro"
+            con = sqlite3.connect(uri, uri=True)
+            try:
+                if con.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    bad_db.append(rel)
+            finally:
+                con.close()
+        return bad_hash, bad_db
+    finally:
+        shutil.rmtree(drill, ignore_errors=True)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("label")
+    ap.add_argument("--home", default=os.path.join(os.environ.get("LOCALAPPDATA", ""), "hermes"))
+    ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), ".rtb-backups"))
+    a = ap.parse_args(argv)
+    bdir, manifest, dbs, excluded = backup(Path(a.home), Path(a.dest), a.label)
+    bad_hash, bad_db = restore_drill(bdir, manifest, dbs)
+    print(json.dumps({"backup": bdir.name, "files": len(manifest), "sqlite": len(dbs),
+                      "excluded_credentials": excluded, "drill_hash_mismatch": len(bad_hash),
+                      "drill_integrity_failed": len(bad_db)}))
+    return 0 if not bad_hash and not bad_db else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

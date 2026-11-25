@@ -1,6 +1,13 @@
 # F2 production change batch 2 — launch guard and full backup
 
-Status: **draft, awaiting one owner approval.** Nothing in this batch has been applied.
+Status: **executed 2026-11-25 (UTC 12:02)** after one owner approval ("Aprobar y ejecutar ahora"). Interactive-logon decision: keep it and document it.
+
+## Execution record
+
+- `tool/rtb/hermes_backup.py f2b` → `%USERPROFILE%\.rtb-backups\hermes-f2b-20261125T120205Z\`: 507 files, 23 SQLite databases (online backup API), 4 credential files excluded by name, `SHA256SUMS.json` + `META.json`. Off-path drill: 0 hash mismatches, 0 `integrity_check` failures; drill tree deleted. Backup root DACL: protected, one FullControl rule for the owner.
+- `tool/rtb/f2b_install_guard.py <backup>`: launcher copied with its SHA-256 into `<backup>\dashboard-service\`; checks `guard_installed`, `vbs_has_guard`, `vbs_no_ip_wait`, `vbs_dashboard_cmd_unchanged`, `guard_dry_run_ok` all true. Rollback: `f2b_install_guard.py <backup> --rollback`.
+- After: `f2_dashboard_serve.py --check` unchanged (loopback only, HTTPS 401, gateway PID unchanged, Telegram/Discord connected, Engram 200). No process restarted.
+- Not exercised live: the guard's refusal path (it removes the Serve route); covered by unit tests.
 
 Source: Judgment Day F2 (grok S2/W3; agy C-01, W-01, S-01). Batch 1 is `docs/f2-change-batch.md`.
 
@@ -34,7 +41,7 @@ Copy the `.vbs` back from the backup and delete `rtb_dashboard_guard.py`; verify
 
 ## Owner decision (not in this batch)
 
-- The task `Hermes_Dashboard_Tailscale` runs with `LogonType=Interactive`: after an unattended reboot the Dashboard does not start until an interactive logon, while Serve already answers (502). Options: keep it (document it), or move the task to run whether logged on or not (needs the account credential stored by Windows). This is a security trade-off for the owner.
+- The task `Hermes_Dashboard_Tailscale` runs with `LogonType=Interactive`: after an unattended reboot the Dashboard does not start until an interactive logon, while Serve already answers (502). Owner decision 2026-11-25: **keep it**. Options were: keep it (document it), or move the task to run whether logged on or not (needs the account credential stored by Windows). This is a security trade-off for the owner.
 
 ## Client note (F3)
 
