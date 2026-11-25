@@ -68,5 +68,19 @@ class BackupTest(unittest.TestCase):
             self.assertEqual(bad_db, [])
 
 
+class OwnerOnlyAclTest(unittest.TestCase):
+    @unittest.skipUnless(__import__("os").name == "nt", "Windows DACL")
+    def test_drops_explicit_grants_to_others(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp) / "bk"
+            d.mkdir()
+            subprocess.run(["icacls", str(d), "/grant", "*S-1-1-0:(OI)(CI)R"], capture_output=True, check=True)
+            hb.protect_owner_only(d)
+            out = subprocess.run(["icacls", str(d)], capture_output=True, text=True).stdout
+            self.assertNotIn("Everyone", out)
+            self.assertNotIn("(I)", out)
+
+
 if __name__ == "__main__":
     unittest.main()

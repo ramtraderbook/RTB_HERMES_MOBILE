@@ -100,6 +100,10 @@ def atomic_write(path, data):
     os.replace(tmp, path)
 
 
+def sha_bytes(b):
+    return hashlib.sha256(b).hexdigest()
+
+
 def sha(p):
     return hashlib.sha256(p.read_bytes()).hexdigest()
 
@@ -131,11 +135,32 @@ def _is_dashboard(cmd):
         re.search(r"dashboard", c) is not None or "runpy" in c)
 
 
+def ancestors(pid, limit=8):
+    chain = []
+    for _ in range(limit):
+        out = ps(f"(Get-CimInstance Win32_Process -Filter 'ProcessId={pid}').ParentProcessId").stdout.strip()
+        if not out.isdigit() or int(out) in chain or int(out) == 0:
+            break
+        pid = int(out)
+        chain.append(pid)
+    return chain
+
+
+def owner_in_dashboard_tree(pid, dash_pids, parents=None):
+    """The 9120 owner is the dashboard itself or a descendant of a dashboard root."""
+    chain = parents if parents is not None else ancestors(pid)
+    return pid in dash_pids or any(p in dash_pids for p in chain)
+
+
 def restart_dashboard():
     gw = gateway_state()["pid"]
     owners = {int(p) for _, p in listeners() if p.isdigit()}
     targets = set(dashboard_pids()) | owners
     targets.discard(gw)
+    dash = set(dashboard_pids())
+    for owner in owners:  # decide before killing anything (agy/JD-C-001)
+        if owner == gw or not owner_in_dashboard_tree(owner, dash):
+            raise RuntimeError("port 9120 is owned by a process outside the Hermes dashboard tree; nothing killed")
     # Stop the launcher task first: with MultipleInstances=IgnoreNew a still-running
     # wscript would silently drop the later Start-ScheduledTask.
     ps(f"Stop-ScheduledTask -TaskName '{TASK}' -ErrorAction SilentlyContinue")
@@ -196,18 +221,66 @@ def check_state(ip, host):
     }
 
 
+def config_without_public_url(text, host):
+    """Remove only the line the batch added under `dashboard:`. Returns (text, removed)."""
+    target = f'public_url: "https://{host}"'
+    lines = text.splitlines(keepends=True)
+    hits = [i for i, l in enumerate(lines) if l.strip() == target]
+    if len(hits) > 1:
+        raise RuntimeError("batch public_url line found more than once; inspect by hand")
+    if not hits:
+        return text, False
+    del lines[hits[0]]
+    return "".join(lines), True
+
+
+def vbs_with_host(text, ip):
+    """Undo only the launcher host change. Refuses a launcher that has batch 2's guard."""
+    if "rtb_dashboard_guard.py" in text:
+        raise RuntimeError("launcher has the batch-2 guard: roll back batch 2 first")
+    loop, old = f"--host 127.0.0.1 --port {PORT}", f"--host {ip} --port {PORT}"
+    if text.count(loop) == 1:
+        return text.replace(loop, old)
+    if text.count(old) == 1:
+        return text
+    raise RuntimeError("launcher dashboard line not found exactly once")
+
+
+def serve_targets_dashboard(status):
+    """True when Serve has exactly one proxy and it targets this Dashboard."""
+    proxies = [l for l in status.splitlines() if "proxy" in l]
+    return len(proxies) == 1 and f"http://127.0.0.1:{PORT}" in proxies[0]
+
+
 def rollback_from(bdir, ip, gw_pid):
-    """Route-scoped rollback from a backup made by this script. Verified."""
+    """Route-scoped rollback of batch 1. Edits only what the batch changed, in the
+    CURRENT files (a copy of each is kept first); validates everything before
+    removing the Serve route or writing anything."""
     manifest = json.loads((bdir / "SHA256SUMS.json").read_text(encoding="utf-8"))
     vbs_rel = str(VBS.relative_to(HOME))
-    if serve_routes():
+    for rel in ("config.yaml", vbs_rel):
+        if rel not in manifest or sha(bdir / rel) != manifest[rel]:
+            raise RuntimeError("backup payload does not match its manifest; nothing changed")
+    host = dns_name()
+    cfg_now, vbs_now = CFG.read_bytes(), VBS.read_bytes()
+    new_cfg, _ = config_without_public_url(cfg_now.decode("utf-8"), host)
+    new_vbs = vbs_with_host(vbs_now.decode("utf-8"), ip)
+    if sha_bytes(new_vbs.encode("utf-8")) != manifest[vbs_rel]:
+        raise RuntimeError("launcher differs from the batch-1 backup beyond the host; nothing changed")
+    routes = serve_routes()
+    if routes and not serve_targets_dashboard(routes):
+        raise RuntimeError("Serve root route does not target this Dashboard; nothing changed")
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    keep = bdir / f"pre-rollback-{stamp}"
+    keep.mkdir()
+    (keep / "config.yaml").write_bytes(cfg_now)
+    (keep / VBS.name).write_bytes(vbs_now)
+    if routes:
         r = ts("serve", "--bg", "--https=443", "--set-path=/", "off")
         if r.returncode or serve_routes():
             raise RuntimeError("Serve route could not be removed; stop and inspect")
-    atomic_write(CFG, (bdir / "config.yaml").read_bytes())
-    atomic_write(VBS, (bdir / vbs_rel).read_bytes())
-    if sha(CFG) != manifest["config.yaml"] or sha(VBS) != manifest[vbs_rel]:
-        raise RuntimeError("restored files do not match the backup manifest")
+    atomic_write(CFG, new_cfg.encode("utf-8"))
+    atomic_write(VBS, new_vbs.encode("utf-8"))
     restart_dashboard()
     back = wait_listen(ip)
     gw = gateway_state()
@@ -325,7 +398,7 @@ def main():
         if not all(checks.values()):
             raise RuntimeError("verification failed: " + ",".join(k for k, v in checks.items() if not v))
     except BaseException as exc:  # any failure after the backup, incl. Ctrl+C, rolls back
-        print("ROLLBACK:", redact(str(exc)))
+        print("ROLLBACK:", type(exc).__name__)
         rollback_from(bdir, ip, gw0["pid"])
         return 1
     print("F2 BATCH OK; backup:", redact(str(bdir)))

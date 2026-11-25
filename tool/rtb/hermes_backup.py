@@ -81,15 +81,31 @@ def sqlite_copy(src, dst):
         s.close()
 
 
+OWNER_ONLY_PS = r"""
+$p = $args[0]
+$me = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl = New-Object System.Security.AccessControl.DirectorySecurity
+$acl.SetAccessRuleProtection($true, $false)
+$acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule($me, 'FullControl', 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
+Set-Acl -LiteralPath $p -AclObject $acl
+$r = Get-Acl -LiteralPath $p
+$rules = @($r.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier]))
+if ($r.AreAccessRulesProtected -and $rules.Count -eq 1 -and $rules[0].IdentityReference -eq $me -and $rules[0].AccessControlType -eq 'Allow') { 'OWNER-ONLY' } else { 'NOT-OWNER-ONLY' }
+"""
+
+
 def protect_owner_only(path):
+    """Replace the whole DACL with one owner FullControl rule (explicit grants to
+    other principals are dropped) and read it back. Raises unless verified."""
     if os.name != "nt":
         os.chmod(path, 0o700)
+        if os.stat(path).st_mode & 0o077:
+            raise RuntimeError("backup root is not owner-only")
         return
-    user = os.environ["USERNAME"]
-    r = subprocess.run(["icacls", str(path), "/inheritance:r", "/grant:r", f"{user}:(OI)(CI)F"],
-                       capture_output=True, text=True)
-    if r.returncode != 0:
-        raise RuntimeError("icacls failed on the backup root")
+    r = subprocess.run(["powershell", "-NoProfile", "-NonInteractive", "-Command",
+                        "& {" + OWNER_ONLY_PS + "}", str(path)], capture_output=True, text=True)
+    if r.returncode != 0 or r.stdout.strip().splitlines()[-1:] != ["OWNER-ONLY"]:
+        raise RuntimeError("backup root ACL could not be made owner-only")
 
 
 def backup(home, dest_root, label):

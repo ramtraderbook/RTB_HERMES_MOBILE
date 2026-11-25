@@ -75,12 +75,25 @@ def rollback(bdir):
     return 0 if ok else 4
 
 
+def valid_backup(bdir):
+    try:
+        meta = json.loads((bdir / "META.json").read_text(encoding="utf-8"))
+        label = meta["label"]
+        return (isinstance(label, str) and bool(label) and
+                bdir.name.startswith(f"hermes-{label}-") and
+                (bdir / "SHA256SUMS.json").is_file())
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+
+
 def main():
     bdir = Path(sys.argv[1])
-    if not (bdir / "SHA256SUMS.json").exists():
-        print("ABORT: not a verified backup directory"); return 2
+    if not valid_backup(bdir):
+        print("ABORT: not a Hermes backup directory"); return 2
     if len(sys.argv) > 2 and sys.argv[2] == "--rollback":
         return rollback(bdir)
+    if (bdir / "dashboard-service").exists():
+        print("ABORT: dashboard-service backup already exists"); return 2
     text = VBS.read_bytes().decode("utf-8")
     if "rtb_dashboard_guard.py" in text:
         print("ABORT: guard already installed; nothing changed"); return 3
