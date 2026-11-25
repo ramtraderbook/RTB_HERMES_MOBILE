@@ -5,9 +5,13 @@
 // server reports, the sign-in on the profile on screen, a disconnect that
 // asks first, an older server told apart from a failure, and a read-only
 // connection that sends nothing.
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/models/provider_auth_failure.dart';
 import 'package:hermes_android/core/screens/nous_account_screen.dart';
+import 'package:hermes_android/core/widgets/provider_reauth.dart';
 import 'package:hermes_android/core/services/active_profile_scope.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
@@ -96,30 +100,36 @@ void main() {
 
   Finder key(String value) => find.byKey(ValueKey(value));
 
-  testWidgets('not connected: connect runs on the profile and opens Nous', (
+  testWidgets('disabled Nous account cannot start sign-in or open a browser', (
     tester,
   ) async {
     final server = _server();
     final opened = await _pump(tester, server.client(), scope);
     expect(find.text('Not connected'), findsOneWidget);
     await _tapAndPump(tester, key('nac-card-connect'));
-    expect(
-      server.of('POST', '/api/providers/oauth/nous/start').single.profile,
-      'ana',
-    );
-    expect(find.text('HRMS-2026'), findsOneWidget);
-    expect(opened.single.host, 'portal.nousresearch.com');
-    server.settleOAuth(
-      'synthetic-session-1',
-      status: 'approved',
-      email: 'owner@example.test',
-    );
-    await _tapAndPump(tester, key('nac-link-check'));
-    expect(key('nac-link-approved'), findsOneWidget);
-    await _tapAndPump(tester, key('nac-link-done'));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Connected'), findsWidgets);
-    expect(find.textContaining('owner@example.test'), findsOneWidget);
+    expect(server.of('POST', '/api/providers/oauth/nous/start'), isEmpty);
+    expect(opened, isEmpty);
+    expect(find.text('HRMS-2026'), findsNothing);
+  });
+
+  testWidgets('Nous reauth refuses before opening a client', (tester) async {
+    final server = _server();
+    await _pump(tester, server.client(), scope);
+    bool? renewed;
+    var clients = 0;
+    unawaited(runProviderReauth(
+      context: tester.element(find.byType(NousAccountScreen)),
+      connection: _connection(),
+      failure: const ProviderAuthFailure(
+        provider: 'nous', label: 'Nous', kind: ProviderAuthKind.oauth,
+      ),
+      profile: 'ana',
+      clientFactory: (_) { clients++; return server.client(); },
+    ).then((value) => renewed = value));
+    await tester.pump();
+    expect(clients, 0);
+    expect(renewed, isFalse);
+    expect(server.writes, isEmpty);
   });
 
   testWidgets('disconnect asks first, then deletes on the profile', (

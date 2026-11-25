@@ -625,9 +625,10 @@ class _DashboardSetupScreenState extends State<DashboardSetupScreen>
                     ),
                     if (_starting) Text(s.serverStartingWait),
                     if (_gaveUp && widget.browserFirst) Text(s.walkStartHint),
-                    if (isNousCloudHost(
-                      Uri.parse(widget.connection.effectiveDashboardUrl).host,
-                    ))
+                    if (rtbAllowNousCloud &&
+                        isNousCloudHost(
+                          Uri.parse(widget.connection.effectiveDashboardUrl).host,
+                        ))
                       Text(s.serverStartingCloudHint),
                   ],
                 ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../l10n/app_localizations.dart';
+import '../../rtb/rtb_policy.dart';
 import '../design/modal.dart'
     show HermesDialogAction, HermesDialogActionStyle, showHermesDialog;
 import '../models/oauth_account.dart';
@@ -78,6 +79,10 @@ bool providerSignedIn(List<Map<String, dynamic>> rows, String provider) {
   return false;
 }
 
+/// Whether the app may offer recovery for this provider.
+bool canReauthenticateProvider(String provider) =>
+    rtbAllowNousCloud || provider.trim().toLowerCase() != 'nous';
+
 /// Runs the recovery for [failure] and returns true when the provider is
 /// signed in again.
 ///
@@ -95,8 +100,9 @@ Future<bool> runProviderReauth({
   required String? profile,
   DashboardClient Function(SavedConnection connection)? clientFactory,
 }) async {
-  final s = Strings.of(context);
   final provider = failure.provider.trim();
+  if (!canReauthenticateProvider(provider)) return false;
+  final s = Strings.of(context);
   Future<bool> openModels() async {
     await Navigator.of(context).push(
       MaterialPageRoute<void>(

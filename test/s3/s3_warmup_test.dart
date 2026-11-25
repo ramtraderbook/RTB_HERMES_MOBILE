@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/services/native_session_store.dart';
 import 'package:hermes_android/core/services/server_warmup.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 
 class _Clock {
   DateTime t = DateTime.utc(2026, 10, 18);
@@ -79,6 +81,20 @@ void main() {
         false,
       );
     });
+  });
+
+  test('warmup refuses Nous Cloud without sending a probe', () async {
+    final sent = <Uri>[];
+    final client = MockClient((request) async {
+      sent.add(request.url);
+      return http.Response('', 200);
+    });
+    addTearDown(client.close);
+    expect(await dashboardHealthOk(client,
+        'https://demo.agents.nousresearch.com'), isFalse);
+    expect(sent, isEmpty);
+    expect(await dashboardHealthOk(client, 'https://hermes.example'), isTrue);
+    expect(sent, [Uri.parse('https://hermes.example/api/health')]);
   });
 
   group('bounded wait', () {

@@ -12,7 +12,6 @@ import 'package:hermes_android/core/screens/companion/mascotas_screen.dart';
 import 'package:hermes_android/core/screens/gateway_manager_screen.dart';
 import 'package:hermes_android/core/screens/models_screen.dart';
 import 'package:hermes_android/core/screens/notification_settings_screen.dart';
-import 'package:hermes_android/core/screens/nous_account_screen.dart';
 import 'package:hermes_android/core/screens/profiles_screen.dart';
 import 'package:hermes_android/core/screens/settings_screen.dart';
 import 'package:hermes_android/core/screens/voice_settings_screen.dart';
@@ -104,7 +103,6 @@ void main() {
       'notifications': (w) => w is NotificationSettingsScreen,
       'voice-app': (w) => w is VoiceSettingsScreen,
       'models': (w) => w is ModelsScreen,
-      'nous-account': (w) => w is NousAccountScreen,
       'profiles': (w) => w is ProfilesScreen,
       'extensions': (w) => w is OwnedResourceHost<TuiGatewayClient>,
       'logs': (w) => w is ActivityScreen,
@@ -131,6 +129,7 @@ void main() {
         screens.keys.toList(),
         reason: 'the order of the rows is the order of the layout',
       );
+      expect(find.byKey(const ValueKey('tool-nous-account')), findsNothing);
     });
 
     // No row asks the whole list to scroll to it any more: each opens its

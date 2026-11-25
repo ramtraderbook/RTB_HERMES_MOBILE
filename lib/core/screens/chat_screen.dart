@@ -13829,6 +13829,7 @@ class _ChatScreenState extends State<ChatScreen>
   /// Free-tier sign-in is only offered when the Accounts catalog of this
   /// chat's profile lists `nous`, so it never opens a dead flow.
   Future<bool> _freeTierSignInAvailable() async {
+    if (!rtbAllowNousCloud) return false;
     final client = (widget.providerReauthClientFactory ?? DashboardClient.lazy)(
       widget.connection,
     );
@@ -22974,7 +22975,9 @@ class _ChatScreenState extends State<ChatScreen>
         onRestartGateway: _restartGatewayFromChat,
         onNewSession: _chat.conflictReadOnly ? null : _newChat,
         authFailure: authFailure,
-        onReauth: authFailure == null || _providerReauthRunning
+        onReauth: authFailure == null ||
+                _providerReauthRunning ||
+                !canReauthenticateProvider(authFailure.provider)
             ? null
             : () => unawaited(_reauthProvider(authFailure, onRetry: onRetry)),
         onDashboardSignIn: () =>
@@ -22986,7 +22989,7 @@ class _ChatScreenState extends State<ChatScreen>
         onSetUpProvider: readOnly ? null : _openProviderSetup,
         onEditMessage: _editMessageOfError(msg),
         onOpenBilling: _openBillingAction(billing),
-        onSignInFreeTier: readOnly ? null : _signInFreeTier,
+        onSignInFreeTier: readOnly || !rtbAllowNousCloud ? null : _signInFreeTier,
         freeTierSignInAvailable: _freeTierSignInAvailable,
         // A retry may only be armed on the failed turn that is still the last
         // one; a different chat, profile or failed turn drops it.

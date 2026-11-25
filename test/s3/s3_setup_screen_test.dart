@@ -132,7 +132,7 @@ void main() {
   });
 
   testWidgets(
-    'while waiting: starting copy in EN and ES, cloud hint only on cloud',
+    'private Dashboard keeps localized waiting copy without a Nous hint',
     (tester) async {
       for (final (locale, title, wait, hint, url) in [
         (
@@ -147,7 +147,7 @@ void main() {
           'Tu Hermes está arrancando…',
           'Esperando hasta 3 minutos. Puedes seguir usando Console.',
           'Si sigue así, mira el estado en el Portal de Nous.',
-          'https://demo-0000.agents.nousresearch.com',
+          'http://127.0.0.1:19119',
         ),
       ]) {
         final gate = Completer<void>();
@@ -160,7 +160,7 @@ void main() {
         expect(find.text(wait), findsOneWidget, reason: locale);
         expect(
           find.text(hint),
-          locale == 'es' ? findsOneWidget : findsNothing,
+          findsNothing,
           reason: locale,
         );
         expect(find.byKey(_retry), findsNothing, reason: 'no manual retry yet');
@@ -200,7 +200,7 @@ void main() {
     },
   );
 
-  testWidgets('Spanish copy and the cloud hint', (tester) async {
+  testWidgets('saved Nous Cloud host gets no warmup probe or portal hint', (tester) async {
     final server = _Server(status: (_) => 503, health: (_) => 503);
     await _pump(
       tester,
@@ -212,8 +212,9 @@ void main() {
     expect(find.text('El servidor no termina de arrancar.'), findsOneWidget);
     expect(
       find.text('Si sigue así, mira el estado en el Portal de Nous.'),
-      findsOneWidget,
+      findsNothing,
     );
+    expect(server.healthCalls, 0);
   });
 
   testWidgets('401 on status is never «starting»: no health probe at all', (

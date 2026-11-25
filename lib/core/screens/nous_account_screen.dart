@@ -33,6 +33,7 @@ import '../widgets/hermes_app_bar.dart';
 import '../widgets/hermes_ui.dart' show HermesNavRow;
 import '../widgets/nous_account_card.dart';
 import '../widgets/read_only.dart';
+import '../../rtb/rtb_policy.dart';
 import 'lock_screen.dart';
 import 'models_screen.dart' show ModelsScreen, normalizeProviderOAuthBrowserUrl;
 
@@ -62,6 +63,7 @@ Future<ProviderAccountOutcome> connectProviderAccount({
     showReadOnlyNotice(context);
     return _notConnected;
   }
+  if (!rtbAllowNousCloud && account.id == 'nous') return _notConnected;
   final link = ProviderAccountLink.forClient(
     client,
     providerId: account.id,
@@ -200,7 +202,7 @@ Future<ProviderAccountAction?> showProviderAccountMenu(
     context: context,
     title: account.name,
     actions: [
-      if (account.canSignInHere)
+      if (account.canSignInHere && (rtbAllowNousCloud || !account.isNous))
         HermesAction(
           key: ValueKey('models-account-signin-${account.id}'),
           value: ProviderAccountAction.reconnect,
