@@ -1,0 +1,100 @@
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import f6_install_policy as f6  # noqa: E402
+
+try:
+    import yaml
+except ImportError:  # pragma: no cover
+    yaml = None
+
+DEFAULT = "model: x\nkanban:\n  enabled: true\n  timeout: 30\nplugins:\n  enabled:\n    - orca-status\n    - rtb_memory_bridge\nother: 1\n"
+EMPTY = "a: 1\r\nplugins:\r\n  enabled: []\r\nb: 2\r\n"
+TRADING = "a: 1\r\nplugins:\r\n  enabled:\r\n    - rtb-paper-commands\r\nb: 2\r\n"
+
+
+@unittest.skipIf(yaml is None, "PyYAML required")
+class F6InstallTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        r = Path(self.tmp.name)
+        self.root, self.engram, self.backup = r / "hermes", r / "engram", r / "bk"
+        self.backup.mkdir()
+        (self.root / "plugins").mkdir(parents=True)
+        (self.root / "config.yaml").write_bytes(DEFAULT.encode())
+        for n in f6.MAP:
+            if n == "default":
+                continue
+            d = self.root / "profiles" / n
+            d.mkdir(parents=True)
+            (d / "config.yaml").write_bytes((TRADING if n == "rtbtrading" else EMPTY).encode())
+        self.originals = {n: (f6.profile_home(self.root, n) / "config.yaml").read_bytes() for n in f6.MAP}
+        self.key = lambda home: "key:" + Path(home).name
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def run_apply(self):
+        f6.apply(self.root, self.engram, self.backup, self.key, yaml, log=lambda *_: None)
+
+    def cfg(self, n):
+        return (f6.profile_home(self.root, n) / "config.yaml").read_bytes()
+
+    def test_apply_installs_plugin_policy_and_configs(self):
+        self.run_apply()
+        plug = self.root / "plugins" / f6.PLUGIN
+        self.assertTrue((plug / "__init__.py").exists())
+        self.assertFalse((plug / "tests").exists())
+        pol = json.loads((self.engram / "orchestration.json").read_text())
+        self.assertEqual(set(pol["profiles"]), set(f6.MAP))
+        self.assertEqual(pol["profiles"]["rtb-orquestador"]["delegates_to"], ["rtb-worker", "rtb-revisor", "rtbanalysis"])
+        self.assertEqual(pol["profiles"]["rtbtrading"]["max_active"], 1)
+        self.assertEqual((pol["global_max_active"], pol["max_hops"]), (8, 4))
+        d = yaml.safe_load(self.cfg("default"))
+        self.assertEqual(d["plugins"]["enabled"], ["orca-status", "rtb_memory_bridge", f6.PLUGIN])
+        self.assertEqual(d["kanban"]["max_in_progress_per_profile"], 4)
+        self.assertEqual(d["other"], 1)
+        t = self.cfg("rtbtrading")
+        self.assertEqual(yaml.safe_load(t)["plugins"]["enabled"], ["rtb-paper-commands", f6.PLUGIN])
+        self.assertNotIn(b"\n", t.replace(b"\r\n", b""))  # CRLF kept
+        self.assertEqual(yaml.safe_load(self.cfg("rtb-worker"))["plugins"]["enabled"], [f6.PLUGIN])
+
+    def test_apply_is_idempotent_and_keeps_true_originals(self):
+        self.run_apply()
+        first = {n: self.cfg(n) for n in f6.MAP}
+        self.run_apply()
+        self.assertEqual({n: self.cfg(n) for n in f6.MAP}, first)
+        for n in f6.MAP:
+            self.assertEqual((self.backup / "f6-configs" / f"{n}.yaml").read_bytes(), self.originals[n])
+
+    def test_rollback_restores_byte_identical_and_removes_plugin(self):
+        self.run_apply()
+        f6.rollback(self.root, self.backup, log=lambda *_: None)
+        for n in f6.MAP:
+            self.assertEqual(self.cfg(n), self.originals[n])
+        self.assertFalse((self.root / "plugins" / f6.PLUGIN).exists())
+        self.assertTrue((self.engram / "orchestration.json").exists())
+
+    def test_apply_requires_backup_and_writes_nothing_without_it(self):
+        with self.assertRaises(SystemExit):
+            f6.apply(self.root, self.engram, self.backup / "missing", self.key, yaml, log=lambda *_: None)
+        self.assertFalse((self.root / "plugins" / f6.PLUGIN).exists())
+        self.assertFalse(self.engram.exists())
+        self.assertEqual({n: self.cfg(n) for n in f6.MAP}, self.originals)
+
+    def test_empty_home_key_fails_closed(self):
+        with self.assertRaises(SystemExit):
+            f6.apply(self.root, self.engram, self.backup, lambda h: "", yaml, log=lambda *_: None)
+        self.assertEqual({n: self.cfg(n) for n in f6.MAP}, self.originals)
+
+    def test_unsupported_plugins_shape_is_refused(self):
+        with self.assertRaises(SystemExit):
+            f6.edit_config("plugins:\n  disabled: []\n", False)
+
+
+if __name__ == "__main__":
+    unittest.main()
