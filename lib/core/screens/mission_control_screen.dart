@@ -32,7 +32,6 @@ import '../bots/ui/room/room_dictation.dart';
 import '../bots/ui/room/room_gateway.dart';
 import '../bots/ui/room/room_launcher.dart';
 import '../bots/ui/teams/teams_screen.dart';
-import '../bots/state/logical_teams.dart';
 import '../bots/ui/room/room_prefs.dart';
 import '../bots/ui/room/room_screen.dart';
 import '../bots/ui/room/room_sheets.dart' show showRoomMembersSheet;
@@ -3543,7 +3542,6 @@ class _MissionControlScreenState extends State<MissionControlScreen>
       case 'teams':
         await Navigator.of(context).push<void>(MaterialPageRoute<void>(
           builder: (_) => TeamsScreen(
-            teams: LogicalTeams(),
             loadTasks: () async {
               final board = _snapshot?.board;
               if (board == null) throw StateError('Kanban board unavailable');

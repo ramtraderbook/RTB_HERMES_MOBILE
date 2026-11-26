@@ -13,7 +13,7 @@ void main() {
     await store.create(LogicalTeam(id: 'one', name: 'Team', members: List.generate(30, (i) => 'bot$i')));
     String? opened;
     await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: TeamsScreen(
-      teams: store,
+      teamsFactory: () => store,
       loadTasks: () async => [
         const KanbanTask(id: '1', title: 'Member task', body: '', status: 'ready', assignee: 'bot29'),
         const KanbanTask(id: '2', title: 'Other task', body: '', status: 'done', assignee: 'outsider'),

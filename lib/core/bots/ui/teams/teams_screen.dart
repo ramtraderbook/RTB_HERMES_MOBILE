@@ -13,8 +13,8 @@ Future<List<KanbanTask>> loadTeamTasks(KanbanClient client) async {
 }
 
 class TeamsScreen extends StatefulWidget {
-  const TeamsScreen({super.key, required this.teams, required this.loadTasks, required this.onOpenChat});
-  final LogicalTeams teams;
+  const TeamsScreen({super.key, this.teamsFactory = LogicalTeams.new, required this.loadTasks, required this.onOpenChat});
+  final LogicalTeams Function() teamsFactory;
   final Future<List<KanbanTask>> Function() loadTasks;
   final void Function(String) onOpenChat;
 
@@ -23,11 +23,19 @@ class TeamsScreen extends StatefulWidget {
 }
 
 class _TeamsScreenState extends State<TeamsScreen> {
+  late final LogicalTeams teams;
   late Future<void> loading;
   @override
   void initState() {
     super.initState();
-    loading = widget.teams.ensureLoaded();
+    teams = widget.teamsFactory();
+    loading = teams.ensureLoaded();
+  }
+
+  @override
+  void dispose() {
+    teams.dispose();
+    super.dispose();
   }
 
   @override
@@ -36,10 +44,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
     body: FutureBuilder<void>(future: loading, builder: (context, snapshot) {
       if (snapshot.hasError) return Center(child: Text(Strings.of(context).rtbTeamsLoadError));
       if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
-      return ListenableBuilder(listenable: widget.teams, builder: (context, _) => ListView.builder(
-        itemCount: widget.teams.teams.length,
+      return ListenableBuilder(listenable: teams, builder: (context, _) => ListView.builder(
+        itemCount: teams.teams.length,
         itemBuilder: (context, index) {
-          final team = widget.teams.teams[index];
+          final team = teams.teams[index];
           return ListTile(title: Text(team.name), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _TeamDetail(team: team, loadTasks: widget.loadTasks, onOpenChat: widget.onOpenChat))));
         },
       ));

@@ -5,6 +5,24 @@ import 'package:hermes_android/core/bots/state/logical_teams.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('malformed team fields throw FormatException', () {
+    expect(
+      () => LogicalTeam.fromJson({'id': 1, 'name': 'Team', 'coordinator': 'default', 'members': <String>[]}),
+      throwsFormatException,
+    );
+  });
+
+  test('failed load can be retried after storage is repaired', () async {
+    SharedPreferences.setMockInitialValues({LogicalTeams.storageKey: 'not json'});
+    final store = LogicalTeams();
+    await expectLater(store.ensureLoaded(), throwsFormatException);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(LogicalTeams.storageKey, '[]');
+    await store.ensureLoaded();
+    expect(store.teams, isEmpty);
+    store.dispose();
+  });
+
   test('persists all 30 members across instances', () async {
     SharedPreferences.setMockInitialValues({});
     final store = LogicalTeams();

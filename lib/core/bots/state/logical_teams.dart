@@ -28,12 +28,18 @@ final class LogicalTeam {
     'members': members,
   };
 
-  factory LogicalTeam.fromJson(Map<String, dynamic> json) => LogicalTeam(
-    id: json['id'] as String,
-    name: json['name'] as String,
-    coordinator: json['coordinator'] as String,
-    members: (json['members'] as List).cast<String>(),
-  );
+  factory LogicalTeam.fromJson(Map<String, dynamic> json) {
+    final id = json['id'];
+    final name = json['name'];
+    final coordinator = json['coordinator'];
+    final members = json['members'];
+    if (id is! String || name is! String || coordinator is! String ||
+        members is! List || members.any((member) => member is! String)) {
+      throw const FormatException('Malformed team');
+    }
+    return LogicalTeam(id: id, name: name, coordinator: coordinator,
+        members: members.cast<String>());
+  }
 }
 
 /// CRUD for logical teams stored on this phone only.
@@ -46,7 +52,10 @@ final class LogicalTeams extends ChangeNotifier {
   bool get phoneOnly => true;
   List<LogicalTeam> get teams => List.unmodifiable(_teams);
 
-  Future<void> ensureLoaded() => _loading ??= _load();
+  Future<void> ensureLoaded() => _loading ??= _load().catchError((Object error, StackTrace stack) {
+    _loading = null;
+    Error.throwWithStackTrace(error, stack);
+  });
 
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
