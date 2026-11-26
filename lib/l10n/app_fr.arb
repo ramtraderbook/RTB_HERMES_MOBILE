@@ -10309,5 +10309,8 @@
   "rtbTeamsTasksError": "Impossible de charger les tâches",
   "rtbTeamsMembers": "Membres",
   "rtbTeamsSearch": "Rechercher des membres",
-  "rtbTeamsOpenChat": "Ouvrir le chat"
+  "rtbTeamsOpenChat": "Ouvrir le chat",
+  "rtbCronTzLabel": "Fuseau horaire",
+  "rtbCronTzServer": "Fuseau horaire du serveur",
+  "rtbCronTzInvalid": "Fuseau horaire invalide"
 }

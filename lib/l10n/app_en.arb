@@ -13396,5 +13396,8 @@
   "rtbTeamsTasksError": "Unable to load tasks",
   "rtbTeamsMembers": "Members",
   "rtbTeamsSearch": "Search members",
-  "rtbTeamsOpenChat": "Open chat"
+  "rtbTeamsOpenChat": "Open chat",
+  "rtbCronTzLabel": "Timezone",
+  "rtbCronTzServer": "Server timezone",
+  "rtbCronTzInvalid": "Invalid timezone"
 }

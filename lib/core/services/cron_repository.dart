@@ -338,6 +338,7 @@ class CronRepository {
     required String deliver,
     required String model,
     required String provider,
+    String? timezone,
     CronCatchUp catchUp = CronCatchUp.serverDefault,
   }) async {
     final data = await client.apiPost(
@@ -345,6 +346,7 @@ class CronRepository {
       body: {
         'prompt': prompt,
         'schedule': schedule,
+        if (timezone != null && timezone.isNotEmpty) 'timezone': timezone,
         if (botRoutines) 'name': botRoutineName(profile, name, prompt)
         else if (name.isNotEmpty) 'name': name,
         'deliver': deliver.isEmpty ? 'local' : deliver,
@@ -370,12 +372,15 @@ class CronRepository {
     required String deliver,
     required String model,
     required String provider,
+    String? timezone,
+    bool timezoneChanged = false,
     CronCatchUp? catchUp,
   }) async {
     final owner = ownerProfileOf(job);
     final updates = <String, dynamic>{
       'name': botRoutines ? botRoutineName(owner, name, prompt) : name,
       'schedule': schedule,
+      if (timezoneChanged) 'timezone': timezone,
       'deliver': deliver,
       if (!job.isScriptOnly || prompt.isNotEmpty) 'prompt': prompt,
       if (!job.isScriptOnly) 'model': model.isEmpty ? null : model,

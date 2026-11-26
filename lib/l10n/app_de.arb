@@ -10309,5 +10309,8 @@
   "rtbTeamsTasksError": "Aufgaben konnten nicht geladen werden",
   "rtbTeamsMembers": "Mitglieder",
   "rtbTeamsSearch": "Mitglieder suchen",
-  "rtbTeamsOpenChat": "Chat öffnen"
+  "rtbTeamsOpenChat": "Chat öffnen",
+  "rtbCronTzLabel": "Zeitzone",
+  "rtbCronTzServer": "Zeitzone des Servers",
+  "rtbCronTzInvalid": "Ungültige Zeitzone"
 }

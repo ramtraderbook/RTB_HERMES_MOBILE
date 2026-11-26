@@ -15222,5 +15222,8 @@
   "rtbTeamsTasksError": "Não foi possível carregar as tarefas",
   "rtbTeamsMembers": "Membros",
   "rtbTeamsSearch": "Buscar membros",
-  "rtbTeamsOpenChat": "Abrir chat"
+  "rtbTeamsOpenChat": "Abrir chat",
+  "rtbCronTzLabel": "Fuso horário",
+  "rtbCronTzServer": "Fuso horário do servidor",
+  "rtbCronTzInvalid": "Fuso horário inválido"
 }

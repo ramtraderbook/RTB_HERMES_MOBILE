@@ -750,6 +750,7 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
                   deliver: values.deliver,
                   model: values.model,
                   provider: values.provider,
+                  timezone: values.timezone,
                   catchUp: values.catchUp ?? CronCatchUp.serverDefault,
                 )
               : await _repository.update(
@@ -760,6 +761,8 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
                   deliver: values.deliver,
                   model: values.model,
                   provider: values.provider,
+                  timezone: values.timezone,
+                  timezoneChanged: values.timezone != job.timezone,
                   catchUp: values.catchUp,
                 );
         case _BlueprintCronResult(:final blueprint, :final values):
@@ -1319,6 +1322,7 @@ class _CronEditorValues {
   final String name;
   final String prompt;
   final String schedule;
+  final String? timezone;
   final String deliver;
   final String model;
   final String provider;
@@ -1330,6 +1334,7 @@ class _CronEditorValues {
     required this.name,
     required this.prompt,
     required this.schedule,
+    this.timezone,
     required this.deliver,
     required this.model,
     required this.provider,
@@ -1371,6 +1376,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
 
   late final TextEditingController _nameController;
   late final TextEditingController _promptController;
+  late final TextEditingController _timezoneController;
   CronEditorResources? _resources;
   AutomationBlueprint? _blueprint;
   Map<String, String> _blueprintValues = {};
@@ -1412,6 +1418,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       _nameController.text.trim() != _initialName.trim() ||
       _promptController.text.trim() != _initialPrompt.trim() ||
       _schedule != _initialSchedule ||
+      _timezoneController.text.trim() != (widget.job?.timezone ?? '') ||
       _deliver != _initialDeliver ||
       _model != _initialModel ||
       _catchUp != _initialCatchUp ||
@@ -1431,6 +1438,8 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       text: job == null ? '' : CronJob.displayName(job.name),
     );
     _promptController = TextEditingController(text: job?.prompt ?? '');
+    _timezoneController = TextEditingController(text: job?.timezone ?? '');
+    _timezoneController.addListener(_onTextChanged);
     _schedule = job?.scheduleExpression.isNotEmpty == true
         ? job!.scheduleExpression
         : '0 9 * * *';
@@ -1481,6 +1490,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
   void dispose() {
     _nameController.dispose();
     _promptController.dispose();
+    _timezoneController.dispose();
     super.dispose();
   }
 
@@ -1606,6 +1616,11 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       return;
     }
     final prompt = _promptController.text.trim();
+    final timezone = _timezoneController.text.trim();
+    if (timezone.isNotEmpty && !RegExp(r'^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+\-]+)+)$').hasMatch(timezone)) {
+      setState(() => _error = s.rtbCronTzInvalid);
+      return;
+    }
     final schedule = _schedule.trim();
     if (schedule.isEmpty) {
       setState(() => _error = s.crnScheduleRequired);
@@ -1621,6 +1636,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
           name: _ownedName(_nameController.text.trim()),
           prompt: prompt,
           schedule: schedule,
+          timezone: timezone.isEmpty ? null : timezone,
           deliver: _deliver,
           model: _model.isDefault ? '' : _model.model,
           provider: _model.isDefault ? '' : _model.provider,
@@ -1809,6 +1825,8 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       ),
       if (next != null)
         _CronNextRuns(schedule: _schedule, from: DateTime.now()),
+      TextField(key: const ValueKey('cron-timezone-field'), controller: _timezoneController, decoration: InputDecoration(labelText: s.rtbCronTzLabel, hintText: s.rtbCronTzServer)),
+      Align(alignment: Alignment.centerLeft, child: ActionChip(key: const ValueKey('cron-timezone-quick'), label: const Text('America/Guayaquil'), onPressed: () => _timezoneController.text = 'America/Guayaquil')),
       HermesSectionHeader(s.crnDetails),
       HermesListGroup(
         children: [

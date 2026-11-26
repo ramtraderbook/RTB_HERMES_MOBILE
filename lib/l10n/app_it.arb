@@ -10309,5 +10309,8 @@
   "rtbTeamsTasksError": "Impossibile caricare le attività",
   "rtbTeamsMembers": "Membri",
   "rtbTeamsSearch": "Cerca membri",
-  "rtbTeamsOpenChat": "Apri chat"
+  "rtbTeamsOpenChat": "Apri chat",
+  "rtbCronTzLabel": "Fuso orario",
+  "rtbCronTzServer": "Fuso orario del server",
+  "rtbCronTzInvalid": "Fuso orario non valido"
 }

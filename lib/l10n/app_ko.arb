@@ -10309,5 +10309,8 @@
   "rtbTeamsTasksError": "작업을 불러올 수 없습니다",
   "rtbTeamsMembers": "구성원",
   "rtbTeamsSearch": "구성원 검색",
-  "rtbTeamsOpenChat": "채팅 열기"
+  "rtbTeamsOpenChat": "채팅 열기",
+  "rtbCronTzLabel": "시간대",
+  "rtbCronTzServer": "서버 시간대",
+  "rtbCronTzInvalid": "유효하지 않은 시간대"
 }

@@ -10309,5 +10309,8 @@
   "rtbTeamsTasksError": "タスクを読み込めません",
   "rtbTeamsMembers": "メンバー",
   "rtbTeamsSearch": "メンバーを検索",
-  "rtbTeamsOpenChat": "チャットを開く"
+  "rtbTeamsOpenChat": "チャットを開く",
+  "rtbCronTzLabel": "タイムゾーン",
+  "rtbCronTzServer": "サーバーのタイムゾーン",
+  "rtbCronTzInvalid": "無効なタイムゾーン"
 }

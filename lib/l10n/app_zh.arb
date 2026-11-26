@@ -10309,5 +10309,8 @@
   "rtbTeamsTasksError": "无法加载任务",
   "rtbTeamsMembers": "成员",
   "rtbTeamsSearch": "搜索成员",
-  "rtbTeamsOpenChat": "打开聊天"
+  "rtbTeamsOpenChat": "打开聊天",
+  "rtbCronTzLabel": "时区",
+  "rtbCronTzServer": "服务器时区",
+  "rtbCronTzInvalid": "无效的时区"
 }

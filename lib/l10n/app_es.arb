@@ -16634,5 +16634,8 @@
   "rtbTeamsTasksError": "No se pudieron cargar las tareas",
   "rtbTeamsMembers": "Miembros",
   "rtbTeamsSearch": "Buscar miembros",
-  "rtbTeamsOpenChat": "Abrir chat"
+  "rtbTeamsOpenChat": "Abrir chat",
+  "rtbCronTzLabel": "Zona horaria",
+  "rtbCronTzServer": "Zona horaria del servidor",
+  "rtbCronTzInvalid": "Zona horaria no válida"
 }
