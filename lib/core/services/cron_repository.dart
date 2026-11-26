@@ -1,4 +1,7 @@
 import 'dart:async';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
 
 import '../models/cron_job.dart';
 import 'connection_manager.dart';
@@ -47,8 +50,16 @@ class CronCancelResult {
   const CronCancelResult({required this.cancelled, this.executionId = ''});
 }
 
+class _MultipleCreateMatches implements Exception {
+  final Object error;
+  final StackTrace stack;
+  const _MultipleCreateMatches(this.error, this.stack);
+}
+
 /// Contrato móvil de Cron, construido sobre los mismos endpoints que Desktop.
 class CronRepository {
+  static final _creates = Expando<Map<(String, String, String, String), Future<CronJob>>>();
+
   final DashboardClient client;
   final String profile;
   final bool botRoutines;
@@ -340,7 +351,29 @@ class CronRepository {
     required String provider,
     String? timezone,
     CronCatchUp catchUp = CronCatchUp.serverDefault,
-  }) async {
+  }) {
+    final effectiveName = botRoutines ? botRoutineName(profile, name, prompt) : name;
+    final key = (_ownProfile, effectiveName, schedule, prompt);
+    final creates = _creates[client] ??= {};
+    final existing = creates[key];
+    if (existing != null) return existing;
+    late final Future<CronJob> future;
+    future = _createOnce(name: name, prompt: prompt, schedule: schedule, deliver: deliver, model: model, provider: provider, timezone: timezone, catchUp: catchUp, effectiveName: effectiveName).then((result) {
+      if (!result.$2) creates.remove(key);
+      return result.$1;
+    }, onError: (Object error, StackTrace stack) {
+      if (error is _MultipleCreateMatches) {
+        Error.throwWithStackTrace(error.error, error.stack);
+      }
+      creates.remove(key);
+      Error.throwWithStackTrace(error, stack);
+    });
+    creates[key] = future;
+    return future;
+  }
+
+  Future<(CronJob, bool)> _createOnce({required String name, required String prompt, required String schedule, required String deliver, required String model, required String provider, String? timezone, required CronCatchUp catchUp, required String effectiveName}) async {
+    try {
     final data = await client.apiPost(
       'cron/jobs${_query()}',
       body: {
@@ -356,9 +389,25 @@ class CronRepository {
       },
     );
     // Created in this repository's profile.
-    return CronJob.fromJson(
+    return (CronJob.fromJson(
       data,
-    ).withSourceProfile(profile.isEmpty ? 'default' : profile);
+    ).withSourceProfile(profile.isEmpty ? 'default' : profile), false);
+    } catch (error, stack) {
+      if (error is TimeoutException || error is SocketException || error is http.ClientException || (error is DashboardHttpException && error.statusCode >= 500 && error.statusCode < 600)) {
+        List<CronJob>? matches;
+        try {
+          final jobs = await listJobs();
+          matches = jobs.where((job) => job.name == effectiveName && job.scheduleExpression == schedule && job.prompt == prompt).toList();
+        } catch (_) {
+          // Preserve the original create failure if reconciliation fails.
+        }
+        if (matches?.length == 1) return (matches!.single, true);
+        if (matches != null && matches.length > 1) {
+          throw _MultipleCreateMatches(error, stack);
+        }
+      }
+      Error.throwWithStackTrace(error, stack);
+    }
   }
 
   /// [catchUp] is sent only when given (the user changed it), so an edit
