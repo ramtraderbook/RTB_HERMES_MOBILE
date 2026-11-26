@@ -31,6 +31,8 @@ import '../bots/state/attention.dart';
 import '../bots/ui/room/room_dictation.dart';
 import '../bots/ui/room/room_gateway.dart';
 import '../bots/ui/room/room_launcher.dart';
+import '../bots/ui/teams/teams_screen.dart';
+import '../bots/state/logical_teams.dart';
 import '../bots/ui/room/room_prefs.dart';
 import '../bots/ui/room/room_screen.dart';
 import '../bots/ui/room/room_sheets.dart' show showRoomMembersSheet;
@@ -3501,6 +3503,12 @@ class _MissionControlScreenState extends State<MissionControlScreen>
                 : Text(_selectedOrganization!.name),
             onTap: () => Navigator.pop(sheetContext, 'workspaces'),
           ),
+          ListTile(
+            key: const ValueKey('mission-teams'),
+            leading: const Icon(HIcons.groups_2_outlined),
+            title: Text(strings.rtbTeamsTitle),
+            onTap: () => Navigator.pop(sheetContext, 'teams'),
+          ),
           // The server's profiles (create, clone, rename, delete): the one
           // screen of Ajustes, not a second list here.
           ListTile(
@@ -3532,6 +3540,27 @@ class _MissionControlScreenState extends State<MissionControlScreen>
           ),
         );
         if (mounted) unawaited(_load(refresh: true));
+      case 'teams':
+        await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+          builder: (_) => TeamsScreen(
+            teams: LogicalTeams(),
+            loadTasks: () async {
+              final board = _snapshot?.board;
+              if (board == null) throw StateError('Kanban board unavailable');
+              return [for (final column in board.columns) ...column.tasks];
+            },
+            onOpenChat: (name) {
+              final snapshot = _snapshot;
+              if (snapshot == null) return;
+              for (final agent in _projection(snapshot).agents) {
+                if (agent.profile.name == name) {
+                  unawaited(_openChat(agent));
+                  return;
+                }
+              }
+            },
+          ),
+        ));
       case 'board':
         await _openTasks();
       case 'workspaces':

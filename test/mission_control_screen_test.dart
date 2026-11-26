@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Tristate;
 
 import 'package:hermes_android/core/bots/state/bot_chat_target.dart';
+import 'package:hermes_android/core/bots/ui/teams/teams_screen.dart';
 import 'package:hermes_android/core/bots/ui/profile/profile_hub_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -634,6 +635,20 @@ void main() {
       expect(destination.requestComposerFocus, isFalse);
       expect(destination.missionBotProfile, same(profile));
     }
+  });
+
+  testWidgets('Teams entry opens the teams screen', (tester) async {
+    final manager = await _manager();
+    await tester.pumpWidget(_host(manager: manager, snapshot: _snapshot()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mission-create-agent')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('mission-teams')), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('mission-teams')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mission-teams')));
+    await tester.pumpAndSettle();
+    expect(find.byType(TeamsScreen, skipOffstage: false), findsOneWidget);
   });
 
   testWidgets('opens on the Bots roster with no Work destination', (
