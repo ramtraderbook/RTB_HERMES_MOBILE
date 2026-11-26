@@ -20,6 +20,7 @@ import '../models/kanban.dart';
 import '../models/mission_control.dart';
 import '../navigation/chat_route.dart';
 import '../navigation/enclosing_route.dart';
+import '../services/kanban_client.dart';
 import '../services/active_chat_service.dart';
 import '../services/active_profile_scope.dart';
 import '../services/cold_start_store.dart';
@@ -3543,11 +3544,7 @@ class _MissionControlScreenState extends State<MissionControlScreen>
         await Navigator.of(context).push<void>(MaterialPageRoute<void>(
           builder: (_) => TeamsScreen(
             rosterNames: [for (final agent in _snapshot == null ? const <MissionAgent>[] : _projection(_snapshot!).agents) agent.profile.name],
-            loadTasks: () async {
-              final board = _snapshot?.board;
-              if (board == null) throw StateError('Kanban board unavailable');
-              return [for (final column in board.columns) ...column.tasks];
-            },
+            loadTasks: () => loadTeamTasks(KanbanClient(widget.connection)),
             onOpenChat: (name) {
               final snapshot = _snapshot;
               if (snapshot == null) return false;

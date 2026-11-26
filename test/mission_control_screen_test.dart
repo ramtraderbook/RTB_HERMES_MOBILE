@@ -639,7 +639,10 @@ void main() {
 
   testWidgets('Teams entry opens the teams screen', (tester) async {
     final manager = await _manager();
-    await tester.pumpWidget(_host(manager: manager, snapshot: _snapshot()));
+    await tester.pumpWidget(_host(manager: manager, snapshot: _snapshot(
+      profiles: const [AgentProfile(name: 'infra')],
+      board: const KanbanBoard(columns: []),
+    )));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('mission-create-agent')));
     await tester.pumpAndSettle();
@@ -649,6 +652,11 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mission-teams')));
     await tester.pumpAndSettle();
     expect(find.byType(TeamsScreen, skipOffstage: false), findsOneWidget);
+    final teams = tester.widget<TeamsScreen>(find.byType(TeamsScreen));
+    expect(teams.rosterNames, contains('infra'));
+    // The configured endpoint is unavailable: a live loader must fail rather
+    // than returning the empty board captured in the Mission Control snapshot.
+    await expectLater(teams.loadTasks(), throwsA(anything));
   });
 
   testWidgets('opens on the Bots roster with no Work destination', (
