@@ -61,7 +61,7 @@ else
 fi
 step rtb-tool-tests python -m unittest discover -s tool/rtb -p "test_*.py"
 step analyze flutter analyze --fatal-infos
-skip secret-history-scan "Gitleaks/TruffleHog need Docker"
+step secret-history-scan python tool/rtb/secret_scan.py --allow tool/rtb/secret-scan-allow.txt
 skip reuse-lint "not installed in the repo toolchain"
 if [ "$QUICK" = 1 ]; then
   skip flutter-tests "--quick"
