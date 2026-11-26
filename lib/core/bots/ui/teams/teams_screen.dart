@@ -46,9 +46,10 @@ class _TeamsScreenState extends State<TeamsScreen> {
       if (snapshot.hasError) return Center(child: Text(Strings.of(context).rtbTeamsLoadError));
       if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
       return ListenableBuilder(listenable: teams, builder: (context, _) => ListView.builder(
-        itemCount: teams.teams.length,
+        itemCount: teams.teams.length + 1,
         itemBuilder: (context, index) {
-          final team = teams.teams[index];
+          if (index == 0) return Padding(padding: const EdgeInsets.all(16), child: Text(Strings.of(context).rtbTeamsNotice));
+          final team = teams.teams[index - 1];
           return ListTile(title: Text(team.name), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _TeamDetail(team: team, loadTasks: widget.loadTasks, onOpenChat: widget.onOpenChat))));
         },
       ));

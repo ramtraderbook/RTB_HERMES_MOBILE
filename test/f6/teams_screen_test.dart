@@ -7,6 +7,17 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
+  testWidgets('team list shows phone-only notice', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: TeamsScreen(
+      loadTasks: () async => [],
+      onOpenChat: (_) => true,
+    )));
+    await tester.pumpAndSettle();
+    final context = tester.element(find.byType(TeamsScreen));
+    expect(find.text(Strings.of(context).rtbTeamsNotice), findsOneWidget);
+  });
+
   testWidgets('coordinator chat is available from team detail', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = LogicalTeams();
