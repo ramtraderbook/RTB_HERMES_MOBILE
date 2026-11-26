@@ -46,6 +46,7 @@ import 'cron_detail_page.dart';
 import 'chat_screen.dart';
 import 'instance_edit_screen.dart';
 import 'notification_settings_screen.dart';
+import 'recent_results_screen.dart';
 import '../feedback/feedback_policy.dart';
 
 @visibleForTesting
@@ -967,6 +968,22 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
             ),
           // This screen's own way to add a job lives up here, with the dock
           // on, off or hidden (the dock's "+" is a new chat).
+          IconButton(
+            key: const ValueKey('cron-recent'),
+            icon: const Icon(Icons.inbox_outlined),
+            tooltip: s.rtbRecentTitle,
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => RecentResultsScreen(
+                  loadJobs: () => loadAllJobs(_repository),
+                  onOpenJob: (job) {
+                    Navigator.of(context).pop();
+                    _showJobDetail(job);
+                  },
+                ),
+              ),
+            ),
+          ),
           if (!_mutationsDisabled)
             IconButton(
               key: const ValueKey('cron-create'),

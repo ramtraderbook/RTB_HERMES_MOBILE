@@ -10,6 +10,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/models/cron_job.dart';
 import 'package:hermes_android/core/screens/cron_screen.dart';
+import 'package:hermes_android/core/screens/recent_results_screen.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/services/cron_repository.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
@@ -299,6 +300,27 @@ void main() {
       await tester.tap(find.text(label).last);
       await tester.pumpAndSettle();
     }
+
+    testWidgets('recent results opens from the routines bar and reads all profiles', (
+      tester,
+    ) async {
+      final reads = <Uri>[];
+      final client = _client((request) async {
+        if (request.method == 'GET' && request.url.path == '/api/cron/jobs') {
+          reads.add(request.url);
+          return http.Response(jsonEncode([_radarJob()]), 200);
+        }
+        return http.Response('not found', 404);
+      });
+      await pumpScreen(tester, client);
+      reads.clear();
+
+      await tester.tap(find.byKey(const ValueKey('cron-recent')));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(RecentResultsScreen), findsOneWidget);
+      expect(reads.map((u) => u.queryParameters['profile']), contains('all'));
+    });
 
     testWidgets('delete sends the owner profile, not the screen profile', (
       tester,
