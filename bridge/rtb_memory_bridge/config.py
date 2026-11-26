@@ -1,0 +1,65 @@
+"""Fail-closed configuration for the memory bridge."""
+
+from dataclasses import dataclass, field
+from urllib.parse import urlsplit
+
+
+class ConfigError(ValueError):
+    """The bridge configuration is invalid."""
+
+
+@dataclass(frozen=True)
+class BridgeConfig:
+    url: str
+    token: str = field(repr=False)
+    store_id: str | None
+    profiles: dict
+
+
+def _shape(value, required, optional=()):
+    if not isinstance(value, dict) or not set(required).issubset(value) or any(
+        key not in required and key not in optional for key in value
+    ):
+        raise ConfigError("Invalid configuration shape or unknown key")
+
+
+def load(raw: dict, env: dict) -> BridgeConfig:
+    _shape(raw, ("store", "profiles"))
+    store = raw["store"]
+    _shape(store, ("url", "token_env"), ("store_id",))
+    url = store["url"]
+    try:
+        if not isinstance(url, str) or any(c.isspace() or ord(c) < 32 for c in url):
+            raise ValueError
+        parsed = urlsplit(url)
+        port = parsed.port
+        if (parsed.scheme not in ("http", "https") or parsed.hostname not in ("127.0.0.1", "localhost")
+                or parsed.username is not None or parsed.password is not None
+                or port is None or not 1 <= port <= 65535 or port == 7437
+                or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
+            raise ValueError
+    except ValueError:
+        raise ConfigError("Invalid store URL") from None
+    name = store["token_env"]
+    if not isinstance(name, str) or not name.strip() or not isinstance(env, dict):
+        raise ConfigError("Invalid token environment variable")
+    token = env.get(name)
+    if not isinstance(token, str) or not token.strip():
+        raise ConfigError("Missing token in environment")
+    store_id = store.get("store_id")
+    if store_id is not None and (not isinstance(store_id, str) or not store_id.strip()):
+        raise ConfigError("Invalid store ID")
+    profiles = raw["profiles"]
+    if not isinstance(profiles, dict) or not profiles:
+        raise ConfigError("Profiles must be a non-empty dictionary")
+    for profile_name, profile in profiles.items():
+        if not isinstance(profile_name, str) or not profile_name.strip():
+            raise ConfigError("Invalid profile name")
+        _shape(profile, ("read_domains", "write_domains", "publication"))
+        for key in ("read_domains", "write_domains"):
+            domains = profile[key]
+            if not isinstance(domains, list) or any(not isinstance(x, str) or not x.strip() for x in domains):
+                raise ConfigError("Invalid profile domains")
+        if profile["publication"] not in ("off", "explicit", "review"):
+            raise ConfigError("Invalid publication mode")
+    return BridgeConfig(url, token, store_id, profiles)

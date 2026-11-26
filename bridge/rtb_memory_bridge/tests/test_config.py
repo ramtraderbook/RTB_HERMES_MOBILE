@@ -1,0 +1,73 @@
+import sys
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from config import load, ConfigError
+
+import copy
+import unittest
+
+
+class ConfigTests(unittest.TestCase):
+    def setUp(self):
+        self.raw = {"store": {"url": "http://127.0.0.1:8123", "token_env": "BRIDGE_TOKEN", "store_id": None}, "profiles": {"bot": {"read_domains": ["shared"], "write_domains": [], "publication": "explicit"}}}
+        self.env = {"BRIDGE_TOKEN": "secret-token-value"}
+
+    def rejected(self, raw, env=None):
+        with self.assertRaises(ConfigError) as caught:
+            load(raw, self.env if env is None else env)
+        self.assertTrue(str(caught.exception))
+        self.assertNotIn("secret-token-value", str(caught.exception))
+
+    def test_valid(self):
+        config = load(self.raw, self.env)
+        self.assertEqual(config.url, self.raw["store"]["url"])
+        self.assertEqual(config.token, self.env["BRIDGE_TOKEN"])
+        self.assertIsNone(config.store_id)
+        self.assertEqual(config.profiles["bot"]["publication"], "explicit")
+
+    def test_unknown_keys(self):
+        for path in ((), ("store",), ("profiles", "bot")):
+            raw = copy.deepcopy(self.raw)
+            obj = raw
+            for key in path:
+                obj = obj[key]
+            obj["secret-token-value"] = 1
+            with self.subTest(path=path):
+                self.rejected(raw)
+
+    def test_url(self):
+        for url in ("http://localhost:7437", "https://127.0.0.1:7437", "http://example.com:8123", "http://localhost.evil:8123", "ftp://localhost:8123", "http://user@localhost:8123", "http://localhost:bad", "http://localhost:0"):
+            raw = copy.deepcopy(self.raw)
+            raw["store"]["url"] = url
+            with self.subTest(url=url):
+                self.rejected(raw)
+
+    def test_token(self):
+        for name, env in ((None, self.env), ("", self.env), ("MISSING", self.env), ("BRIDGE_TOKEN", {"BRIDGE_TOKEN": ""})):
+            raw = copy.deepcopy(self.raw)
+            raw["store"]["token_env"] = name
+            with self.subTest(name=name):
+                self.rejected(raw, env)
+
+    def test_profiles(self):
+        for profiles in ({}, [], None):
+            raw = copy.deepcopy(self.raw)
+            raw["profiles"] = profiles
+            self.rejected(raw)
+
+    def test_publication(self):
+        for mode in ("auto", None, []):
+            raw = copy.deepcopy(self.raw)
+            raw["profiles"]["bot"]["publication"] = mode
+            self.rejected(raw)
+
+    def test_domains(self):
+        for field in ("read_domains", "write_domains"):
+            for value in ("shared", [""], [1], None):
+                raw = copy.deepcopy(self.raw)
+                raw["profiles"]["bot"][field] = value
+                self.rejected(raw)
+
+
+if __name__ == "__main__":
+    unittest.main()
