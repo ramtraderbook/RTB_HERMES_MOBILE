@@ -10313,5 +10313,6 @@
   "rtbCronTzLabel": "Fuso orario",
   "rtbCronTzServer": "Fuso orario del server",
   "rtbCronTzInvalid": "Fuso orario non valido",
-  "rtbTeamsFailures": "Tentativi falliti: {count}"
+  "rtbTeamsFailures": "Tentativi falliti: {count}",
+  "rtbTeamsChatUnavailable": "{name} non è nell’elenco dei bot"
 }

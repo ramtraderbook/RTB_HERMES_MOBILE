@@ -10313,5 +10313,6 @@
   "rtbCronTzLabel": "时区",
   "rtbCronTzServer": "服务器时区",
   "rtbCronTzInvalid": "无效的时区",
-  "rtbTeamsFailures": "失败次数：{count}"
+  "rtbTeamsFailures": "失败次数：{count}",
+  "rtbTeamsChatUnavailable": "{name} 不在机器人列表中"
 }

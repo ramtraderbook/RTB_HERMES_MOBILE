@@ -10313,5 +10313,6 @@
   "rtbCronTzLabel": "시간대",
   "rtbCronTzServer": "서버 시간대",
   "rtbCronTzInvalid": "유효하지 않은 시간대",
-  "rtbTeamsFailures": "실패한 시도: {count}"
+  "rtbTeamsFailures": "실패한 시도: {count}",
+  "rtbTeamsChatUnavailable": "{name}은(는) 봇 목록에 없습니다"
 }

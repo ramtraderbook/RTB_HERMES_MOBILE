@@ -13400,5 +13400,6 @@
   "rtbCronTzLabel": "Timezone",
   "rtbCronTzServer": "Server timezone",
   "rtbCronTzInvalid": "Invalid timezone",
-  "rtbTeamsFailures": "Failed attempts: {count}"
+  "rtbTeamsFailures": "Failed attempts: {count}",
+  "rtbTeamsChatUnavailable": "{name} is not in the bot roster"
 }

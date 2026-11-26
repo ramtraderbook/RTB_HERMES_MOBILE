@@ -7,6 +7,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
+  testWidgets('coordinator chat is available from team detail', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LogicalTeams();
+    await store.create(LogicalTeam(id: 'one', name: 'Team', coordinator: 'General', members: []));
+    String? opened;
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: TeamsScreen(
+      teamsFactory: () => store,
+      loadTasks: () async => [],
+      onOpenChat: (name) { opened = name; return true; },
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Team'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open chat'));
+    expect(opened, 'General');
+  });
+
   testWidgets('pull to refresh reloads team tasks', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = LogicalTeams();
@@ -15,7 +32,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: TeamsScreen(
       teamsFactory: () => store,
       loadTasks: () async { loads++; return []; },
-      onOpenChat: (_) {},
+      onOpenChat: (_) => true,
     )));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Team'));
@@ -37,7 +54,7 @@ void main() {
         const KanbanTask(id: '2', title: 'Worker task', body: '', status: 'ready', assignee: 'worker'),
         const KanbanTask(id: '3', title: 'Outside task', body: '', status: 'ready', assignee: 'other'),
       ],
-      onOpenChat: (_) {},
+      onOpenChat: (_) => true,
     )));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Team'));
@@ -61,7 +78,7 @@ void main() {
         const KanbanTask(id: '1', title: 'Member task', body: '', status: 'ready', assignee: 'bot29'),
         const KanbanTask(id: '2', title: 'Other task', body: '', status: 'done', assignee: 'outsider'),
       ],
-      onOpenChat: (name) => opened = name,
+      onOpenChat: (name) { opened = name; return true; },
     )));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Team'));
@@ -72,7 +89,24 @@ void main() {
     await tester.enterText(find.byType(TextField), 'bot29');
     await tester.pumpAndSettle();
     expect(find.descendant(of: find.byType(ListTile), matching: find.text('bot29')), findsOneWidget);
-    await tester.tap(find.byTooltip('Open chat'));
+    await tester.tap(find.descendant(of: find.widgetWithText(ListTile, 'bot29'), matching: find.byTooltip('Open chat')));
     expect(opened, 'bot29');
+  });
+
+  testWidgets('chat target missing from the roster shows an error', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LogicalTeams();
+    await store.create(LogicalTeam(id: 'one', name: 'Team', coordinator: 'ghost', members: []));
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, locale: const Locale('en'), home: TeamsScreen(
+      teamsFactory: () => store,
+      loadTasks: () async => [],
+      onOpenChat: (_) => false,
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Team'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Open chat'));
+    await tester.pump();
+    expect(find.text('ghost is not in the bot roster'), findsOneWidget);
   });
 }

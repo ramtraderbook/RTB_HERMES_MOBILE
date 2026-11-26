@@ -16639,5 +16639,7 @@
   "rtbCronTzServer": "Zona horaria del servidor",
   "rtbCronTzInvalid": "Zona horaria no válida",
   "rtbTeamsFailures": "Intentos fallidos: {count}",
-  "@rtbTeamsFailures": {"placeholders": {"count": {"type": "int"}}}
+  "@rtbTeamsFailures": {"placeholders": {"count": {"type": "int"}}},
+  "rtbTeamsChatUnavailable": "{name} no está en la lista de bots",
+  "@rtbTeamsChatUnavailable": {"placeholders": {"name": {"type": "String"}}}
 }

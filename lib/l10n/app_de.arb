@@ -10313,5 +10313,6 @@
   "rtbCronTzLabel": "Zeitzone",
   "rtbCronTzServer": "Zeitzone des Servers",
   "rtbCronTzInvalid": "Ungültige Zeitzone",
-  "rtbTeamsFailures": "Fehlgeschlagene Versuche: {count}"
+  "rtbTeamsFailures": "Fehlgeschlagene Versuche: {count}",
+  "rtbTeamsChatUnavailable": "{name} ist nicht in der Bot-Liste"
 }

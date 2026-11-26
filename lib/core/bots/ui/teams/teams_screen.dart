@@ -16,7 +16,8 @@ class TeamsScreen extends StatefulWidget {
   const TeamsScreen({super.key, this.teamsFactory = LogicalTeams.new, required this.loadTasks, required this.onOpenChat});
   final LogicalTeams Function() teamsFactory;
   final Future<List<KanbanTask>> Function() loadTasks;
-  final void Function(String) onOpenChat;
+  /// Opens the bot's chat; false when it is not in the live roster.
+  final bool Function(String) onOpenChat;
 
   @override
   State<TeamsScreen> createState() => _TeamsScreenState();
@@ -59,7 +60,7 @@ class _TeamDetail extends StatefulWidget {
   const _TeamDetail({required this.team, required this.loadTasks, required this.onOpenChat});
   final LogicalTeam team;
   final Future<List<KanbanTask>> Function() loadTasks;
-  final void Function(String) onOpenChat;
+  final bool Function(String) onOpenChat;
   @override
   State<_TeamDetail> createState() => _TeamDetailState();
 }
@@ -73,6 +74,11 @@ class _TeamDetailState extends State<_TeamDetail> {
     tasks = widget.loadTasks();
   }
 
+
+  void _open(String name) {
+    if (widget.onOpenChat(name)) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(Strings.of(context).rtbTeamsChatUnavailable(name))));
+  }
   @override
   Widget build(BuildContext context) {
     final members = widget.team.members.where((name) => name.toLowerCase().contains(query.toLowerCase())).toList();
@@ -87,7 +93,7 @@ class _TeamDetailState extends State<_TeamDetail> {
         child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
         SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(Strings.of(context).rtbTeamsNotice),
-          Text(Strings.of(context).rtbTeamsCoordinator(widget.team.coordinator)),
+          ListTile(title: Text(Strings.of(context).rtbTeamsCoordinator(widget.team.coordinator)), trailing: IconButton(tooltip: Strings.of(context).rtbTeamsOpenChat, icon: const Icon(Icons.chat), onPressed: () => _open(widget.team.coordinator))),
           Text(Strings.of(context).rtbTeamsTasks),
           FutureBuilder<List<KanbanTask>>(future: tasks, builder: (context, snapshot) {
             if (snapshot.hasError) return Text(Strings.of(context).rtbTeamsTasksError);
@@ -101,7 +107,7 @@ class _TeamDetailState extends State<_TeamDetail> {
         ])),
         SliverList.builder(itemCount: members.length, itemBuilder: (context, index) {
           final name = members[index];
-          return ListTile(title: Text(name), trailing: IconButton(tooltip: Strings.of(context).rtbTeamsOpenChat, icon: const Icon(Icons.chat), onPressed: () => widget.onOpenChat(name)));
+          return ListTile(title: Text(name), trailing: IconButton(tooltip: Strings.of(context).rtbTeamsOpenChat, icon: const Icon(Icons.chat), onPressed: () => _open(name)));
         }),
       ])),
     );

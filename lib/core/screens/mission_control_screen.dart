@@ -3549,13 +3549,15 @@ class _MissionControlScreenState extends State<MissionControlScreen>
             },
             onOpenChat: (name) {
               final snapshot = _snapshot;
-              if (snapshot == null) return;
+              if (snapshot == null) return false;
+              final wanted = name.toLowerCase();
               for (final agent in _projection(snapshot).agents) {
-                if (agent.profile.name == name) {
+                if (agent.profile.name.toLowerCase() == wanted) {
                   unawaited(_openChat(agent));
-                  return;
+                  return true;
                 }
               }
+              return false;
             },
           ),
         ));

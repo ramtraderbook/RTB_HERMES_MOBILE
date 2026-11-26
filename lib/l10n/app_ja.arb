@@ -10313,5 +10313,6 @@
   "rtbCronTzLabel": "タイムゾーン",
   "rtbCronTzServer": "サーバーのタイムゾーン",
   "rtbCronTzInvalid": "無効なタイムゾーン",
-  "rtbTeamsFailures": "失敗した試行: {count}"
+  "rtbTeamsFailures": "失敗した試行: {count}",
+  "rtbTeamsChatUnavailable": "{name} はボット一覧にありません"
 }
