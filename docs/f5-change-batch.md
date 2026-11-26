@@ -1,6 +1,16 @@
 # F5 production change batch — Engram RTB + rtb_memory_bridge
 
-Status: **draft, awaiting one owner approval.** Nothing here has been applied. Design: `docs/f5-memory-bridge.md`. Code: `bridge/rtb_memory_bridge/` (43 tests on a temporary Engram).
+Status: **executed 2026-11-26 (~10:30 UTC)** after one owner approval ("Aprobar y ejecutar ahora"), scope reduced by the owner to the **default profile (Hermes General) only**.
+
+## Execution record
+
+- Backup `%USERPROFILE%\.rtb-backups\hermes-f5-20261126T102942Z\`: 514 files, 24 SQLite, credentials excluded and listed; off-path drill 0 mismatches / 0 integrity failures.
+- Engram RTB: data `%LOCALAPPDATA%\rtb-engram\data`, port 7447, token in `%USERPROFILE%\.rtb-secrets\rtb-engram.token` (owner-only DACL verified), hidden launcher `%LOCALAPPDATA%\rtb-engram\RTB_Engram.vbs`, scheduled task `RTB_Engram` (at logon, IgnoreNew, restart on failure). `/health` 200 v3.7.2; historical 7437 still 200.
+- Bridge: plugin copied to `%LOCALAPPDATA%\hermes\plugins\rtb_memory_bridge\` (no tests); config `%LOCALAPPDATA%\rtb-engram\bridge.json` (token_file, store_id = RTB instance_id, profiles `general` -> default home key, read `*`, write `general`, `explicit`; `owner` read `*`; `owner.dashboard_users` empty -> owner mutations refused until set). No launcher edits and no machine-wide variables (token_file + default config path).
+- Default profile `config.yaml`: `plugins.enabled` += `rtb_memory_bridge` (orca-status kept; memory.provider unchanged, native memories on).
+- Gateway restarted (task Hermes_Gateway): new PID, Telegram and Discord connected after 10 s. Dashboard restarted with the F2 routine: loopback, HTTPS 401, plugin route `/api/plugins/rtb_memory_bridge/status` 401 without auth (mounted per log).
+- Smoke test of the installed plugin against Engram RTB: publish queued -> delivered once -> found by search; secret rejected; domain `mercados` denied for `general`; status available, outbox empty.
+- Pending: owner's Dashboard session user id for `owner.dashboard_users`; other profiles not enabled (owner decision).
 
 ## What changes on this host
 

@@ -36,3 +36,5 @@ Hermes CLI version/help/status/profile/memory can write logs, repair launchers o
 - 2026-11-25 F2 batch 2: backup `%USERPROFILE%\.rtb-backups\hermes-f2b-20261125T120205Z` contained 507 files and 23 SQLite databases; four credential files were excluded and the restore drill passed. The Dashboard guard was installed under `%LOCALAPPDATA%\hermes\dashboard-service`, and the Tailscale-IP wait was removed without a restart. The owner decided to retain Interactive logon; unattended reboot still requires an interactive logon before Dashboard starts.
 
 - 2026-11-25 F2: standalone Dashboard moved from `<tailscale-ip>:9120` (HTTP) to `127.0.0.1:9120` behind Tailscale Serve HTTPS (`https://<host>.<tailnet>.ts.net`, tailnet only) with `dashboard.public_url` keeping the sign-in gate; gateway untouched. Details and rollback: `docs/f2-change-batch.md`.
+
+- 2026-11-26 F5 batch: isolated Engram RTB on 127.0.0.1:7447 (task RTB_Engram, data %LOCALAPPDATA%\rtb-engram\data) and plugin rtb_memory_bridge enabled on the default profile only; gateway and Dashboard restarted; historical Engram 7437 untouched. Details: docs/f5-change-batch.md.
