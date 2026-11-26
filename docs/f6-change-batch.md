@@ -1,6 +1,6 @@
 # F6 production change batch: orchestration policy
 
-Status: **draft, awaiting owner approval**. Nothing in this batch has been applied.
+Status: **approved by the owner as written (2026-11-26)**; applied only after the F6 Judgment Day fixes.
 
 Spec: `odd/tasks/f6-orchestration.md` (T3, D2/D3). Host: this VPS, Hermes native 8545feeb.
 
