@@ -1,0 +1,50 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/bots/ui/roster/roster_model.dart';
+import 'package:hermes_android/core/bots/ui/roster/living_bot_face.dart';
+import 'package:hermes_android/core/models/agent_profile.dart';
+import 'package:hermes_android/core/models/mission_control.dart';
+import 'package:hermes_android/core/models/room_member_status.dart';
+
+import 'home_search_favorites_test.dart' as fixtures;
+
+void main() {
+  testWidgets('home tile shows the canonical chat preview on one line', (tester) async {
+    final search = ValueNotifier(false);
+    addTearDown(search.dispose);
+    final agent = MissionAgent(
+      profile: const AgentProfile(name: 'atlas', canonicalSession: AgentProfileSessionSummary(id: 'session', preview: 'Latest message')),
+      status: MissionAgentStatus.idle,
+      statusEvidence: '',
+      usage: const MissionUsage(),
+    );
+    final entry = BotRosterEntry.from(agent: agent, live: const BotLiveStatus(RoomPresence.idle));
+    await tester.pumpWidget(fixtures.home([entry], search));
+    // The bot tile shows the preview inside its one-line status
+    // ("idle — <preview>", dotsIdleWith), not as a bare text.
+    final preview = find.textContaining('Latest message');
+    expect(preview, findsOneWidget);
+    expect(tester.widget<Text>(preview).maxLines, 1);
+  });
+
+  testWidgets('working tile shows its working status instead of preview', (tester) async {
+    final search = ValueNotifier(false);
+    addTearDown(search.dispose);
+    final entry = BotRosterEntry(
+      agent: MissionAgent(
+        profile: const AgentProfile(name: 'atlas'),
+        status: MissionAgentStatus.idle,
+        statusEvidence: '',
+        usage: const MissionUsage(),
+      ),
+      signal: BotFaceSignal.working,
+      workingOn: 'Reviewing changes',
+      preview: 'Latest message',
+    );
+    await tester.pumpWidget(fixtures.home([entry], search));
+    final status = find.text('Working');
+    expect(status, findsOneWidget);
+    expect(tester.widget<Text>(status).maxLines, 1);
+    expect(find.textContaining('Latest message'), findsNothing);
+  });
+}

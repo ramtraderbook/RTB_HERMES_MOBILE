@@ -714,7 +714,7 @@ class _SectionLabel extends StatelessWidget {
 /// A bot in Your team, or in the Pinned row ([pinned]): the living face
 /// (calm style: a small status dot, no ring), the name and one short line.
 /// Pinned faces are [pinnedFaceSize], a quarter larger than the grid's,
-/// and show a line only when it matters (waiting / working), muted.
+/// and show a muted status line.
 class _TeamTile extends StatelessWidget {
   final BotRosterEntry entry;
 
@@ -770,6 +770,8 @@ class _TeamTile extends StatelessWidget {
         ? s.dotsWaiting
         : _busy(entry.signal)
         ? s.dotsWorking
+        : entry.preview.isNotEmpty
+        ? dotsHeroStatus(s, entry)
         : at == null || pinned
         ? ''
         : rosterTime(context, at, now: now);
