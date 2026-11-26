@@ -1,0 +1,61 @@
+"""Hermes delegation policy hook."""
+import json
+import logging
+import os
+
+try:
+    from .config import default_config_path, load
+    from .policy import Policy, resolve_target
+except ImportError:
+    from config import default_config_path, load
+    from policy import Policy, resolve_target
+
+logger = logging.getLogger(__name__)
+
+
+def _empty_counts():
+    # TODO: obtain authoritative open-card counts from Kanban in the next slice.
+    return {}, 0
+
+
+def register(ctx, *, home_key_resolver=None, env=None, active_counter=None):
+    caller = None
+    policy = None
+    try:
+        if home_key_resolver is None:
+            from hermes_constants import hermes_home_key
+            home_key_resolver = hermes_home_key
+        with default_config_path(os.environ if env is None else env).open(encoding='utf-8') as source:
+            config = load(json.load(source))
+        home = home_key_resolver()
+        matches = [name for name, profile in config.profiles.items() if profile['home_key'] == home]
+        caller = matches[0] if len(matches) == 1 else None
+        policy = Policy(config)
+    except Exception:
+        logger.exception('Orchestration policy initialization failed')
+    counter = active_counter or _empty_counts
+
+    def hook(tool_name, args, **kwargs):
+        if tool_name not in ('message_agent', 'kanban_create', 'delegate_task'):
+            return None
+        try:
+            if policy is None or caller is None:
+                raise ValueError('unknown caller or invalid policy')
+            if tool_name == 'message_agent':
+                targets = args.get('target', '').split(',')
+            elif tool_name == 'kanban_create':
+                targets = [args.get('assignee')]
+            else:
+                targets = [args.get('profile') or args.get('target')]
+            counts, total = counter()
+            for raw in targets:
+                target = resolve_target(raw, policy.config.profiles, {})
+                decision = policy.authorize(caller, target, counts, total)
+                if not decision.allowed:
+                    raise ValueError(decision.reason)
+        except Exception as exc:
+            logger.warning('Delegation refused: %s', exc)
+            return {'action': 'block', 'message': 'Delegation refused: ' + str(exc)}
+        return None
+
+    ctx.register_hook('pre_tool_call', hook)

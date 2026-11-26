@@ -1,0 +1,48 @@
+import json
+import os
+import tempfile
+import unittest
+
+from __init__ import register
+
+
+class Context:
+    def register_hook(self, name, callback):
+        self.hook = callback
+
+
+class RegisterTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        path = os.path.join(self.temp.name, 'policy.json')
+        with open(path, 'w') as f:
+            json.dump({'profiles': {'a': {'home_key': 'home-a', 'delegates_to': ['b'], 'max_active': 3}, 'b': {'home_key': 'home-b', 'delegates_to': [], 'max_active': 3}, 'c': {'home_key': 'home-c', 'delegates_to': [], 'max_active': 3}}, 'global_max_active': 10, 'max_hops': 4}, f)
+        self.env = {'RTB_ORCH_POLICY_CONFIG': path}
+
+    def hook(self, home='home-a', counter=lambda: ({}, 0)):
+        ctx = Context()
+        register(ctx, home_key_resolver=lambda: home, env=self.env, active_counter=counter)
+        return ctx.hook
+
+    def test_allowed(self):
+        self.assertIsNone(self.hook()('message_agent', {'target': 'b'}))
+
+    def test_denied(self):
+        self.assertEqual(self.hook()('message_agent', {'target': 'c'})['action'], 'block')
+
+    def test_fanout(self):
+        self.assertEqual(self.hook()('message_agent', {'target': 'b,c'})['action'], 'block')
+
+    def test_unknown_caller(self):
+        self.assertEqual(self.hook('unknown')('message_agent', {'target': 'b'})['action'], 'block')
+
+    def test_other_tool_untouched(self):
+        self.assertIsNone(self.hook()('read_file', {}))
+
+    def test_counter_exception(self):
+        def broken():
+            raise RuntimeError('broken')
+        hook = self.hook(counter=broken)
+        self.assertEqual(hook('message_agent', {'target': 'b'})['action'], 'block')
+        self.assertIsNone(hook('read_file', {}))
