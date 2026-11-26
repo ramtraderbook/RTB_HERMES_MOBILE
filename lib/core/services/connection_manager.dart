@@ -4185,22 +4185,54 @@ class DashboardClient {
         .toList();
   }
 
+  /// Skill names safe to send as `keep_skills`. Drops blanks and control
+  /// characters; preserves catalog order.
+  static List<String> _freshKeepSkillNames(Iterable<String> names) {
+    final keep = <String>[];
+    final seen = <String>{};
+    for (final raw in names) {
+      final name = raw.trim();
+      if (name.isEmpty || name.length > 128 || !seen.add(name)) continue;
+      if (name.runes.any((rune) => rune < 0x20 || rune == 0x7f)) continue;
+      keep.add(name);
+    }
+    return keep;
+  }
+
   /// POST /api/profiles — crea un perfil. `name` es el único requerido
   /// (regex `[a-z0-9][a-z0-9_-]{0,63}`). [cloneFrom] hereda config/skills/env
   /// de un perfil existente.
+  ///
+  /// RTB (F3 D1): fresh by default. Without [cloneFrom] nothing is cloned
+  /// (`clone_from_default: false`, `no_skills: true`); credentials are never
+  /// mirrored or shared unless [shareAuth] is an explicit opt-in.
+  /// [keepSkills] are the only skills copied, and they still travel with
+  /// `no_skills: true` so the rest of the catalog is not copied.
   Future<Map<String, dynamic>> createProfile({
     required String name,
     String? cloneFrom,
     String? description,
-  }) => apiPost(
-    'profiles',
-    body: {
-      'name': name,
-      if (cloneFrom != null && cloneFrom.isNotEmpty) 'clone_from': cloneFrom,
-      if (description != null && description.isNotEmpty)
-        'description': description,
-    },
-  );
+    bool shareAuth = false,
+    bool? noSkills,
+    List<String> keepSkills = const [],
+  }) {
+    final cloning = cloneFrom != null && cloneFrom.isNotEmpty;
+    final keep = _freshKeepSkillNames(keepSkills);
+    return apiPost(
+      'profiles',
+      body: {
+        'name': name,
+        if (cloning) 'clone_from': cloneFrom,
+        'clone_from_default': false,
+        'no_skills': (noSkills ?? !cloning) || keep.isNotEmpty,
+        if (keep.isNotEmpty) 'keep_skills': keep,
+        'mirror_credentials': shareAuth,
+        'share_auth': shareAuth,
+        if (description != null && description.isNotEmpty)
+          'description': description,
+      },
+    );
+  }
 
   /// PATCH /api/profiles/{name} — renombra el perfil (`new_name` requerido).
   Future<Map<String, dynamic>> renameProfile(String name, String newName) =>

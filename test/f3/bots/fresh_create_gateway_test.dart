@@ -140,6 +140,42 @@ void main() {
       'mirror_credentials': false,
     });
     expect(sent!.containsKey('clone_from'), isFalse);
+    expect(sent!.containsKey('keep_skills'), isFalse);
+  });
+
+  test('a picked skill is keep_skills and an unpicked one is not', () async {
+    Map<String, dynamic>? sent;
+    final client = TuiGatewayClient(
+      SavedConnection(
+        id: 'fresh-skills',
+        label: 'Fresh',
+        host: 'hermes.local',
+        port: 8642,
+        apiKey: '',
+      ),
+      dashboard: _Auth(),
+      channelFactory: (_, _) => _Socket((method, params) {
+        expect(method, 'profiles.create');
+        sent = params;
+        return {'ok': true};
+      }),
+    );
+    addTearDown(client.close);
+
+    FreshCreateKeepSkills.stage(client, ['web']);
+    await client.createProfileNative(name: 'nova');
+
+    expect(sent, {
+      'name': 'nova',
+      'description': '',
+      'clone_from_default': false,
+      'no_skills': true,
+      'keep_skills': ['web'],
+      'share_auth': false,
+      'mirror_credentials': false,
+    });
+    expect(sent!['keep_skills'], isNot(contains('memory')));
+    expect(sent!.containsKey('clone_from'), isFalse);
   });
 
   testWidgets('openCreateProfile submits the fresh sentinel with share off', (

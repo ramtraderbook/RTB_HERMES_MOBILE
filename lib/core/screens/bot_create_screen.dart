@@ -228,6 +228,10 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
   int _skillsEpoch = 0;
   bool _skillsUnsupported = false;
   bool _skillsTouched = false;
+
+  /// Skills the user turned on for a fresh bot. The catalog's own `enabled`
+  /// flags are the source profile and are not a selection.
+  final Set<String> _pickedSkills = {};
   Map<String, dynamic>? _capabilities;
   final Map<String, List<String>> _capabilityChanges = {};
   int _capabilityEpoch = 0;
@@ -630,6 +634,7 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
     setState(() {
       _cloneFrom = value;
       if (value != _freshClone) _noSkills = false;
+      _pickedSkills.clear();
       _capabilities = null;
       _capabilityChanges.clear();
       _model = null;
@@ -655,11 +660,31 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
     if (skills == null) return;
     setState(() {
       _skillsTouched = true;
+      if (_noSkills) {
+        if (enabled) {
+          _pickedSkills.add(name);
+        } else {
+          _pickedSkills.remove(name);
+        }
+        return;
+      }
       _skills = [
         for (final skill in skills)
           skill.name == name ? skill.withEnabled(enabled) : skill,
       ];
     });
+  }
+
+  /// Names to send as `keep_skills` while `no_skills` stays true.
+  /// Empty means the fresh bot gets no skills at all.
+  List<String> _keepSkillNames() {
+    if (!_noSkills || _skills == null || _pickedSkills.isEmpty) {
+      return const [];
+    }
+    return [
+      for (final skill in _skills!)
+        if (_pickedSkills.contains(skill.name)) skill.name,
+    ];
   }
 
   Future<void> _pickModel() async {
@@ -705,6 +730,7 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
     required String description,
     required String soul,
     required bool wantsModel,
+    List<String> keepSkills = const [],
   }) async {
     final str = Strings.of(context);
     final notice = AppFeedback.of(context);
@@ -718,6 +744,9 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
         name: slug,
         cloneFrom: cloneFrom,
         description: description,
+        shareAuth: _shareAuth,
+        noSkills: _noSkills || keepSkills.isNotEmpty,
+        keepSkills: keepSkills,
       );
       _profileCreated = true;
       if (soul.trim().isNotEmpty) {
@@ -779,6 +808,8 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
           description: description,
           customSoul: _soulCtrl.text,
         );
+        final keepSkills = _keepSkillNames();
+        FreshCreateKeepSkills.stage(_gateway, keepSkills);
         try {
           await _gateway.createProfileNative(
             name: slug,
@@ -787,7 +818,7 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
             soul: soul,
             model: model?.model ?? '',
             provider: model?.provider ?? '',
-            noSkills: _noSkills,
+            noSkills: _noSkills || keepSkills.isNotEmpty,
             shareAuth: _shareAuth,
           );
         } on TimeoutException {
@@ -804,6 +835,7 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
             description: descriptionText,
             soul: soul,
             wantsModel: model != null,
+            keepSkills: keepSkills,
           );
           if (!mounted) return;
           _allowPop = true;
@@ -1092,14 +1124,14 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
                           key: const ValueKey('bot-create-skills-row'),
                           keyPrefix: 'bot-create-skill',
                           title: copy.skills,
-                          summary: _noSkills
+                          summary: _noSkills && _skills == null
                               ? Strings.of(context).botCapabilitiesNone
                               : botCapabilitySummary(
                                   context,
                                   _skillOptions,
-                                  inherited: !_skillsTouched,
+                                  inherited: !_noSkills && !_skillsTouched,
                                 ),
-                          entries: _noSkills ? const [] : _skillOptions,
+                          entries: _skillOptions,
                           emptyText: Strings.of(context).botSkillsEmpty,
                           unavailableText: Strings.of(
                             context,
@@ -1198,6 +1230,9 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
                                     : (value) => setState(() {
                                         _noSkills = value;
                                         if (value) {
+                                          // The switch means no skills at all,
+                                          // including ones picked before.
+                                          _pickedSkills.clear();
                                           _cloneFrom = _freshClone;
                                           _capabilities = null;
                                           _capabilityChanges.clear();
@@ -1772,7 +1807,9 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
               label: skill.label,
               description: skill.description,
               group: skill.group,
-              enabled: skill.enabled,
+              enabled: _noSkills
+                  ? _pickedSkills.contains(skill.name)
+                  : skill.enabled,
             ),
         ];
 }

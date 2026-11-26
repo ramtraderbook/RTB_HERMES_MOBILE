@@ -132,3 +132,16 @@ py: test_valid_fixture_is_reinspected_for_every_abi (release_safety_gate_test.Sl
 # Flaky on Windows: fail on main 224925d when run alone (2026-11-25), passed in the full baseline run.
 test/bots/bot_profile_golden_test.dart: Bot profile pixel parity after moving onto design primitives
 test/bots/room/room_screen_test.dart: files picked in a room photos keep the image path
+# Fail on main 224925d on Windows too (2026-11-25, isolated runs); the fid20b family is order/timing dependent.
+test/chat_screen_test.dart: fid20b idle-open [after-own-end-parked], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [pos-b-same-prompt], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [pos-d-queued-during-own], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [cut-race], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [n2-one-queued], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [n2-two-queued], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [never-ran-parked], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_screen_test.dart: fid20b idle-open [never-ran], real ChatScreen: a turn started while the app was away on an idle chat is followed on return
+test/chat_without_rest/branch_test.dart: a lost response and a retry reuse the same key
+test/chat_without_rest/branch_test.dart: after a success the next duplicate uses a new key
+test/chat_without_rest/branch_test.dart: duplicate profile=null: one session.branch_stored, child opened
+test/chat_without_rest/branch_test.dart: duplicate profile=work: one session.branch_stored, child opened

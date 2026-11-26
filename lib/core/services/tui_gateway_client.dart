@@ -920,6 +920,31 @@ final class DesktopProfileSkill {
   );
 }
 
+/// Explicit skills for the next fresh `profiles.create` on [gateway].
+///
+/// A fresh bot sends `no_skills: true`. Names the user turned on are sent as
+/// `keep_skills` so nothing else is copied. An empty list means no skills at
+/// all. Staged on the gateway object so creation fakes keep the existing
+/// `createProfileNative` signature.
+final class FreshCreateKeepSkills {
+  FreshCreateKeepSkills._();
+
+  static final Expando<List<String>> _pending = Expando<List<String>>();
+
+  static void stage(Object gateway, List<String> names) {
+    _pending[gateway] = List<String>.unmodifiable(names);
+  }
+
+  static List<String> peek(Object gateway) =>
+      List<String>.of(_pending[gateway] ?? const <String>[]);
+
+  static List<String> take(Object gateway) {
+    final names = peek(gateway);
+    _pending[gateway] = null;
+    return names;
+  }
+}
+
 /// Creación de bots con paridad Bot Mode de Hermes Desktop
 /// (`CreateAgentDialog`): `profiles.create` con clonación/SOUL/modelo en una
 /// sola escritura, catálogo opcional de skills vía `profiles.describe` y
@@ -5982,6 +6007,19 @@ class TuiGatewayClient
     }
   }
 
+  /// Skill names safe to send as `keep_skills`.
+  static List<String> _freshKeepSkillNames(Iterable<String> names) {
+    final keep = <String>[];
+    final seen = <String>{};
+    for (final raw in names) {
+      final name = raw.trim();
+      if (name.isEmpty || name.length > 128 || !seen.add(name)) continue;
+      if (name.runes.any((rune) => rune < 0x20 || rune == 0x7f)) continue;
+      keep.add(name);
+    }
+    return keep;
+  }
+
   /// Creates a profile through the same native Gateway contract used by
   /// Hermes Desktop Bot Mode.
   ///
@@ -6029,12 +6067,14 @@ class TuiGatewayClient
 
     await _connectForRequest('gateway.connect');
     final cloning = source != null && source.isNotEmpty;
+    final keepSkills = _freshKeepSkillNames(FreshCreateKeepSkills.take(this));
     final payload = <String, dynamic>{
       'name': profile,
       'description': safeDescription,
       'clone_from_default': false,
       if (cloning) 'clone_from': source,
-      'no_skills': noSkills,
+      'no_skills': noSkills || keepSkills.isNotEmpty,
+      if (keepSkills.isNotEmpty) 'keep_skills': keepSkills,
       'share_auth': shareAuth,
       'mirror_credentials': shareAuth,
       if (soul.trim().isNotEmpty) 'soul': soul,

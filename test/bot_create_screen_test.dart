@@ -92,6 +92,22 @@ class _FakeCreationGateway implements HermesDesktopBotCreationGateway {
 }
 
 /// A Gateway that predates `profiles.create`.
+class _LegacySkillGateway extends _LegacyCreationGateway {
+  _LegacySkillGateway({required super.log});
+
+  @override
+  Future<List<DesktopProfileSkill>?> describeProfileSkills(
+    String profile,
+  ) async => const [
+    DesktopProfileSkill(name: 'web', enabled: true, description: 'Search'),
+    DesktopProfileSkill(
+      name: 'memory',
+      enabled: true,
+      description: 'Remember',
+    ),
+  ];
+}
+
 class _LegacyCreationGateway extends _FakeCreationGateway {
   _LegacyCreationGateway({required super.log});
 
@@ -718,6 +734,48 @@ void main() {
     ]);
     expect(find.byType(BotCreateScreen), findsNothing);
   });
+
+  testWidgets(
+    'dashboard fallback sends a picked skill as keep_skills and omits the rest',
+    (tester) async {
+      final log = <String>[];
+      Map<String, dynamic>? created;
+      final dashboard = DashboardClient(
+        host: '127.0.0.1',
+        port: 9119,
+        manualToken: 'dashboard-token',
+        httpClientOverride: MockClient((request) async {
+          if (request.method == 'POST' &&
+              request.url.path == '/api/profiles') {
+            created = jsonDecode(request.body) as Map<String, dynamic>;
+          }
+          return http.Response('{"ok":true}', 200);
+        }),
+      );
+      await _pumpCreate(
+        tester,
+        creation: _LegacySkillGateway(log: log),
+        assets: _FakeAssetsGateway(log: log),
+        pets: _FakePetGateway(log: log),
+        materializer: _FakePetVisualMaterializer(log: log),
+        dashboard: dashboard,
+      );
+      await _tapVisible(tester, const ValueKey('bot-create-skills-row'));
+      await _pumpUi(tester);
+      await _tapVisible(tester, const ValueKey('bot-create-skill-web'));
+      await tester.tap(find.byTooltip('Cerrar'));
+      await _pumpUi(tester);
+      await _enterName(tester, 'inbox');
+      await tester.tap(find.byKey(const ValueKey('bot-create-submit')));
+      await tester.pumpAndSettle();
+
+      expect(created, isNotNull);
+      expect(created!['no_skills'], isTrue);
+      expect(created!['keep_skills'], ['web']);
+      expect(created!['keep_skills'], isNot(contains('memory')));
+      expect(created!.containsKey('clone_from'), isFalse);
+    },
+  );
 }
 
 bool petsNeverSelected(List<String> log) => !log.contains('select-pet');
