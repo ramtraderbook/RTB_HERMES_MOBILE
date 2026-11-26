@@ -19,12 +19,32 @@ void main() {
       usage: const MissionUsage(),
     );
     final entry = BotRosterEntry.from(agent: agent, live: const BotLiveStatus(RoomPresence.idle));
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(fixtures.home([entry], search));
-    // The bot tile shows the preview inside its one-line status
-    // ("idle — <preview>", dotsIdleWith), not as a bare text.
-    final preview = find.textContaining('Latest message');
-    expect(preview, findsOneWidget);
-    expect(tester.widget<Text>(preview).maxLines, 1);
+    final preview = tester.widget<Text>(find.byKey(const ValueKey('roster-line-atlas')));
+    expect(preview.data, 'Latest message');
+    expect(preview.maxLines, 1);
+    expect(preview.overflow, TextOverflow.ellipsis);
+  });
+
+  testWidgets('pinned idle preview stays hidden and empty preview shows time', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final search = ValueNotifier(false);
+    addTearDown(search.dispose);
+    final pinned = fixtures.bot('atlas', pinned: true);
+    final timed = fixtures.bot('beacon');
+    await tester.pumpWidget(fixtures.home([
+      BotRosterEntry(agent: pinned.agent, signal: BotFaceSignal.idle, preview: 'Pinned preview'),
+      BotRosterEntry(agent: timed.agent, signal: BotFaceSignal.idle, at: DateTime.now()),
+    ], search));
+    expect(tester.widget<Text>(find.byKey(const ValueKey('roster-line-atlas'))).data!.trim(), isEmpty);
+    expect(tester.widget<Text>(find.byKey(const ValueKey('roster-line-beacon'))).data!.trim(), isNotEmpty);
   });
 
   testWidgets('working tile shows its working status instead of preview', (tester) async {

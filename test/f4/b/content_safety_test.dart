@@ -40,6 +40,13 @@ void main() {
     expect(calls, 0);
   });
 
+  testWidgets('file and data image sources are not loaded', (tester) async {
+    await tester.pumpWidget(host('![](file:///etc/image.png)'));
+    expect(find.byType(Image), findsNothing);
+    expect(find.byKey(const ValueKey('chat-gated-image-failed')), findsOneWidget);
+    expect(find.text(Strings.of(tester.element(find.byType(ChatGatedImage))).chatImageTapToEnlarge), findsOneWidget);
+  });
+
   testWidgets('code copy preserves exact text', (tester) async {
     String? copied;
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (call) async {

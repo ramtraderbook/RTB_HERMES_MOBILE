@@ -770,9 +770,11 @@ class _TeamTile extends StatelessWidget {
         ? s.dotsWaiting
         : _busy(entry.signal)
         ? s.dotsWorking
+        : pinned
+        ? ''
         : entry.preview.isNotEmpty
-        ? dotsHeroStatus(s, entry)
-        : at == null || pinned
+        ? entry.preview
+        : at == null
         ? ''
         : rosterTime(context, at, now: now);
     final face = pinned ? pinnedFaceSize : faceSize;

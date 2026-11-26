@@ -283,6 +283,7 @@ class ChatMarkdownBlock extends StatelessWidget {
           : openChatMarkdownLink(context, href),
       sizedImageBuilder: (config) => ChatGatedImage(
         uri: config.uri,
+        alt: config.alt,
         width: config.width,
         height: config.height,
         colors: colors,
@@ -354,7 +355,10 @@ bool isAllowedMarkdownLinkScheme(String? href) {
 Future<void> openChatMarkdownLink(BuildContext context, String? href) async {
   // A link to a file of the agent's machine opens as the file chip does:
   // in the viewer when the conversation can read it, else its path is copied.
-  final fileRef = chatLinkFileRef(href);
+  final parsedLink = href == null ? null : Uri.tryParse(href);
+  final fileRef = parsedLink != null && !parsedLink.hasScheme
+      ? chatLinkFileRef(href)
+      : null;
   if (fileRef != null) {
     final opener = ChatFileChipScope.maybeOf(context);
     if (opener != null && opener.canOpen(fileRef)) {
@@ -540,6 +544,7 @@ class _RemoteImageRefused implements Exception {
 
 class ChatGatedImage extends StatefulWidget {
   final Uri uri;
+  final String? alt;
   final double? width;
   final double? height;
   final HermesThemeColors colors;
@@ -548,6 +553,7 @@ class ChatGatedImage extends StatefulWidget {
     super.key,
     required this.uri,
     required this.colors,
+    this.alt,
     this.width,
     this.height,
   });
@@ -744,6 +750,13 @@ class _ChatGatedImageState extends State<ChatGatedImage> {
   @override
   Widget build(BuildContext context) {
     final colors = widget.colors;
+    final alt = widget.alt?.trim();
+    final description = alt == null || alt.isEmpty
+        ? Strings.of(context).chatImageTapToEnlarge
+        : alt;
+    if (!_isRemote) {
+      return _failedBox(HIcons.broken_image_outlined, description);
+    }
     if (_isRemote && !_loadRequested) {
       final host = widget.uri.host.isNotEmpty
           ? widget.uri.host
@@ -754,7 +767,7 @@ class _ChatGatedImageState extends State<ChatGatedImage> {
       // dominio suelto).
       return Semantics(
         button: true,
-        label: Strings.of(context).chaLoadImageFrom(domain),
+        label: '$description. ${Strings.of(context).chaLoadImageFrom(domain)}',
         child: GestureDetector(
           onTap: _loadRemoteImage,
           child: Container(
@@ -778,7 +791,7 @@ class _ChatGatedImageState extends State<ChatGatedImage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    domain,
+                    description,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     // A-112 (spec 028): texto informativo en textSecondary
@@ -820,9 +833,7 @@ class _ChatGatedImageState extends State<ChatGatedImage> {
       );
     }
     // A-115 (spec 028): anuncia imagen + acción de ampliar para TalkBack.
-    final imgLabel = widget.uri.host.isNotEmpty
-        ? Strings.of(context).chatImageFromHostTapToEnlarge(widget.uri.host)
-        : Strings.of(context).chatImageTapToEnlarge;
+    final imgLabel = description;
     return Semantics(
       image: true,
       button: true,
