@@ -41,7 +41,9 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
             stamp = (st.st_mtime_ns, st.st_size)
         except OSError:
             stamp = None
-        if stamp != state['stamp'] or stamp is None:
+        # Reload when the file changed, or keep retrying while no valid policy
+        # is loaded (a transient read error must not block delegation forever).
+        if stamp != state['stamp'] or stamp is None or state['policy'] is None:
             state.update(stamp=stamp, policy=None, caller=None)
             try:
                 with path.open(encoding='utf-8') as source:

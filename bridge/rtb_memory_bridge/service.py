@@ -5,6 +5,7 @@ Hermes registration context; tool arguments can never change it.
 """
 import hashlib
 import json
+import sqlite3
 import time
 
 try:  # package import (Hermes)
@@ -75,6 +76,8 @@ class BridgeService:
             return {"status": "rejected", "reasons": ["too large"]}
         except OutboxFull:
             return {"status": "rejected", "reasons": ["outbox full"]}
+        except sqlite3.OperationalError:
+            return {"status": "rejected", "reasons": ["outbox unavailable"]}
         return {"status": "review" if decision.review else "queued", "reasons": []}
 
     def _available(self):
