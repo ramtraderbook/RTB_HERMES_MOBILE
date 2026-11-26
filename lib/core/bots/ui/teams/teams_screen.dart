@@ -53,8 +53,16 @@ class _TeamsScreenState extends State<TeamsScreen> {
         await teams.update(team);
       }
     } on FormatException catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+      _showError(e.message);
+    } on ArgumentError catch (e) {
+      _showError(e.toString());
+    } on StateError catch (e) {
+      _showError(e.message);
     }
+  }
+
+  void _showError(String message) {
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _delete(LogicalTeam team) async {
@@ -68,7 +76,16 @@ class _TeamsScreenState extends State<TeamsScreen> {
         HermesDialogAction(key: const ValueKey('team-delete-confirm'), label: s.rtbTeamsDelete, value: true, style: HermesDialogActionStyle.destructive),
       ],
     );
-    if (yes == true) await teams.delete(team.id);
+    if (yes != true || !mounted) return;
+    try {
+      await teams.delete(team.id);
+    } on FormatException catch (e) {
+      _showError(e.message);
+    } on ArgumentError catch (e) {
+      _showError(e.toString());
+    } on StateError catch (e) {
+      _showError(e.message);
+    }
   }
 
   @override

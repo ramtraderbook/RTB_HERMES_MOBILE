@@ -67,6 +67,32 @@ void main() {
     expect(find.byKey(const ValueKey('teams-empty')), findsOneWidget);
   });
 
+  testWidgets('stale edit and delete show errors instead of throwing', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LogicalTeams();
+    await store.create(LogicalTeam(id: 't1', name: 'Alpha', members: []));
+    await tester.pumpWidget(_app(store, roster));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('team-edit-t1')));
+    await tester.pumpAndSettle();
+    await store.delete('t1');
+    await tester.tap(find.byKey(const ValueKey('team-editor-save')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(store.teams, isEmpty);
+
+    await store.create(LogicalTeam(id: 't2', name: 'Beta', members: []));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('team-delete-t2')));
+    await tester.pumpAndSettle();
+    await store.delete('t2');
+    await tester.tap(find.byKey(const ValueKey('team-delete-confirm')));
+    await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(store.teams, isEmpty);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a team without a name is not saved', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = LogicalTeams();
