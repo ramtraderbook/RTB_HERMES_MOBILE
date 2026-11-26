@@ -19,7 +19,8 @@ void main() {
     final job = await repo.create(name: 'Morning', prompt: 'Check', schedule: 'every 1h', deliver: 'bot-chat', model: '', provider: '');
     await repo.update(job, name: 'Evening', prompt: 'Check', schedule: 'every 2h', deliver: 'bot-chat', model: '', provider: '');
     expect(requests.every((r) => r.url.queryParameters['profile'] == 'builder'), true);
-    final created = jsonDecode(requests.first.body) as Map;
+    // The first request is the pre-create snapshot GET (F7 dedupe); the create is the POST.
+    final created = jsonDecode(requests.firstWhere((r) => r.method == 'POST').body) as Map;
     final updated = (jsonDecode(requests.last.body) as Map)['updates'] as Map;
     expect(created['name'], '[bot:builder] Morning'); expect(created['deliver'], 'bot-chat');
     expect(updated['name'], '[bot:builder] Evening'); expect(updated['deliver'], 'bot-chat');

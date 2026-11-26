@@ -50,15 +50,9 @@ class CronCancelResult {
   const CronCancelResult({required this.cancelled, this.executionId = ''});
 }
 
-class _MultipleCreateMatches implements Exception {
-  final Object error;
-  final StackTrace stack;
-  const _MultipleCreateMatches(this.error, this.stack);
-}
-
 /// Contrato móvil de Cron, construido sobre los mismos endpoints que Desktop.
 class CronRepository {
-  static final _creates = Expando<Map<(String, String, String, String), Future<CronJob>>>();
+  static final _creates = Expando<Map<Object, Future<CronJob>>>();
 
   final DashboardClient client;
   final String profile;
@@ -353,26 +347,38 @@ class CronRepository {
     CronCatchUp catchUp = CronCatchUp.serverDefault,
   }) {
     final effectiveName = botRoutines ? botRoutineName(profile, name, prompt) : name;
-    final key = (_ownProfile, effectiveName, schedule, prompt);
+    // Only an identical create still in flight is shared (a double tap);
+    // once it settles the key is dropped, so a later create — after a delete,
+    // or with other settings — always posts.
+    final key = (_ownProfile, effectiveName, schedule, prompt, timezone ?? '', deliver, model, provider, catchUp);
     final creates = _creates[client] ??= {};
     final existing = creates[key];
     if (existing != null) return existing;
-    late final Future<CronJob> future;
-    future = _createOnce(name: name, prompt: prompt, schedule: schedule, deliver: deliver, model: model, provider: provider, timezone: timezone, catchUp: catchUp, effectiveName: effectiveName).then((result) {
-      if (!result.$2) creates.remove(key);
-      return result.$1;
-    }, onError: (Object error, StackTrace stack) {
-      if (error is _MultipleCreateMatches) {
-        Error.throwWithStackTrace(error.error, error.stack);
-      }
+    final future = _createOnce(name: name, prompt: prompt, schedule: schedule, deliver: deliver, model: model, provider: provider, timezone: timezone, catchUp: catchUp, effectiveName: effectiveName)
+        .whenComplete(() {
+      // A block, not an arrow: returning the removed future would make
+      // whenComplete wait on itself.
       creates.remove(key);
-      Error.throwWithStackTrace(error, stack);
     });
     creates[key] = future;
     return future;
   }
 
-  Future<(CronJob, bool)> _createOnce({required String name, required String prompt, required String schedule, required String deliver, required String model, required String provider, String? timezone, required CronCatchUp catchUp, required String effectiveName}) async {
+  /// The name Hermes stores when none is sent (cron/jobs.py: prompt[:50].strip()).
+  static String _serverDefaultName(String prompt) {
+    final p = prompt.trim();
+    return (p.length > 50 ? p.substring(0, 50) : p).trim();
+  }
+
+  Future<CronJob> _createOnce({required String name, required String prompt, required String schedule, required String deliver, required String model, required String provider, String? timezone, required CronCatchUp catchUp, required String effectiveName}) async {
+    // Ids that existed before this POST: after an ambiguous failure only a
+    // job that was not there before can be the one this request created.
+    Set<String>? before;
+    try {
+      before = {for (final job in await listJobs()) job.id};
+    } catch (_) {
+      before = null; // without a snapshot an ambiguous failure is reported as is
+    }
     try {
     final data = await client.apiPost(
       'cron/jobs${_query()}',
@@ -389,22 +395,32 @@ class CronRepository {
       },
     );
     // Created in this repository's profile.
-    return (CronJob.fromJson(
+    return CronJob.fromJson(
       data,
-    ).withSourceProfile(profile.isEmpty ? 'default' : profile), false);
+    ).withSourceProfile(profile.isEmpty ? 'default' : profile);
     } catch (error, stack) {
-      if (error is TimeoutException || error is SocketException || error is http.ClientException || (error is DashboardHttpException && error.statusCode >= 500 && error.statusCode < 600)) {
+      final ambiguous = error is TimeoutException || error is SocketException || error is HandshakeException || error is HttpException || error is http.ClientException || (error is DashboardHttpException && error.statusCode >= 500 && error.statusCode < 600);
+      if (ambiguous && before != null) {
+        final wantedName = effectiveName.isEmpty ? _serverDefaultName(prompt) : effectiveName;
+        final wantedZone = (timezone ?? '').trim();
+        final wantedDeliver = deliver.isEmpty ? 'local' : deliver;
         List<CronJob>? matches;
         try {
           final jobs = await listJobs();
-          matches = jobs.where((job) => job.name == effectiveName && job.scheduleExpression == schedule && job.prompt == prompt).toList();
+          matches = jobs
+              .where((job) =>
+                  !before!.contains(job.id) &&
+                  job.name == wantedName &&
+                  job.scheduleExpression == schedule &&
+                  job.prompt == prompt &&
+                  (job.timezone ?? '').trim() == wantedZone &&
+                  (job.deliver.isEmpty || job.deliver == wantedDeliver))
+              .toList();
         } catch (_) {
           // Preserve the original create failure if reconciliation fails.
         }
-        if (matches?.length == 1) return (matches!.single, true);
-        if (matches != null && matches.length > 1) {
-          throw _MultipleCreateMatches(error, stack);
-        }
+        // Exactly one new matching job: the request was applied.
+        if (matches != null && matches.length == 1) return matches.single;
       }
       Error.throwWithStackTrace(error, stack);
     }

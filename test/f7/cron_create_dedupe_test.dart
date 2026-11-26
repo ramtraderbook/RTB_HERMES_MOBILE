@@ -7,109 +7,115 @@ import 'package:hermes_android/core/services/cron_repository.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
-void main() {
-  Future<dynamic> create(CronRepository repo) => repo.create(
-    name: 'name', prompt: 'prompt', schedule: '0 9 * * *',
-    deliver: 'local', model: '', provider: '',
-  );
-  const job = {'id': 'one', 'name': 'name', 'prompt': 'prompt', 'schedule': '0 9 * * *'};
+/// A fake Hermes cron store. A POST may be applied and still fail to answer
+/// ([failAfterApply]), which is the ambiguous case reconciliation handles.
+class _Server {
+  final jobs = <Map<String, dynamic>>[];
+  int posts = 0;
+  int lists = 0;
+  Object? failAfterApply;
+  Object? failWithoutApply;
+  http.Response? postResponse;
+  bool listFails = false;
+  int _next = 0;
 
-  test('concurrent creates share one post', () async {
-    final response = Completer<http.Response>();
-    var posts = 0;
-    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) {
-      posts++;
-      return response.future;
-    })));
+  CronRepository repo() => CronRepository(DashboardClient(
+        host: 'hermes.local',
+        manualToken: 'token',
+        httpClientOverride: MockClient((request) async {
+          if (request.method == 'POST') {
+            posts++;
+            if (failWithoutApply != null) throw failWithoutApply!;
+            if (postResponse != null) return postResponse!;
+            final body = jsonDecode(request.body) as Map<String, dynamic>;
+            final prompt = body['prompt'] as String;
+            final job = {
+              'id': 'job-${_next++}',
+              'name': body['name'] ?? (prompt.trim().length > 50 ? prompt.trim().substring(0, 50) : prompt.trim()).trim(),
+              'prompt': prompt,
+              'schedule': body['schedule'],
+              if (body['timezone'] != null) 'timezone': body['timezone'],
+              'deliver': body['deliver'],
+            };
+            jobs.add(job);
+            if (failAfterApply != null) throw failAfterApply!;
+            return http.Response(jsonEncode(job), 200);
+          }
+          lists++;
+          if (listFails) return http.Response('failed', 500);
+          return http.Response(jsonEncode(jobs), 200);
+        }),
+      ));
+}
+
+Future<dynamic> create(CronRepository repo, {String name = 'name', String prompt = 'prompt', String? timezone}) => repo.create(
+      name: name, prompt: prompt, schedule: '0 9 * * *',
+      deliver: 'local', model: '', provider: '', timezone: timezone,
+    );
+
+void main() {
+  test('concurrent identical creates share one post', () async {
+    final server = _Server();
+    final repo = server.repo();
     final first = create(repo);
     final second = create(repo);
     expect(identical(first, second), isTrue);
-    response.complete(http.Response(jsonEncode(job), 200));
     await Future.wait([first, second]);
-    expect(posts, 1);
+    expect(server.posts, 1);
+    expect(server.jobs, hasLength(1));
   });
 
-  test('timeout reconciles and retry does not post', () async {
-    var posts = 0;
-    var lists = 0;
-    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
-      if (request.method == 'POST') { posts++; throw TimeoutException('lost'); }
-      lists++;
-      expect(request.url.queryParameters['profile'], 'default');
-      return http.Response(jsonEncode([job]), 200);
-    })));
-    expect((await create(repo)).id, 'one');
-    expect((await create(repo)).id, 'one');
-    expect(posts, 1);
-    expect(lists, 1);
+  test('a timeout after the server applied the create returns the new job', () async {
+    final server = _Server()..failAfterApply = TimeoutException('lost');
+    final job = await create(server.repo());
+    expect(job.id, 'job-0');
+    expect(server.posts, 1);
   });
 
-  test('timeout without match retains original error', () async {
+  test('a pre-existing identical job is never taken for the failed create', () async {
+    final server = _Server();
+    server.jobs.add({'id': 'old', 'name': 'name', 'prompt': 'prompt', 'schedule': '0 9 * * *', 'deliver': 'local'});
     final error = TimeoutException('lost');
-    var lists = 0;
-    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
-      if (request.method == 'POST') throw error;
-      lists++;
-      return http.Response('[]', 200);
-    })));
-    await expectLater(create(repo), throwsA(same(error)));
-    expect(lists, 1);
+    server.failWithoutApply = error;
+    await expectLater(create(server.repo()), throwsA(same(error)));
   });
 
-  test('multiple matches retain original error without retrying POST', () async {
-    final error = TimeoutException('lost');
-    var posts = 0;
-    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
-      if (request.method == 'POST') { posts++; throw error; }
-      return http.Response(jsonEncode([job, {...job, 'id': 'two'}]), 200);
-    })));
-    await expectLater(create(repo), throwsA(same(error)));
-    await expectLater(create(repo), throwsA(same(error)));
-    expect(posts, 1);
+  test('an unnamed routine is matched by the name Hermes derives', () async {
+    final server = _Server()..failAfterApply = http.ClientException('connection lost');
+    final job = await create(server.repo(), name: '', prompt: 'Summarize the market every morning');
+    expect(job.name, 'Summarize the market every morning');
   });
 
-  test('5xx reconciles', () async {
-    var lists = 0;
-    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
-      if (request.method == 'POST') return http.Response('failed', 500);
-      lists++;
-      return http.Response(jsonEncode([job]), 200);
-    })));
-    expect((await create(repo)).id, 'one');
-    expect(lists, 1);
+  test('a different timezone is a different create', () async {
+    final server = _Server();
+    server.jobs.add({'id': 'old', 'name': 'name', 'prompt': 'prompt', 'schedule': '0 9 * * *', 'timezone': 'UTC', 'deliver': 'local'});
+    final repo = server.repo();
+    final job = await create(repo, timezone: 'America/Guayaquil');
+    expect(job.id, 'job-0');
+    expect(server.posts, 1);
   });
 
-  test('connection error reconciles', () async {
-    var lists = 0;
-    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
-      if (request.method == 'POST') throw http.ClientException('connection lost');
-      lists++;
-      return http.Response(jsonEncode([job]), 200);
-    })));
-    expect((await create(repo)).id, 'one');
-    expect(lists, 1);
+  test('once settled, the same create posts again (after a delete, for example)', () async {
+    final server = _Server();
+    final repo = server.repo();
+    await create(repo);
+    server.jobs.clear();
+    await create(repo);
+    expect(server.posts, 2);
   });
 
-  test('listing failure surfaces original error', () async {
-    final error = TimeoutException('lost');
-    var lists = 0;
-    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
-      if (request.method == 'POST') throw error;
-      lists++;
-      return http.Response('failed', 500);
-    })));
-    await expectLater(create(repo), throwsA(same(error)));
-    expect(lists, 1);
+  test('5xx after apply reconciles; 4xx does not list after the POST', () async {
+    final server = _Server()..failAfterApply = const DashboardHttpException(500, body: 'failed');
+    expect((await create(server.repo())).id, 'job-0');
+    final bad = _Server()..postResponse = http.Response('bad', 400);
+    await expectLater(create(bad.repo()), throwsA(isA<DashboardHttpException>()));
+    expect(bad.lists, 1); // only the snapshot taken before the POST
   });
 
-  test('4xx does not list jobs', () async {
-    var lists = 0;
-    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
-      if (request.method == 'POST') return http.Response('bad', 400);
-      lists++;
-      return http.Response('[]', 200);
-    })));
-    await expectLater(create(repo), throwsA(isA<DashboardHttpException>()));
-    expect(lists, 0);
+  test('without a snapshot the ambiguous failure is reported as is', () async {
+    final server = _Server()
+      ..listFails = true
+      ..failAfterApply = TimeoutException('lost');
+    await expectLater(create(server.repo()), throwsA(isA<TimeoutException>()));
   });
 }
