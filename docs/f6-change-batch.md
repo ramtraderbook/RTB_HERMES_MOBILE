@@ -80,3 +80,4 @@ Only Hermes General can hand work to `rtbtrading`. `max_active` is the cap on ac
   (kanban_create) blocked; Hermes General -> rtb-worker and the fan-out rtb-worker, rtb-revisor allowed
   (real Kanban counts read); rtb-orquestador -> rtbtrading blocked, fan-out including rtbtrading blocked,
   -> rtb-worker allowed; web_search untouched.
+- 2026-11-26 redeploy after the F8 fault-fixture fixes (1d8b0d4): backup hermes-f8-plugins-20261126T135851Z (521 files, 27 SQLite, drill 0 mismatches); memory bridge and the policy plugin in all six profiles swapped in; gateway PID 352560 back in 10 s (Telegram/Discord connected), Dashboard loopback; smoke 4: worker->rtbtrading blocked, General->rtb-worker allowed, publish delivered (4 published, 0 pending), oversized content rejected; no gateway errors.
