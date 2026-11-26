@@ -631,6 +631,7 @@ void main() {
           label: 'Existing',
           host: '100.90.80.70',
           port: 8642,
+          useHttps: true,
           apiKey: 'old-token',
         ),
       );
@@ -638,6 +639,7 @@ void main() {
       const link = PairingLink(
         host: '100.90.80.70',
         port: 8642,
+        useHttps: true,
         token: 'rotated-token',
       );
 

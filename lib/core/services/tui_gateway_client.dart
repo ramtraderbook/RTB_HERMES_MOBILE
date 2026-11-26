@@ -10994,7 +10994,9 @@ class TuiGatewayClient
   }
 
   void _requireActualInterrupt(Map<String, dynamic> result) {
-    if (result['interrupted'] == true || result['status'] == 'interrupted') {
+    // RTB F3 S12: an explicit negative answer is not a stop. Servers that
+    // acknowledge without these fields keep the upstream contract (ack).
+    if (result['interrupted'] != false && result['status'] != 'not_interrupted') {
       return;
     }
     throw const TuiGatewayRpcError(

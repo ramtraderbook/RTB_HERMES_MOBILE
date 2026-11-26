@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../l10n/app_localizations.dart';
 import '../../main.dart';
 import '../bots/ui/profile/profile_delete_flow.dart';
+import '../design/modal.dart' show showHermesDialogRoute;
 import '../services/active_profile_scope.dart';
 import '../services/bot_roster_store.dart';
 import '../services/connection_manager.dart';
@@ -61,7 +62,7 @@ Future<bool> deleteProfileWithBackup(
     );
     if (!ok || !context.mounted) return false;
   }
-  final removed = await showDialog<bool>(
+  final removed = await showHermesDialogRoute<bool>(
     context: context,
     builder: (ctx) => ProfileDeleteDialog(
       name: name,

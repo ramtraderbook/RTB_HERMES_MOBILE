@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../design/modal.dart' show HermesDialogAction, HermesDialogActionStyle, showHermesDialog;
 import '../services/memory_bridge_client.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -49,10 +50,15 @@ class _UnifiedMemoryScreenState extends State<UnifiedMemoryScreen> {
   }
   Future<void> action(String action, {bool destructive = false}) async {
     if (destructive) {
-      final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-        title: Text(Strings.of(context).rtbMemoryConfirmAction),
-        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: Text(Strings.of(context).rtbMemoryCancel)), TextButton(onPressed: () => Navigator.pop(context, true), child: Text(Strings.of(context).rtbMemoryConfirm))],
-      ));
+      final confirmed = await showHermesDialog<bool>(
+        context: context,
+        useRootNavigator: true,
+        title: Strings.of(context).rtbMemoryConfirmAction,
+        actions: [
+          HermesDialogAction(label: Strings.of(context).rtbMemoryCancel, value: false, style: HermesDialogActionStyle.cancel),
+          HermesDialogAction(label: Strings.of(context).rtbMemoryConfirm, value: true),
+        ],
+      );
       if (confirmed != true || !mounted) return;
     }
     try {

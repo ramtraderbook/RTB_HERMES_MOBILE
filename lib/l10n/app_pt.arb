@@ -15203,5 +15203,6 @@
   "f3FieldAvatar": "Avatar",
   "f3Save": "Guardar",
   "f3Capabilities": "Capacidades",
-  "f3SecondOrchestrator": "Hermes General é o perfil predefinido que já existe. Não é criado um segundo."
+  "f3SecondOrchestrator": "Hermes General é o perfil predefinido que já existe. Não é criado um segundo.",
+  "rtbImageSourceBlocked": "Imagem não carregada (origem não suportada)"
 }

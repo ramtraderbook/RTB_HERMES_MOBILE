@@ -16615,5 +16615,6 @@
   "f3SecondOrchestrator": "Hermes General es el perfil predeterminado que ya existe. No se crea un segundo.",
   "@f3CreatedIdentity": {"placeholders": {"name": {"type": "String"}}},
   "@f3ShowArchived": {"placeholders": {"count": {"type": "int"}}},
-  "@f3DeleteTypeName": {"placeholders": {"name": {"type": "String"}}}
+  "@f3DeleteTypeName": {"placeholders": {"name": {"type": "String"}}},
+  "rtbImageSourceBlocked": "Imagen no cargada (origen no admitido)"
 }

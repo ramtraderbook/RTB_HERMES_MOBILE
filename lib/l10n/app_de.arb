@@ -10290,5 +10290,6 @@
   "f3FieldAvatar": "Avatar",
   "f3Save": "Speichern",
   "f3Capabilities": "Fähigkeiten",
-  "f3SecondOrchestrator": "Hermes General ist das vorhandene Standardprofil. Ein zweites wird nicht erstellt."
+  "f3SecondOrchestrator": "Hermes General ist das vorhandene Standardprofil. Ein zweites wird nicht erstellt.",
+  "rtbImageSourceBlocked": "Bild nicht geladen (nicht unterstützte Quelle)"
 }

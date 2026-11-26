@@ -70,45 +70,68 @@ class _ProfileDeleteDialogState extends State<ProfileDeleteDialog> {
   Widget build(BuildContext context) {
     final s = Strings.of(context);
     final colors = Theme.of(context).hermes;
-    return AlertDialog(
-      scrollable: true,
+    return Dialog(
       key: const ValueKey('f3-delete-dialog'),
-      title: Text(s.f3Delete),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(s.f3DeleteImpact, key: const ValueKey('f3-delete-impact')),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('f3-delete-typed'),
-            controller: _typed,
-            decoration: InputDecoration(
-              labelText: s.f3DeleteTypeName(widget.name),
-            ),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _error!,
-                key: const ValueKey('f3-delete-error'),
-                style: TextStyle(color: colors.error),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(s.f3Delete, style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 16),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(s.f3DeleteImpact, key: const ValueKey('f3-delete-impact')),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const ValueKey('f3-delete-typed'),
+                          controller: _typed,
+                          decoration: InputDecoration(
+                            labelText: s.f3DeleteTypeName(widget.name),
+                          ),
+                        ),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              _error!,
+                              key: const ValueKey('f3-delete-error'),
+                              style: TextStyle(color: colors.error),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-        ],
+            const SizedBox(height: 16),
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+                  child: Text(s.f3Cancel),
+                ),
+                TextButton(
+                  key: const ValueKey('f3-delete-confirm'),
+                  onPressed: _busy ? null : _confirm,
+                  child: Text(s.f3DeleteConfirm),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(s.f3Cancel),
-        ),
-        TextButton(
-          key: const ValueKey('f3-delete-confirm'),
-          onPressed: _busy ? null : _confirm,
-          child: Text(s.f3DeleteConfirm),
-        ),
-      ],
     );
   }
 }

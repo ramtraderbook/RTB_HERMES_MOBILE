@@ -26,7 +26,7 @@ import '../../l10n/app_localizations.dart';
 import '../bots/data/profile_lifecycle.dart';
 import '../bots/ui/profile/profile_hub_screen.dart';
 import '../bots/ui/profile/profile_rename_sheet.dart';
-import '../design/modal.dart' show HermesAction, showHermesMenu;
+import '../design/modal.dart' show HermesAction, showHermesMenu, showHermesDialogRoute;
 import '../models/agent_profile.dart';
 import '../services/active_profile_scope.dart';
 import '../services/bot_roster_store.dart';
@@ -297,7 +297,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
         ) ==
         ProfileRenameKind.displayNameOnly;
     String? applied;
-    final renamed = await showDialog<bool>(
+    final renamed = await showHermesDialogRoute<bool>(
       context: context,
       builder: (_) => ProfileRenameSheet(
         name: p.name,

@@ -10290,5 +10290,6 @@
   "f3FieldAvatar": "头像",
   "f3Save": "保存",
   "f3Capabilities": "能力",
-  "f3SecondOrchestrator": "Hermes General 就是已有的默认配置。不会再创建一个。"
+  "f3SecondOrchestrator": "Hermes General 就是已有的默认配置。不会再创建一个。",
+  "rtbImageSourceBlocked": "未加载图片（不支持的来源）"
 }

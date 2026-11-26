@@ -352,11 +352,19 @@ bool isAllowedMarkdownLinkScheme(String? href) {
 /// Un enlace `http`/`https` se abre dentro de la app, en el navegador
 /// integrado ([openWebLinkInApp], decisión de the owner para 1.4.0; Desktop lo
 /// abre fuera); `mailto:` sigue yendo a la app de correo.
+const _nonFileRefSchemes = {
+  'file', 'javascript', 'data', 'content', 'intent', 'vbscript', 'blob',
+  'http', 'https', 'mailto',
+};
+
 Future<void> openChatMarkdownLink(BuildContext context, String? href) async {
   // A link to a file of the agent's machine opens as the file chip does:
   // in the viewer when the conversation can read it, else its path is copied.
   final parsedLink = href == null ? null : Uri.tryParse(href);
-  final fileRef = parsedLink != null && !parsedLink.hasScheme
+  // RTB G4: URI schemes are never agent file refs; relative refs such as
+  // `a.dart:120` (which RFC 3986 parses with scheme "a.dart") still are.
+  final fileRef = parsedLink != null &&
+          !_nonFileRefSchemes.contains(parsedLink.scheme.toLowerCase())
       ? chatLinkFileRef(href)
       : null;
   if (fileRef != null) {
@@ -751,11 +759,13 @@ class _ChatGatedImageState extends State<ChatGatedImage> {
   Widget build(BuildContext context) {
     final colors = widget.colors;
     final alt = widget.alt?.trim();
-    final description = alt == null || alt.isEmpty
-        ? Strings.of(context).chatImageTapToEnlarge
-        : alt;
+    final hasAlt = alt != null && alt.isNotEmpty;
     if (!_isRemote) {
-      return _failedBox(HIcons.broken_image_outlined, description);
+      // RTB G4: a non-http(s) source is never loaded; say so (or show alt).
+      return _failedBox(
+        HIcons.broken_image_outlined,
+        hasAlt ? alt : Strings.of(context).rtbImageSourceBlocked,
+      );
     }
     if (_isRemote && !_loadRequested) {
       final host = widget.uri.host.isNotEmpty
@@ -767,7 +777,9 @@ class _ChatGatedImageState extends State<ChatGatedImage> {
       // dominio suelto).
       return Semantics(
         button: true,
-        label: '$description. ${Strings.of(context).chaLoadImageFrom(domain)}',
+        label: hasAlt
+            ? '$alt. ${Strings.of(context).chaLoadImageFrom(domain)}'
+            : Strings.of(context).chaLoadImageFrom(domain),
         child: GestureDetector(
           onTap: _loadRemoteImage,
           child: Container(
@@ -791,7 +803,9 @@ class _ChatGatedImageState extends State<ChatGatedImage> {
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    description,
+                    // The host stays visible: the owner decides where it
+                    // loads from (RTB G4).
+                    domain,
                     textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     // A-112 (spec 028): texto informativo en textSecondary
@@ -833,7 +847,7 @@ class _ChatGatedImageState extends State<ChatGatedImage> {
       );
     }
     // A-115 (spec 028): anuncia imagen + acción de ampliar para TalkBack.
-    final imgLabel = description;
+    final imgLabel = hasAlt ? alt : Strings.of(context).chatImageTapToEnlarge;
     return Semantics(
       image: true,
       button: true,

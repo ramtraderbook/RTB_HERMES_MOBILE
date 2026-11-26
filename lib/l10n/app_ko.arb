@@ -10290,5 +10290,6 @@
   "f3FieldAvatar": "아바타",
   "f3Save": "저장",
   "f3Capabilities": "기능",
-  "f3SecondOrchestrator": "Hermes General은 이미 있는 기본 프로필입니다. 두 번째는 만들지 않습니다."
+  "f3SecondOrchestrator": "Hermes General은 이미 있는 기본 프로필입니다. 두 번째는 만들지 않습니다.",
+  "rtbImageSourceBlocked": "이미지를 불러오지 않음(지원되지 않는 출처)"
 }

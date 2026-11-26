@@ -8,6 +8,7 @@ import '../../../../l10n/app_localizations.dart';
 import '../../../capabilities/capabilities_screen.dart';
 import '../../../capabilities/capability_models.dart';
 import '../../../design/hermes_design.dart' show HermesStatusTone, HermesTag;
+import '../../../design/modal.dart' show showHermesDialogRoute;
 import '../../../models/agent_profile.dart';
 import '../../../config/feature_flags.dart';
 import '../../../navigation/agents_destination.dart';
@@ -515,7 +516,7 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
     final profile = _agentProfile;
     final dash = DashboardClient.lazy(widget.connection);
     try {
-      await showDialog<bool>(
+      await showHermesDialogRoute<bool>(
         context: context,
         builder: (context) => ProfileRenameSheet(
           name: _profile,
@@ -534,7 +535,7 @@ class _ProfileHubScreenState extends State<ProfileHubScreen> {
   Future<void> _openDelete() async {
     final dash = DashboardClient.lazy(widget.connection);
     try {
-      await showDialog<bool>(
+      await showHermesDialogRoute<bool>(
         context: context,
         builder: (context) => ProfileDeleteDialog(
           name: _profile,

@@ -84,46 +84,69 @@ class _ProfileRenameSheetState extends State<ProfileRenameSheet> {
     final displayOnly =
         profileRenameKind(widget.name, isDefault: widget.isDefault) ==
         ProfileRenameKind.displayNameOnly;
-    return AlertDialog(
-      scrollable: true,
+    return Dialog(
       key: const ValueKey('f3-rename-dialog'),
-      title: Text(s.f3Rename),
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            displayOnly ? s.f3RenameDefaultImpact : s.f3RenameImpact,
-            key: const ValueKey('f3-rename-impact'),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            key: const ValueKey('f3-rename-next'),
-            controller: _next,
-            decoration: InputDecoration(labelText: s.f3FieldName),
-          ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                _error!,
-                key: const ValueKey('f3-rename-error'),
-                style: TextStyle(color: colors.error),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(s.f3Rename, style: Theme.of(context).textTheme.headlineSmall),
+                    const SizedBox(height: 16),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          displayOnly ? s.f3RenameDefaultImpact : s.f3RenameImpact,
+                          key: const ValueKey('f3-rename-impact'),
+                        ),
+                        const SizedBox(height: 12),
+                        TextField(
+                          key: const ValueKey('f3-rename-next'),
+                          controller: _next,
+                          decoration: InputDecoration(labelText: s.f3FieldName),
+                        ),
+                        if (_error != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Text(
+                              _error!,
+                              key: const ValueKey('f3-rename-error'),
+                              style: TextStyle(color: colors.error),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
             ),
-        ],
+            const SizedBox(height: 16),
+            OverflowBar(
+              alignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: _busy ? null : () => Navigator.of(context).pop(false),
+                  child: Text(s.f3Cancel),
+                ),
+                TextButton(
+                  key: const ValueKey('f3-rename-confirm'),
+                  onPressed: _busy ? null : _confirm,
+                  child: Text(s.f3RenameConfirm),
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _busy ? null : () => Navigator.of(context).pop(false),
-          child: Text(s.f3Cancel),
-        ),
-        TextButton(
-          key: const ValueKey('f3-rename-confirm'),
-          onPressed: _busy ? null : _confirm,
-          child: Text(s.f3RenameConfirm),
-        ),
-      ],
     );
   }
 }
