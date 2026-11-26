@@ -28,6 +28,18 @@ void main() {
         return http.Response(jsonEncode({'status': 'ok', 'results': [{'id': '1', 'title': 'Example', 'content': 'Body', 'topic_key': 'rtb/ops/key', 'domain': 'ops', 'created_at': '2026-01-01'}]}), 200);
       }
       if (request.method == 'POST') {
+        if (path.contains('/observations/plural/')) {
+          return http.Response(jsonEncode({'status': 'denied', 'reasons': ['invalid id', 'other']}), 200);
+        }
+        if (path.contains('/observations/auth/')) {
+          return http.Response(jsonEncode({'detail': 'Not authenticated'}), 401);
+        }
+        if (path.contains('/observations/bad4/')) {
+          return http.Response('not json', 400);
+        }
+        if (path.contains('/observations/bad5/')) {
+          return http.Response('not json', 500);
+        }
         if (path.contains('/observations/queued/')) {
           return http.Response(jsonEncode({'status': 'queued'}), 200);
         }
@@ -93,6 +105,14 @@ void main() {
     final forbidden = await client.request('forbidden', 'archive');
     expect(forbidden.success, isFalse);
     expect(forbidden.reason, 'not an authorized owner');
+  });
+  test('request decodes plural and defensive error bodies', () async {
+    for (final entry in {'plural': 'invalid id', 'auth': 'Not authenticated', 'bad4': null, 'bad5': null}.entries) {
+      final result = await client.request(entry.key, 'archive');
+      expect(result.status, 'denied');
+      expect(result.success, isFalse);
+      expect(result.reason, entry.value);
+    }
   });
   test('request sends confirmation and decodes refusal', () async {
     final result = await client.request('1', 'archive', confirm: true, note: 'note');

@@ -62,7 +62,12 @@ class MemoryRequestResult {
   final String? reason;
   bool get success => status == 'queued' || status == 'recorded';
   MemoryRequestResult.fromJson(Map<String, dynamic> json)
-    : status = json['status'] as String, reason = json['reason'] as String?;
+    : status = json['status'] is String ? json['status'] as String : 'denied',
+      reason = json['reason'] is String
+          ? json['reason'] as String
+          : json['reasons'] is List && (json['reasons'] as List).isNotEmpty && (json['reasons'] as List).first is String
+              ? (json['reasons'] as List).first as String
+              : json['detail'] is String ? json['detail'] as String : null;
 }
 
 class MemoryBridgeClient {
@@ -81,9 +86,15 @@ class MemoryBridgeClient {
     try {
       return MemoryRequestResult.fromJson(await _dashboard.apiPost('$_base/observations/${Uri.encodeComponent(id)}/$action', body: {'confirm': confirm, 'note': note}));
     } on DashboardHttpException catch (error) {
-      if (error.statusCode < 400 || error.statusCode >= 500) rethrow;
-      final decoded = jsonDecode(error.body);
-      return MemoryRequestResult.fromJson(decoded as Map<String, dynamic>);
+      if (error.statusCode < 400) rethrow;
+      dynamic decoded;
+      try {
+        decoded = jsonDecode(error.body);
+      } on FormatException {
+        return MemoryRequestResult.fromJson({});
+      }
+      if (error.statusCode >= 500) rethrow;
+      return MemoryRequestResult.fromJson(decoded is Map<String, dynamic> ? decoded : {});
     }
   }
   Future<MemorySearchResult> search(String query, String domain, {int? limit}) async {
