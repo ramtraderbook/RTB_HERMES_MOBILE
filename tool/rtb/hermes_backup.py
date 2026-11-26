@@ -1,6 +1,6 @@
 """Consistent Hermes backup with an off-path restore drill (spec §19.2).
 
-Usage: python tool/rtb/hermes_backup.py <label> [--home DIR] [--dest DIR] [--extra NAME=PATH ...]
+Usage: python tool/rtb/hermes_backup.py <label> [--home DIR] [--dest DIR] [--extra NAME=PATH ...] [--keep N]
 
 Copies, for HERMES_HOME and every profile: config.yaml, SOUL.md, the
 memories/, sessions/, cron/ and kanban/ trees and every SQLite database.
@@ -37,7 +37,7 @@ TREES = ("memories", "sessions", "cron", "kanban")
 FILES = ("config.yaml", "SOUL.md")
 SKIP_SUFFIX = re.compile(r"(-wal|-shm|-journal|\.lock)$", re.I)
 SENSITIVE = re.compile(r"(auth|secret|token|credential|password|apikey|api_key|\.env$|\.pem$|\.key$|\.p12$|\.pfx$)", re.I)
-RETENTION = "keep the 3 most recent hermes-* backups; older ones are removed by the owner"
+RETENTION = "older hermes-* backups are removed after a successful restore drill"
 
 
 def sha(path):
@@ -231,6 +231,34 @@ def restore_drill(bdir, manifest, dbs):
             raise RuntimeError("restore drill tree was not removed")
 
 
+def prune_backups(dest, current, keep):
+    old = []
+    for path in dest.glob("hermes-*"):
+        if path == current or path.is_symlink() or not path.is_dir():
+            continue
+        meta_path = path / "META.json"
+        sums_path = path / "SHA256SUMS.json"
+        if meta_path.is_symlink() or sums_path.is_symlink():
+            continue
+        try:
+            meta = json.loads(meta_path.read_text(encoding="utf-8"))
+            sums = json.loads(sums_path.read_text(encoding="utf-8"))
+            stamp = meta["utc"]
+            if not isinstance(sums, dict) or not sums or not re.fullmatch(r"\d{8}T\d{6}Z", stamp):
+                continue
+            if not all(key in meta for key in ("hermes_commit", "label", "files", "credentials_not_included")):
+                continue
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+        old.append((stamp, path.name, path))
+    old.sort()
+    deleted = []
+    for _, name, path in old[:max(0, len(old) - keep + 1)]:
+        shutil.rmtree(path)
+        deleted.append(name)
+    return deleted
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("label")
@@ -238,7 +266,10 @@ def main(argv=None):
     ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), ".rtb-backups"))
     ap.add_argument("--extra", action="append", default=[], metavar="NAME=PATH",
                     help="include an additional data root (repeatable)")
+    ap.add_argument("--keep", type=int, default=10, help="number of backups to retain (default: 10)")
     a = ap.parse_args(argv)
+    if a.keep < 1:
+        ap.error("--keep must be at least 1")
     extras = []
     local = os.environ.get("LOCALAPPDATA")
     default_extra = Path(local) / "rtb-engram" if local else None
@@ -267,7 +298,11 @@ def main(argv=None):
     if not manifest:
         print(json.dumps({"error": "backup manifest is empty", "credentials_not_included": True}))
         return 1
+    deleted = []
+    if not bad_hash and not bad_db:
+        deleted = prune_backups(Path(a.dest), bdir, a.keep)
     print(json.dumps({"backup": bdir.name, "files": len(manifest), "sqlite": len(dbs),
+                      "deleted": deleted,
                       "excluded_credentials": excluded, "credentials_not_included": True,
                       "drill_hash_mismatch": len(bad_hash),
                       "drill_integrity_failed": len(bad_db)}))

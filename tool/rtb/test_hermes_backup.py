@@ -126,6 +126,44 @@ class BackupTest(unittest.TestCase):
             finally:
                 con.close()
 
+    def test_retention_after_success_and_failed_drill(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home, con = make_home(root)
+            dest = root / "bk"
+            try:
+                old = []
+                for index in range(3):
+                    bdir, _, _, _ = hb.backup(home, dest, str(index))
+                    meta_path = bdir / "META.json"
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    meta["utc"] = f"2000010{index + 1}T000000Z"
+                    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                    old.append(bdir)
+                foreign = dest / "foreign"
+                foreign.mkdir()
+                missing = dest / "hermes-missing"
+                missing.mkdir()
+                output = io.StringIO()
+                with contextlib.redirect_stdout(output):
+                    rc = hb.main(["new", "--home", str(home), "--dest", str(dest), "--keep", "2"])
+                self.assertEqual(rc, 0)
+                self.assertEqual(json.loads(output.getvalue())["deleted"], [old[0].name, old[1].name])
+                self.assertFalse(old[0].exists())
+                self.assertFalse(old[1].exists())
+                self.assertTrue(old[2].exists())
+                self.assertTrue(foreign.exists())
+                self.assertTrue(missing.exists())
+                with patch.object(hb, "restore_drill", return_value=(["bad"], [])):
+                    rc = hb.main(["failed", "--home", str(home), "--dest", str(dest), "--keep", "1"])
+                self.assertEqual(rc, 1)
+                self.assertTrue(old[2].exists())
+                self.assertTrue(next(dest.glob("hermes-new-*")).exists())
+            finally:
+                con.close()
+
     def test_tool_version_recorded(self):
         with tempfile.TemporaryDirectory() as tmp:
             home, con = make_home(Path(tmp))
