@@ -1,0 +1,58 @@
+# F6 production change batch: orchestration policy
+
+Status: **draft, awaiting owner approval**. Nothing in this batch has been applied.
+
+Spec: `odd/tasks/f6-orchestration.md` (T3, D2/D3). Host: this VPS, Hermes native 8545feeb.
+
+## What changes
+
+1. **§19 backup** with `tool/rtb/hermes_backup.py` (label `hermes-f6-<UTC>`), restore drill included.
+2. **Policy plugin install.** Copy `bridge/rtb_orchestration_policy/` (without `tests/`) to
+   `%LOCALAPPDATA%\hermes\plugins\rtb_orchestration_policy\`.
+3. **Policy config** `%LOCALAPPDATA%\rtb-engram\orchestration.json` (owner-only ACL), one entry per
+   enabled profile with its Hermes home key (`hermes_constants.hermes_home_key()` of that profile's
+   home, captured by the install script, never typed by hand).
+4. **Enable** `rtb_orchestration_policy` in `plugins.enabled` of every profile in the delegation map
+   (a profile without the plugin is not policed, so all of them get it).
+5. **Kanban concurrency:** set `kanban.max_in_progress_per_profile` in the default profile config to
+   the same per-profile cap.
+6. **Restart** the gateway (`Hermes_Gateway` task) and the Dashboard, then smoke test.
+
+No migrations, no `hermes update`, no Tailscale change, no change to memory, Engram or RTB-Flow/MT5.
+
+## Proposed delegation map (owner decision)
+
+| Caller | May delegate to | max_active |
+| --- | --- | --- |
+| `default` (Hermes General) | `*` | 4 |
+| `rtb-orquestador` | `rtb-worker`, `rtb-revisor`, `rtbanalysis` | 3 |
+| `rtb-worker` | nobody | 2 |
+| `rtb-revisor` | nobody | 2 |
+| `rtbanalysis` | nobody | 2 |
+| `rtbtrading` | nobody | 1 |
+
+`global_max_active`: 8. `max_hops`: 4, matching Hermes' own `message_agent` hop guard.
+Only Hermes General can hand work to `rtbtrading`. `max_active` is the cap on active cards
+**assigned to** that profile; `null` means no limit and `0` blocks it.
+
+## Verification
+
+- The gateway is alive, and Telegram and Discord are connected. Dashboard: loopback listener, HTTPS 401.
+- Policy smoke test, run through the plugin's `register()` with the installed config:
+  - `rtb-worker` → `rtbtrading` via `message_agent`: blocked with "not authorized to delegate to rtbtrading".
+  - `default` → `rtb-worker`: allowed.
+  - A fan-out that includes one forbidden target: blocked.
+  - Kanban counts are read (no "quota unavailable").
+- The gateway log shows the plugin loaded and has no tracebacks.
+
+## Rollback
+
+1. Remove `rtb_orchestration_policy` from `plugins.enabled` in each profile and restore the
+   `kanban.max_in_progress_per_profile` value from the backup.
+2. Delete `%LOCALAPPDATA%\hermes\plugins\rtb_orchestration_policy\`. Keep `orchestration.json`
+   for audit.
+3. Restart the gateway and Dashboard and check that the listeners and platforms are back.
+
+## Record
+
+- (to fill in when executed)
