@@ -20,4 +20,18 @@ void main() {
     expect(reopened.isQuiet(now: DateTime(2026, 1, 2, 7)), isFalse);
     expect(reopened.isQuiet(now: DateTime(2026, 1, 2, 12)), isFalse);
   });
+
+  test('same-day window, inclusive start, equal bounds all day, invalid minutes rejected', () async {
+    SharedPreferences.setMockInitialValues({});
+    final policy = QuietPolicy(await SharedPreferences.getInstance());
+    await policy.setQuietHours(enabled: true, startMinute: 13 * 60, endMinute: 15 * 60);
+    expect(policy.inQuietHours(DateTime(2026, 1, 1, 13)), isTrue);
+    expect(policy.inQuietHours(DateTime(2026, 1, 1, 15)), isFalse);
+    expect(policy.inQuietHours(DateTime(2026, 1, 1, 12, 59)), isFalse);
+    await policy.setQuietHours(enabled: true, startMinute: 600, endMinute: 600);
+    expect(policy.inQuietHours(DateTime(2026, 1, 1, 3)), isTrue);
+    await policy.setQuietHours(enabled: false, startMinute: 600, endMinute: 600);
+    expect(policy.inQuietHours(DateTime(2026, 1, 1, 3)), isFalse);
+    expect(() => policy.setQuietHours(enabled: true, startMinute: 1440, endMinute: 0), throwsArgumentError);
+  });
 }

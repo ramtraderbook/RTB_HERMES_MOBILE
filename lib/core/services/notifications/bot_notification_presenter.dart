@@ -13,6 +13,7 @@ import 'notification_service.dart';
 import 'notification_strings.dart';
 import 'rich_notifications.dart';
 import 'room_watcher.dart';
+import 'quiet_policy.dart';
 
 /// Configured face of a Bot ([BotFaceIdentity.resolve]); null = unknown
 /// Bot (the unconfigured sphere is used).
@@ -348,6 +349,8 @@ class RichRoomNoticePresenter implements RoomNoticePresenter {
     final nowMs = _now().millisecondsSinceEpoch;
     final messages = <RichMessage>[];
     var alert = false;
+    // Needs-you and failures always sound; only routine news can be silenced.
+    var urgent = false;
     var accent = RichAccent.brand;
     int rank(int a) => switch (a) {
       RichAccent.failed => 3,
@@ -424,6 +427,7 @@ class RichRoomNoticePresenter implements RoomNoticePresenter {
             ),
           );
           alert = true;
+          urgent = true;
           tint(RichAccent.needsYou);
           replyTarget = event;
         case RoomMemberFailedNotice(:final event):
@@ -442,6 +446,7 @@ class RichRoomNoticePresenter implements RoomNoticePresenter {
             ),
           );
           alert = true;
+          urgent = true;
           tint(RichAccent.failed);
         case RoomBlockedNotice():
           messages.add(
@@ -455,6 +460,7 @@ class RichRoomNoticePresenter implements RoomNoticePresenter {
             ),
           );
           alert = true;
+          urgent = true;
           tint(RichAccent.failed);
         case RoomRoundFinishedNotice(
           :final repliedMemberIds,
@@ -527,6 +533,16 @@ class RichRoomNoticePresenter implements RoomNoticePresenter {
       }
     }
     if (messages.isEmpty) return;
+    // Owner silence (phone-only): a muted speaking bot or quiet hours keep a
+    // new round's card silent; it is still posted. Urgent states alert.
+    if (alert &&
+        !urgent &&
+        QuietPolicy(prefs).isQuiet(
+          profile: speaker == null ? null : memberProfile(room, speaker),
+          now: DateTime.now(),
+        )) {
+      alert = false;
+    }
     // Amber and red still mean something; a calm card is the Bot's own.
     if (accent == RichAccent.done || accent == RichAccent.brand) {
       final own = await botAccentFor(

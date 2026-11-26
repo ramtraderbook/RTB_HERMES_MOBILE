@@ -78,4 +78,21 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     expect((await finish(prefs, ok: true, job: 'c'))['silent'], isFalse);
   });
+
+  test('quiet hours silence a finished run but a failed run still alerts', () async {
+    final prefs = await SharedPreferences.getInstance();
+    await QuietPolicy(prefs).setQuietHours(enabled: true, startMinute: 600, endMinute: 600); // all day
+    Future<Map<String, dynamic>> run({required bool ok, required String id}) async {
+      final service = NotificationService(
+        prefs,
+        deliveryStore: NotificationDeliveryStore(databaseFactory: databaseFactoryFfi, databasePath: deliveryPath),
+      )..appInForeground = false;
+      calls.clear();
+      await service.runFinished(title: 'run', ok: ok, connId: 'node', sessionId: 's-$id', runId: id, profile: 'research');
+      final shown = calls.where((c) => c.method == 'show').single;
+      return Map<String, dynamic>.from((Map<String, dynamic>.from(shown.arguments as Map))['platformSpecifics'] as Map);
+    }
+    expect((await run(ok: true, id: 'r1'))['silent'], isTrue);
+    expect((await run(ok: false, id: 'r2'))['silent'], isFalse);
+  });
 }

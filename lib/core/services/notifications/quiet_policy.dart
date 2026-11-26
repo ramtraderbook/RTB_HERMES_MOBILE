@@ -41,11 +41,13 @@ class QuietPolicy {
   }
 
   /// True when the window [start, end) contains [now]; it may cross midnight.
+  /// Equal start and end mean the whole day (the switch is on, so it must
+  /// silence something).
   bool inQuietHours(DateTime now) {
     if (!quietHoursEnabled) return false;
     final m = now.hour * 60 + now.minute;
     final start = quietStartMinute, end = quietEndMinute;
-    if (start == end) return false;
+    if (start == end) return true;
     return start < end ? (m >= start && m < end) : (m >= start || m < end);
   }
 

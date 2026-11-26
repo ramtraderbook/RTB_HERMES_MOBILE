@@ -2140,6 +2140,7 @@ class NotificationService
     final t = NotifL10n.of(_prefs);
     _pendingDisplays[identity.eventKey] = _DurableDisplay(
       kind: NotificationKind.run,
+      failure: !ok,
       title: ok ? t.runCompleted : t.runFailed,
       body: title,
       targetSessionId: sessionId,
@@ -3418,6 +3419,7 @@ class NotificationService
           ? await _faces.neutralGlyphPath()
           : null,
       rich: display.rich,
+      failure: display.failure,
       title: display.title,
       body: display.body,
       ongoingFeel: display.ongoingFeel,
@@ -3608,6 +3610,7 @@ class NotificationService
     String? largeIconPath,
     RichCardSpec? rich,
     _ChatReadScope? readScope,
+    bool failure = false,
   }) async {
     final ledger = _chatReadSync;
     // Fences the address: no ledger cancel lands on this post.
@@ -3628,6 +3631,7 @@ class NotificationService
         compact: compact,
         largeIconPath: largeIconPath,
         rich: rich,
+        failure: failure,
       );
       if (ledger != null && outcome == _ShowOutcome.alertShown) {
         if (readScope == null) {
@@ -3663,8 +3667,10 @@ class NotificationService
     bool compact = false,
     String? largeIconPath,
     RichCardSpec? rich,
+    bool failure = false,
   }) async {
     await _ensurePlatformInitialized();
+    final quietProfile = _decodePayload(payload)?.profile;
     // Cada return false registra el motivo: es el único modo de saber por qué un
     // aviso no aparece cuando la app está en 2º plano (sin UI que observar).
     if (!enabled) {
@@ -3789,11 +3795,12 @@ class NotificationService
     // without sound or vibration; it is never dropped. Approvals and
     // failures / needs-you states keep alerting.
     final mustAlert = isApproval ||
+        failure ||
         rich?.state == BotFaceBitmapState.failed ||
         rich?.state == BotFaceBitmapState.needsYou;
     final silenced = !mustAlert &&
         QuietPolicy(_prefs).isQuiet(
-          profile: rich?.muteProfile ?? rich?.retryProfile,
+          profile: rich?.muteProfile ?? rich?.retryProfile ?? rich?.faceProfile ?? quietProfile,
           now: DateTime.now(),
         );
     final details = AndroidNotificationDetails(
@@ -4025,8 +4032,11 @@ class _DurableDisplay {
     this.botRoutine,
     this.neutralAvatar = false,
     this.rich,
+    this.failure = false,
   });
 
+  /// A failed outcome: never silenced by the owner's quiet settings.
+  final bool failure;
   final NotificationKind kind;
   final String title;
   final String body;
