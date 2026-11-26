@@ -13399,5 +13399,6 @@
   "rtbTeamsOpenChat": "Open chat",
   "rtbCronTzLabel": "Timezone",
   "rtbCronTzServer": "Server timezone",
-  "rtbCronTzInvalid": "Invalid timezone"
+  "rtbCronTzInvalid": "Invalid timezone",
+  "rtbTeamsFailures": "Failed attempts: {count}"
 }

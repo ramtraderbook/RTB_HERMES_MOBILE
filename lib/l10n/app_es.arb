@@ -16637,5 +16637,7 @@
   "rtbTeamsOpenChat": "Abrir chat",
   "rtbCronTzLabel": "Zona horaria",
   "rtbCronTzServer": "Zona horaria del servidor",
-  "rtbCronTzInvalid": "Zona horaria no válida"
+  "rtbCronTzInvalid": "Zona horaria no válida",
+  "rtbTeamsFailures": "Intentos fallidos: {count}",
+  "@rtbTeamsFailures": {"placeholders": {"count": {"type": "int"}}}
 }

@@ -14,7 +14,7 @@ void main() {
     await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: TeamsScreen(
       teamsFactory: () => store,
       loadTasks: () async => [
-        const KanbanTask(id: '1', title: 'Coordinator task', body: '', status: 'ready', assignee: 'general'),
+        const KanbanTask(id: '1', title: 'Coordinator task', body: '', status: 'ready', assignee: 'general', blockReason: 'waiting', latestSummary: 'progress', consecutiveFailures: 2),
         const KanbanTask(id: '2', title: 'Worker task', body: '', status: 'ready', assignee: 'worker'),
         const KanbanTask(id: '3', title: 'Outside task', body: '', status: 'ready', assignee: 'other'),
       ],
@@ -24,6 +24,9 @@ void main() {
     await tester.tap(find.text('Team'));
     await tester.pumpAndSettle();
     expect(find.text('Coordinator task'), findsOneWidget);
+    expect(find.textContaining('waiting'), findsOneWidget);
+    expect(find.textContaining('progress'), findsOneWidget);
+    expect(find.textContaining('Failed attempts: 2'), findsOneWidget);
     expect(find.text('Worker task'), findsOneWidget);
     expect(find.text('Outside task'), findsNothing);
   });

@@ -10312,5 +10312,6 @@
   "rtbTeamsOpenChat": "Apri chat",
   "rtbCronTzLabel": "Fuso orario",
   "rtbCronTzServer": "Fuso orario del server",
-  "rtbCronTzInvalid": "Fuso orario non valido"
+  "rtbCronTzInvalid": "Fuso orario non valido",
+  "rtbTeamsFailures": "Tentativi falliti: {count}"
 }

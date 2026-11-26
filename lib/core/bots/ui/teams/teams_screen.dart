@@ -88,7 +88,7 @@ class _TeamDetailState extends State<_TeamDetail> {
             if (!snapshot.hasData) return const CircularProgressIndicator();
             final names = {widget.team.coordinator.toLowerCase(), ...widget.team.members.map((name) => name.toLowerCase())};
             final matched = snapshot.data!.where((task) => names.contains(task.assignee?.toLowerCase()));
-            return Column(children: [for (final task in matched) ListTile(title: Text(task.title), subtitle: Text('${task.status} · ${task.assignee}${task.result == null ? '' : ' · ${task.result}'}'))]);
+            return Column(children: [for (final task in matched) ListTile(title: Text(task.title), isThreeLine: task.blockReason != null || task.latestSummary != null || task.consecutiveFailures > 0, subtitle: Text(['${task.status} · ${task.assignee}${task.result == null ? '' : ' · ${task.result}'}', if (task.blockReason != null && task.blockReason!.isNotEmpty) task.blockReason!, if (task.latestSummary != null && task.latestSummary!.isNotEmpty) task.latestSummary!, if (task.consecutiveFailures > 0) Strings.of(context).rtbTeamsFailures(task.consecutiveFailures)].join('\n')))]);
           }),
           Text(Strings.of(context).rtbTeamsMembers),
           TextField(decoration: InputDecoration(labelText: Strings.of(context).rtbTeamsSearch), onChanged: (value) => setState(() => query = value)),

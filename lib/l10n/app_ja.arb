@@ -10312,5 +10312,6 @@
   "rtbTeamsOpenChat": "チャットを開く",
   "rtbCronTzLabel": "タイムゾーン",
   "rtbCronTzServer": "サーバーのタイムゾーン",
-  "rtbCronTzInvalid": "無効なタイムゾーン"
+  "rtbCronTzInvalid": "無効なタイムゾーン",
+  "rtbTeamsFailures": "失敗した試行: {count}"
 }
