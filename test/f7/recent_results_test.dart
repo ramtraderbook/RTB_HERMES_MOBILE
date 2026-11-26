@@ -48,4 +48,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('recovered'), findsOneWidget);
   });
+
+  test('run times: 0, non-finite and out of range are not times; seconds and ms both work', () {
+    expect(cronRunTime(0), isNull);
+    expect(cronRunTime('0'), isNull);
+    expect(cronRunTime(double.nan), isNull);
+    expect(cronRunTime('Infinity'), isNull);
+    expect(cronRunTime(1e20), isNull);
+    expect(cronRunTime(1735689600), DateTime.utc(2025, 1, 1));
+    expect(cronRunTime(1735689600000), DateTime.utc(2025, 1, 1));
+  });
+
+  testWidgets('cancelled and delivery_failed are not shown as succeeded; rows open the job', (tester) async {
+    CronJob? opened;
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: Strings.localizationsDelegates,
+      supportedLocales: Strings.supportedLocales,
+      home: RecentResultsScreen(
+        loadJobs: () async => [
+          job('cancelled-run', '2025-01-03T00:00:00Z', 'cancelled'),
+          job('delivery', '2025-01-02T00:00:00Z', 'delivery_failed'),
+        ],
+        onOpenJob: (j) => opened = j,
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_circle_outline), findsNothing);
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(find.byIcon(Icons.remove_circle_outline), findsOneWidget);
+    await tester.tap(find.text('delivery'));
+    expect(opened?.id, 'delivery');
+  });
 }

@@ -13430,5 +13430,6 @@
   "rtbQuietMutedBots": "Muted bots",
   "rtbQuietBotProfile": "Bot profile",
   "rtbQuietMute": "Mute bot",
-  "rtbQuietUnmute": "Unmute"
+  "rtbQuietUnmute": "Unmute",
+  "rtbRecentOther": "Other status"
 }

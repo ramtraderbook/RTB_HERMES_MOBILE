@@ -10343,5 +10343,6 @@
   "rtbQuietMutedBots": "ミュート中のボット",
   "rtbQuietBotProfile": "ボットのプロファイル",
   "rtbQuietMute": "ボットをミュート",
-  "rtbQuietUnmute": "ミュート解除"
+  "rtbQuietUnmute": "ミュート解除",
+  "rtbRecentOther": "その他の状態"
 }

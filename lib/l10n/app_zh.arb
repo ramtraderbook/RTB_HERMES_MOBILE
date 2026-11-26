@@ -10343,5 +10343,6 @@
   "rtbQuietMutedBots": "已静音的机器人",
   "rtbQuietBotProfile": "机器人配置文件",
   "rtbQuietMute": "静音机器人",
-  "rtbQuietUnmute": "取消静音"
+  "rtbQuietUnmute": "取消静音",
+  "rtbRecentOther": "其他状态"
 }

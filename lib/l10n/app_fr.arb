@@ -10343,5 +10343,6 @@
   "rtbQuietMutedBots": "Bots en sourdine",
   "rtbQuietBotProfile": "Profil du bot",
   "rtbQuietMute": "Mettre le bot en sourdine",
-  "rtbQuietUnmute": "Réactiver"
+  "rtbQuietUnmute": "Réactiver",
+  "rtbRecentOther": "Autre statut"
 }

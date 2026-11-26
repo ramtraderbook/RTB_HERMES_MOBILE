@@ -16,8 +16,11 @@ Future<List<CronJob>> loadAllJobs(CronRepository repo) async =>
 DateTime? cronRunTime(Object? raw) {
   if (raw == null) return null;
   if (raw is num) {
-    final ms = raw > 1e12 ? raw.toInt() : (raw * 1000).toInt();
-    return DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
+    // 0, negatives, NaN/Infinity and out-of-range values are not a run time.
+    if (!raw.isFinite || raw <= 0) return null;
+    final ms = raw > 1e12 ? raw : raw * 1000;
+    if (ms > 8640000000000000) return null;
+    return DateTime.fromMillisecondsSinceEpoch(ms.toInt(), isUtc: true);
   }
   final text = raw.toString().trim();
   if (text.isEmpty) return null;
@@ -26,9 +29,21 @@ DateTime? cronRunTime(Object? raw) {
   return DateTime.tryParse(text);
 }
 
-bool _failed(CronJob job) {
-  final status = job.lastStatus.toLowerCase();
-  return status == 'error' || status == 'failed' || status == 'failure' || (job.lastError?.isNotEmpty ?? false);
+enum RunOutcome { ok, failed, other }
+
+/// Only an explicit ok/success is a success. error, failed, failure and
+/// delivery_failed are failures; cancelled, missed, empty or unknown statuses
+/// are neither (shown as "other"), so nothing is labelled succeeded by default.
+RunOutcome runOutcome(CronJob job) {
+  final status = job.lastStatus.trim().toLowerCase();
+  if (status == 'ok' || status == 'success' || status == 'succeeded' || status == 'completed') {
+    return RunOutcome.ok;
+  }
+  if (status == 'error' || status == 'failed' || status == 'failure' || status == 'delivery_failed') {
+    return RunOutcome.failed;
+  }
+  if (status.isEmpty && (job.lastError?.isNotEmpty ?? false)) return RunOutcome.failed;
+  return RunOutcome.other;
 }
 
 class RecentResultsScreen extends StatefulWidget {
@@ -99,14 +114,23 @@ class _RecentResultsScreenState extends State<RecentResultsScreen> {
                     itemCount: runs.length,
                     itemBuilder: (context, i) {
                       final (job, at) = runs[i];
-                      final failed = _failed(job);
-                      final owner = job.sourceProfile ?? job.profile;
+                      final outcome = runOutcome(job);
+                      final owner = job.targetProfile ?? job.profile;
                       return ListTile(
                         key: ValueKey('recent-${job.id}'),
-                        leading: Icon(failed ? Icons.error_outline : Icons.check_circle_outline,
-                            color: failed ? Theme.of(context).colorScheme.error : null,
-                            semanticLabel: failed ? s.rtbRecentFailed : s.rtbRecentOk),
-                        title: Text(job.name),
+                        leading: Icon(
+                            switch (outcome) {
+                              RunOutcome.ok => Icons.check_circle_outline,
+                              RunOutcome.failed => Icons.error_outline,
+                              RunOutcome.other => Icons.remove_circle_outline,
+                            },
+                            color: outcome == RunOutcome.failed ? Theme.of(context).colorScheme.error : null,
+                            semanticLabel: switch (outcome) {
+                              RunOutcome.ok => s.rtbRecentOk,
+                              RunOutcome.failed => s.rtbRecentFailed,
+                              RunOutcome.other => job.lastStatus.isEmpty ? s.rtbRecentOther : job.lastStatus,
+                            }),
+                        title: Text(job.title),
                         subtitle: Text([if (owner.isNotEmpty) owner, _when(context, at)].join(' · ')),
                         onTap: () => widget.onOpenJob(job),
                       );

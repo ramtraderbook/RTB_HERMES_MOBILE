@@ -10343,5 +10343,6 @@
   "rtbQuietMutedBots": "음소거한 봇",
   "rtbQuietBotProfile": "봇 프로필",
   "rtbQuietMute": "봇 음소거",
-  "rtbQuietUnmute": "음소거 해제"
+  "rtbQuietUnmute": "음소거 해제",
+  "rtbRecentOther": "기타 상태"
 }

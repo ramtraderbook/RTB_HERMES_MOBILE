@@ -10343,5 +10343,6 @@
   "rtbQuietMutedBots": "Bot silenziati",
   "rtbQuietBotProfile": "Profilo del bot",
   "rtbQuietMute": "Silenzia bot",
-  "rtbQuietUnmute": "Riattiva avvisi"
+  "rtbQuietUnmute": "Riattiva avvisi",
+  "rtbRecentOther": "Altro stato"
 }
