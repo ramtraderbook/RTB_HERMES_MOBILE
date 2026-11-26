@@ -67,7 +67,7 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
             if policy is None or caller is None:
                 raise ValueError('unknown caller or invalid policy')
             if tool_name == 'message_agent':
-                targets = resolve_message_targets(args, policy.config.profiles, hermes_resolver)
+                targets = resolve_message_targets(args, policy.config.profiles, hermes_resolver, home_key_resolver)
                 if not targets:
                     return None
             elif tool_name == 'kanban_create':

@@ -6,6 +6,7 @@ done and archived do not. A board whose database does not exist yet counts as
 zero and is never created; an error on an existing database propagates so the
 hook denies with "quota unavailable".
 """
+import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -44,7 +45,8 @@ def active_counts(board=None):
     if root.exists():
         paths.update(child / 'kanban.db' for child in root.iterdir() if child.is_dir())
     per_profile, total = {}, 0
-    for path in paths:
+    unique_paths = {os.path.normcase(str(path.resolve())): path.resolve() for path in paths}
+    for path in unique_paths.values():
         counts, subtotal = count_path(path)
         total += subtotal
         for name, n in counts.items():
