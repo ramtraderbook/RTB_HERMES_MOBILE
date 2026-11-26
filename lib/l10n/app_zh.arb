@@ -10314,5 +10314,16 @@
   "rtbCronTzServer": "服务器时区",
   "rtbCronTzInvalid": "无效的时区",
   "rtbTeamsFailures": "失败次数：{count}",
-  "rtbTeamsChatUnavailable": "{name} 不在机器人列表中"
+  "rtbTeamsChatUnavailable": "{name} 不在机器人列表中",
+  "rtbTeamsNew": "新建团队",
+  "rtbTeamsEdit": "编辑团队",
+  "rtbTeamsName": "团队名称",
+  "rtbTeamsNameRequired": "请输入名称",
+  "rtbTeamsCoordinatorLabel": "协调者（配置文件）",
+  "rtbTeamsSelected": "{count} 名成员",
+  "rtbTeamsSelectAll": "选择可见项",
+  "rtbTeamsEmpty": "还没有团队。用下方按钮创建一个。",
+  "rtbTeamsDelete": "删除",
+  "rtbTeamsDeleteTitle": "删除 {name}？",
+  "rtbTeamsDeleteMessage": "只会删除保存在本手机上的分组。机器人、聊天和任务不会改变。"
 }

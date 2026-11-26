@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
 
+import '../../../design/hermes_design.dart';
 import '../../../models/kanban.dart';
 import '../../../services/kanban_client.dart';
 import '../../state/logical_teams.dart';
+import 'team_editor.dart';
 
 /// Loads the current authoritative Kanban board, without copying task state.
 Future<List<KanbanTask>> loadTeamTasks(KanbanClient client) async {
@@ -13,8 +15,10 @@ Future<List<KanbanTask>> loadTeamTasks(KanbanClient client) async {
 }
 
 class TeamsScreen extends StatefulWidget {
-  const TeamsScreen({super.key, this.teamsFactory = LogicalTeams.new, required this.loadTasks, required this.onOpenChat});
+  const TeamsScreen({super.key, this.teamsFactory = LogicalTeams.new, required this.loadTasks, required this.onOpenChat, this.rosterNames = const []});
   final LogicalTeams Function() teamsFactory;
+  /// Live roster profile names offered by the team editor.
+  final List<String> rosterNames;
   final Future<List<KanbanTask>> Function() loadTasks;
   /// Opens the bot's chat; false when it is not in the live roster.
   final bool Function(String) onOpenChat;
@@ -39,18 +43,51 @@ class _TeamsScreenState extends State<TeamsScreen> {
     super.dispose();
   }
 
+  Future<void> _edit([LogicalTeam? initial]) async {
+    final team = await Navigator.of(context).push<LogicalTeam>(MaterialPageRoute(builder: (_) => TeamEditorPage(initial: initial, rosterNames: widget.rosterNames)));
+    if (team == null || !mounted) return;
+    try {
+      if (initial == null) {
+        await teams.create(team);
+      } else {
+        await teams.update(team);
+      }
+    } on FormatException catch (e) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.message)));
+    }
+  }
+
+  Future<void> _delete(LogicalTeam team) async {
+    final s = Strings.of(context);
+    final yes = await showHermesDialog<bool>(
+      context: context,
+      title: s.rtbTeamsDeleteTitle(team.name),
+      message: s.rtbTeamsDeleteMessage,
+      actions: [
+        HermesDialogAction(label: s.botCancel, value: false, style: HermesDialogActionStyle.cancel),
+        HermesDialogAction(key: const ValueKey('team-delete-confirm'), label: s.rtbTeamsDelete, value: true, style: HermesDialogActionStyle.destructive),
+      ],
+    );
+    if (yes == true) await teams.delete(team.id);
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: Text(Strings.of(context).rtbTeamsTitle)),
+    floatingActionButton: FloatingActionButton.extended(key: const ValueKey('teams-new'), onPressed: _edit, icon: const Icon(Icons.group_add), label: Text(Strings.of(context).rtbTeamsNew)),
     body: FutureBuilder<void>(future: loading, builder: (context, snapshot) {
       if (snapshot.hasError) return Center(child: Text(Strings.of(context).rtbTeamsLoadError));
       if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
       return ListenableBuilder(listenable: teams, builder: (context, _) => ListView.builder(
-        itemCount: teams.teams.length + 1,
+        itemCount: teams.teams.length + (teams.teams.isEmpty ? 2 : 1),
         itemBuilder: (context, index) {
           if (index == 0) return Padding(padding: const EdgeInsets.all(16), child: Text(Strings.of(context).rtbTeamsNotice));
+          if (teams.teams.isEmpty) return Padding(key: const ValueKey('teams-empty'), padding: const EdgeInsets.all(16), child: Text(Strings.of(context).rtbTeamsEmpty));
           final team = teams.teams[index - 1];
-          return ListTile(title: Text(team.name), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _TeamDetail(team: team, loadTasks: widget.loadTasks, onOpenChat: widget.onOpenChat))));
+          return ListTile(title: Text(team.name), subtitle: Text(Strings.of(context).rtbTeamsSelected(team.members.length)), trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+            IconButton(key: ValueKey('team-edit-${team.id}'), tooltip: Strings.of(context).rtbTeamsEdit, icon: const Icon(Icons.edit), onPressed: () => _edit(team)),
+            IconButton(key: ValueKey('team-delete-${team.id}'), tooltip: Strings.of(context).rtbTeamsDelete, icon: const Icon(Icons.delete_outline), onPressed: () => _delete(team)),
+          ]), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => _TeamDetail(team: team, loadTasks: widget.loadTasks, onOpenChat: widget.onOpenChat))));
         },
       ));
     }),

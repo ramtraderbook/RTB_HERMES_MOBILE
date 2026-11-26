@@ -10314,5 +10314,16 @@
   "rtbCronTzServer": "서버 시간대",
   "rtbCronTzInvalid": "유효하지 않은 시간대",
   "rtbTeamsFailures": "실패한 시도: {count}",
-  "rtbTeamsChatUnavailable": "{name}은(는) 봇 목록에 없습니다"
+  "rtbTeamsChatUnavailable": "{name}은(는) 봇 목록에 없습니다",
+  "rtbTeamsNew": "새 팀",
+  "rtbTeamsEdit": "팀 편집",
+  "rtbTeamsName": "팀 이름",
+  "rtbTeamsNameRequired": "이름을 입력하세요",
+  "rtbTeamsCoordinatorLabel": "코디네이터(프로필)",
+  "rtbTeamsSelected": "구성원 {count}명",
+  "rtbTeamsSelectAll": "보이는 항목 선택",
+  "rtbTeamsEmpty": "아직 팀이 없습니다. 아래 버튼으로 만드세요.",
+  "rtbTeamsDelete": "삭제",
+  "rtbTeamsDeleteTitle": "{name}을(를) 삭제할까요?",
+  "rtbTeamsDeleteMessage": "이 휴대폰에 저장된 그룹만 삭제됩니다. 봇, 채팅, 작업은 바뀌지 않습니다."
 }

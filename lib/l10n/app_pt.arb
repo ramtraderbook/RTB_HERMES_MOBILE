@@ -15227,5 +15227,16 @@
   "rtbCronTzServer": "Fuso horário do servidor",
   "rtbCronTzInvalid": "Fuso horário inválido",
   "rtbTeamsFailures": "Tentativas com falha: {count}",
-  "rtbTeamsChatUnavailable": "{name} não está na lista de bots"
+  "rtbTeamsChatUnavailable": "{name} não está na lista de bots",
+  "rtbTeamsNew": "Nova equipe",
+  "rtbTeamsEdit": "Editar equipe",
+  "rtbTeamsName": "Nome da equipe",
+  "rtbTeamsNameRequired": "Informe um nome",
+  "rtbTeamsCoordinatorLabel": "Coordenador (perfil)",
+  "rtbTeamsSelected": "{count} membros",
+  "rtbTeamsSelectAll": "Selecionar visíveis",
+  "rtbTeamsEmpty": "Ainda não há equipes. Crie uma com o botão abaixo.",
+  "rtbTeamsDelete": "Excluir",
+  "rtbTeamsDeleteTitle": "Excluir {name}?",
+  "rtbTeamsDeleteMessage": "Só o agrupamento salvo neste telefone é removido. Os bots, seus chats e tarefas não mudam."
 }

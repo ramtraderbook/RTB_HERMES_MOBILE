@@ -10314,5 +10314,16 @@
   "rtbCronTzServer": "Zeitzone des Servers",
   "rtbCronTzInvalid": "Ungültige Zeitzone",
   "rtbTeamsFailures": "Fehlgeschlagene Versuche: {count}",
-  "rtbTeamsChatUnavailable": "{name} ist nicht in der Bot-Liste"
+  "rtbTeamsChatUnavailable": "{name} ist nicht in der Bot-Liste",
+  "rtbTeamsNew": "Neues Team",
+  "rtbTeamsEdit": "Team bearbeiten",
+  "rtbTeamsName": "Teamname",
+  "rtbTeamsNameRequired": "Name eingeben",
+  "rtbTeamsCoordinatorLabel": "Koordinator (Profil)",
+  "rtbTeamsSelected": "{count} Mitglieder",
+  "rtbTeamsSelectAll": "Sichtbare auswählen",
+  "rtbTeamsEmpty": "Noch keine Teams. Erstelle eines mit der Schaltfläche unten.",
+  "rtbTeamsDelete": "Löschen",
+  "rtbTeamsDeleteTitle": "{name} löschen?",
+  "rtbTeamsDeleteMessage": "Nur die auf diesem Telefon gespeicherte Gruppierung wird entfernt. Bots, Chats und Aufgaben bleiben unverändert."
 }

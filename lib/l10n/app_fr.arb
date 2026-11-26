@@ -10314,5 +10314,16 @@
   "rtbCronTzServer": "Fuseau horaire du serveur",
   "rtbCronTzInvalid": "Fuseau horaire invalide",
   "rtbTeamsFailures": "Tentatives échouées : {count}",
-  "rtbTeamsChatUnavailable": "{name} ne figure pas dans la liste des bots"
+  "rtbTeamsChatUnavailable": "{name} ne figure pas dans la liste des bots",
+  "rtbTeamsNew": "Nouvelle équipe",
+  "rtbTeamsEdit": "Modifier l’équipe",
+  "rtbTeamsName": "Nom de l’équipe",
+  "rtbTeamsNameRequired": "Saisissez un nom",
+  "rtbTeamsCoordinatorLabel": "Coordinateur (profil)",
+  "rtbTeamsSelected": "{count} membres",
+  "rtbTeamsSelectAll": "Sélectionner les visibles",
+  "rtbTeamsEmpty": "Aucune équipe pour l’instant. Créez-en une avec le bouton ci-dessous.",
+  "rtbTeamsDelete": "Supprimer",
+  "rtbTeamsDeleteTitle": "Supprimer {name} ?",
+  "rtbTeamsDeleteMessage": "Seul le regroupement enregistré sur ce téléphone est supprimé. Les bots, leurs chats et leurs tâches ne changent pas."
 }

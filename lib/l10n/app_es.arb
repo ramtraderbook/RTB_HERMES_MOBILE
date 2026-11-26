@@ -16641,5 +16641,18 @@
   "rtbTeamsFailures": "Intentos fallidos: {count}",
   "@rtbTeamsFailures": {"placeholders": {"count": {"type": "int"}}},
   "rtbTeamsChatUnavailable": "{name} no está en la lista de bots",
-  "@rtbTeamsChatUnavailable": {"placeholders": {"name": {"type": "String"}}}
+  "@rtbTeamsChatUnavailable": {"placeholders": {"name": {"type": "String"}}},
+  "rtbTeamsNew": "Nuevo equipo",
+  "rtbTeamsEdit": "Editar equipo",
+  "rtbTeamsName": "Nombre del equipo",
+  "rtbTeamsNameRequired": "Poné un nombre",
+  "rtbTeamsCoordinatorLabel": "Coordinador (perfil)",
+  "rtbTeamsSelected": "{count} integrantes",
+  "rtbTeamsSelectAll": "Seleccionar visibles",
+  "rtbTeamsEmpty": "Todavía no hay equipos. Creá uno con el botón de abajo.",
+  "rtbTeamsDelete": "Eliminar",
+  "rtbTeamsDeleteTitle": "¿Eliminar {name}?",
+  "rtbTeamsDeleteMessage": "Solo se borra la agrupación guardada en este teléfono. Los bots, sus chats y sus tareas no cambian.",
+  "@rtbTeamsSelected": {"placeholders": {"count": {"type": "int"}}},
+  "@rtbTeamsDeleteTitle": {"placeholders": {"name": {"type": "String"}}}
 }

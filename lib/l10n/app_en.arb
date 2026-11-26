@@ -13401,5 +13401,16 @@
   "rtbCronTzServer": "Server timezone",
   "rtbCronTzInvalid": "Invalid timezone",
   "rtbTeamsFailures": "Failed attempts: {count}",
-  "rtbTeamsChatUnavailable": "{name} is not in the bot roster"
+  "rtbTeamsChatUnavailable": "{name} is not in the bot roster",
+  "rtbTeamsNew": "New team",
+  "rtbTeamsEdit": "Edit team",
+  "rtbTeamsName": "Team name",
+  "rtbTeamsNameRequired": "Enter a name",
+  "rtbTeamsCoordinatorLabel": "Coordinator (profile)",
+  "rtbTeamsSelected": "{count} members",
+  "rtbTeamsSelectAll": "Select visible",
+  "rtbTeamsEmpty": "No teams yet. Create one with the button below.",
+  "rtbTeamsDelete": "Delete",
+  "rtbTeamsDeleteTitle": "Delete {name}?",
+  "rtbTeamsDeleteMessage": "Only the grouping saved on this phone is removed. The bots, their chats and their tasks do not change."
 }

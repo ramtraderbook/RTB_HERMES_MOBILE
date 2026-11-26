@@ -3542,6 +3542,7 @@ class _MissionControlScreenState extends State<MissionControlScreen>
       case 'teams':
         await Navigator.of(context).push<void>(MaterialPageRoute<void>(
           builder: (_) => TeamsScreen(
+            rosterNames: [for (final agent in _snapshot == null ? const <MissionAgent>[] : _projection(_snapshot!).agents) agent.profile.name],
             loadTasks: () async {
               final board = _snapshot?.board;
               if (board == null) throw StateError('Kanban board unavailable');

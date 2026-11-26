@@ -10314,5 +10314,16 @@
   "rtbCronTzServer": "サーバーのタイムゾーン",
   "rtbCronTzInvalid": "無効なタイムゾーン",
   "rtbTeamsFailures": "失敗した試行: {count}",
-  "rtbTeamsChatUnavailable": "{name} はボット一覧にありません"
+  "rtbTeamsChatUnavailable": "{name} はボット一覧にありません",
+  "rtbTeamsNew": "新しいチーム",
+  "rtbTeamsEdit": "チームを編集",
+  "rtbTeamsName": "チーム名",
+  "rtbTeamsNameRequired": "名前を入力してください",
+  "rtbTeamsCoordinatorLabel": "コーディネーター（プロファイル）",
+  "rtbTeamsSelected": "{count} 人",
+  "rtbTeamsSelectAll": "表示中を選択",
+  "rtbTeamsEmpty": "チームはまだありません。下のボタンで作成できます。",
+  "rtbTeamsDelete": "削除",
+  "rtbTeamsDeleteTitle": "{name} を削除しますか？",
+  "rtbTeamsDeleteMessage": "この端末に保存されたグループだけが削除されます。ボット、チャット、タスクは変わりません。"
 }
