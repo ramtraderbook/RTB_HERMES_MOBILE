@@ -71,6 +71,17 @@ class RegisterTests(unittest.TestCase):
         for action in ('spawn', 'continue'):
             self.assertEqual(hook('delegate_task', {'action': action, 'target': 'b', 'tasks': [{'profile': 'c'}]})['action'], 'block')
 
+    def test_delegate_batch_forbidden_and_malformed(self):
+        hook = self.hook()
+        for tasks in ([{'profile': 'b'}, {'profile': 'c'}], [{'profile': {'name': 'b'}}], [{'profile': None}]):
+            self.assertEqual(hook('delegate_task', {'tasks': tasks})['action'], 'block')
+        self.assertIsNone(hook('delegate_task', {'tasks': [{'profile': 'b'}, {'goal': 'own'}]}))
+
+    def test_delegate_route_quota(self):
+        hook = self.hook(counter=lambda: ({'b': 3}, 3))
+        self.assertEqual(hook('delegate_task', {'tasks': [{'profile': 'b'}]}),
+                         {'action': 'block', 'message': 'Delegation refused: quota'})
+
     def test_allowed(self):
         self.assertIsNone(self.hook()('message_agent', {'target': 'b'}))
 
