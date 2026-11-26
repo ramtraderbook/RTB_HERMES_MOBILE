@@ -7,15 +7,17 @@ try:
     from .config import default_config_path, load
     from .policy import Policy, resolve_target
     from .kanban_counter import active_counts
+    from .targets import resolve_message_targets
 except ImportError:
     from config import default_config_path, load
     from policy import Policy, resolve_target
     from kanban_counter import active_counts
+    from targets import resolve_message_targets
 
 logger = logging.getLogger(__name__)
 
 
-def register(ctx, *, home_key_resolver=None, env=None, active_counter=None):
+def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, hermes_resolver=None):
     caller = None
     policy = None
     try:
@@ -39,11 +41,23 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None):
             if policy is None or caller is None:
                 raise ValueError('unknown caller or invalid policy')
             if tool_name == 'message_agent':
-                targets = args.get('target', '').split(',')
+                targets = resolve_message_targets(args, policy.config.profiles, hermes_resolver)
+                if not targets:
+                    return None
             elif tool_name == 'kanban_create':
                 targets = [args.get('assignee')]
             else:
-                targets = [args.get('profile') or args.get('target')]
+                action = args.get('action', 'spawn')
+                if action in ('list', 'steer', 'stop'):
+                    return None
+                if action not in ('spawn', 'continue'):
+                    raise ValueError('unknown action')
+                tasks = args.get('tasks', [])
+                if not isinstance(tasks, list) or any(not isinstance(task, dict) for task in tasks):
+                    raise ValueError('invalid tasks')
+                targets = [task['profile'] for task in tasks if 'profile' in task]
+                if not targets:
+                    return None
             limits_configured = policy.config.global_max_active is not None or any(p['max_active'] is not None for p in policy.config.profiles.values())
             if limits_configured:
                 try:

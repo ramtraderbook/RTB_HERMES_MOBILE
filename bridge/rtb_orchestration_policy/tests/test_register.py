@@ -20,10 +20,56 @@ class RegisterTests(unittest.TestCase):
             json.dump({'profiles': {'a': {'home_key': 'home-a', 'delegates_to': ['b'], 'max_active': 3}, 'b': {'home_key': 'home-b', 'delegates_to': [], 'max_active': 3}, 'c': {'home_key': 'home-c', 'delegates_to': [], 'max_active': 3}}, 'global_max_active': 10, 'max_hops': 4}, f)
         self.env = {'RTB_ORCH_POLICY_CONFIG': path}
 
-    def hook(self, home='home-a', counter=lambda: ({}, 0)):
+    def hook(self, home='home-a', counter=lambda: ({}, 0), resolver=None):
         ctx = Context()
-        register(ctx, home_key_resolver=lambda: home, env=self.env, active_counter=counter)
+        register(ctx, home_key_resolver=lambda: home, env=self.env, active_counter=counter, hermes_resolver=resolver)
         return ctx.hook
+
+    def test_message_resolver_routes_and_cancel(self):
+        def resolver(target):
+            return {'friendly': [('local', 'b')], 'peer': [('peer', 'b')],
+                    'b,b': [('local', 'b'), ('local', 'b')],
+                    'b@remote': [('relay', 'b@remote')]}[target]
+        hook = self.hook(resolver=resolver)
+        self.assertIsNone(hook('message_agent', {'target': 'friendly'}))
+        self.assertIsNone(hook('message_agent', {'target': 'b,b'}))
+        self.assertEqual(hook('message_agent', {'target': 'peer'})['action'], 'block')
+        self.assertEqual(hook('message_agent', {'target': 'b@remote'})['action'], 'block')
+        self.assertIsNone(hook('message_agent', {'cancel': 'receipt'}))
+
+    def test_fallback_rejects_comma_and_unknown(self):
+        from unittest.mock import patch
+        with patch('targets._load_hermes_resolver', return_value=None):
+            hook = self.hook()
+            self.assertIsNone(hook('message_agent', {'target': 'b'}))
+            self.assertEqual(hook('message_agent', {'target': 'b,b'})['action'], 'block')
+            self.assertEqual(hook('message_agent', {'target': 'missing'})['action'], 'block')
+
+    def test_fallback_hermes_and_comma_name(self):
+        from unittest.mock import patch
+        with open(self.env['RTB_ORCH_POLICY_CONFIG']) as f:
+            raw = json.load(f)
+        raw['profiles']['default'] = {'home_key': 'home-default', 'delegates_to': [], 'max_active': 3}
+        raw['profiles']['a']['delegates_to'].append('default')
+        with open(self.env['RTB_ORCH_POLICY_CONFIG'], 'w') as f:
+            json.dump(raw, f)
+        with patch('targets._load_hermes_resolver', return_value=None):
+            hook = self.hook()
+            self.assertIsNone(hook('message_agent', {'target': 'hermes'}))
+            self.assertEqual(hook('message_agent', {'target': 'QA, Release'})['action'], 'block')
+
+    def test_empty_pieces_from_hermes(self):
+        hook = self.hook(resolver=lambda raw: [('local', 'b')] if raw == 'b,,' else [])
+        self.assertIsNone(hook('message_agent', {'target': 'b,,'}))
+
+    def test_delegate_actions_and_routes(self):
+        hook = self.hook()
+        for action in ('list', 'steer', 'stop'):
+            self.assertIsNone(hook('delegate_task', {'action': action}))
+        self.assertIsNone(hook('delegate_task', {'tasks': [{'goal': 'own'}]}))
+        self.assertIsNone(hook('delegate_task', {'tasks': [{'profile': 'b'}]}))
+        for action in ('spawn', 'continue'):
+            self.assertEqual(hook('delegate_task', {'action': action, 'target': 'b', 'tasks': [{'profile': 'c'}]})['action'], 'block')
 
     def test_allowed(self):
         self.assertIsNone(self.hook()('message_agent', {'target': 'b'}))
@@ -47,7 +93,7 @@ class RegisterTests(unittest.TestCase):
         raw['global_max_active'] = 2
         with open(self.env['RTB_ORCH_POLICY_CONFIG'], 'w') as f:
             json.dump(raw, f)
-        hook = self.hook(counter=lambda: ({}, 1))
+        hook = self.hook(counter=lambda: ({}, 1), resolver=lambda raw: [('local', x.lower()) for x in raw.split(',')])
         self.assertEqual(hook('message_agent', {'target': 'b,c'}), {'action': 'block', 'message': 'Delegation refused: quota'})
         self.assertIsNone(hook('message_agent', {'target': 'b,B'}))
 
