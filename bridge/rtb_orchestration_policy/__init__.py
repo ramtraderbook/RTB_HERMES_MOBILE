@@ -6,12 +6,12 @@ import os
 try:
     from .config import default_config_path, load
     from .policy import Policy, resolve_target
-    from .kanban_counter import active_counts, task_assignee
+    from .kanban_counter import ACTIVE_STATUSES, active_counts, task_assignee
     from .targets import resolve_message_targets
 except ImportError:
     from config import default_config_path, load
     from policy import Policy, resolve_target
-    from kanban_counter import active_counts, task_assignee
+    from kanban_counter import ACTIVE_STATUSES, active_counts, task_assignee
     from targets import resolve_message_targets
 
 logger = logging.getLogger(__name__)
@@ -60,6 +60,8 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
     def hook(tool_name, args, **kwargs):
         if tool_name not in ('message_agent', 'kanban_create', 'delegate_task', 'kanban_unblock', 'kanban_request_review'):
             return None
+        already_counted = False
+        acl_only = False
         try:
             policy, caller = current()
             if policy is None or caller is None:
@@ -76,9 +78,17 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
                 if not args.get('reviewer'):
                     return None
                 targets = [args.get('reviewer')]
+                # A card in review occupies no quota: the hand-off is checked
+                # against the delegation map only.
+                acl_only = True
             elif tool_name == 'kanban_unblock':
                 lookup = task_assignee_lookup if task_assignee_lookup is not None else task_assignee
-                targets = [lookup(args.get('task_id'), args.get('board'))]
+                found = lookup(args.get('task_id'), args.get('board'))
+                assignee, status = found if isinstance(found, tuple) else (found, None)
+                targets = [assignee]
+                # The card is already counted while blocked/triage/etc.: unblocking
+                # does not add a new active card, so it is not charged twice.
+                already_counted = status in ACTIVE_STATUSES
             else:
                 action = args.get('action', 'spawn')
                 if action in ('list', 'steer', 'stop'):
@@ -92,7 +102,7 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
                 if not targets:
                     return None
             limits_configured = policy.config.global_max_active is not None or any(p['max_active'] is not None for p in policy.config.profiles.values())
-            if limits_configured:
+            if limits_configured and not acl_only:
                 try:
                     counts, total = counter(args.get('board'))
                     normalized = {}
@@ -104,15 +114,23 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
                     raise ValueError('quota unavailable') from exc
             else:
                 counts, total = {}, 0
-            seen = set()
-            for raw in targets:
-                target = resolve_target(raw, policy.config.profiles, {})
-                if target in seen:
+            resolved = [resolve_target(raw, policy.config.profiles, {}) for raw in targets]
+            if already_counted and resolved and resolved[0] is not None:
+                # Remove the card itself from the projection before re-adding it.
+                counts[resolved[0]] = max(0, counts.get(resolved[0], 0) - 1)
+                total = max(0, total - 1)
+            # Every target is charged: a delegate_task batch with three tasks on
+            # one profile spawns three children (message_agent targets are
+            # already deduplicated in targets.py).
+            for target in resolved:
+                if acl_only:
+                    decision = policy.authorize(caller, target, {}, 0)
+                    if not decision.allowed and decision.reason != 'quota':
+                        raise ValueError(decision.reason)
                     continue
                 decision = policy.authorize(caller, target, counts, total)
                 if not decision.allowed:
                     raise ValueError(decision.reason)
-                seen.add(target)
                 counts[target] = counts.get(target, 0) + 1
                 total += 1
         except Exception as exc:

@@ -64,6 +64,6 @@ class CounterTests(unittest.TestCase):
                     conn.execute('INSERT INTO tasks VALUES (?, ?, ?, ?, ?)', (str(i), 'title', 'b', status, 1))
                 conn.execute("INSERT INTO tasks VALUES ('x', 'title', NULL, 'ready', 1)")
                 conn.commit()
-            self.assertEqual(count_path(path), ({'b': 6}, 7))
+            self.assertEqual(count_path(path), ({'b': 6}, 6))  # unassigned cards occupy no agent's capacity
             self.assertEqual(count_path(os.path.join(directory, 'missing.db')), ({}, 0))
             self.assertFalse(os.path.exists(os.path.join(directory, 'missing.db')))

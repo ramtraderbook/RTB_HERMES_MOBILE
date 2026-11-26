@@ -95,12 +95,34 @@ class RegisterTests(unittest.TestCase):
         register(ctx2, home_key_resolver=lambda: 'home-a', env=self.env,
                  active_counter=lambda board=None: ({'b': 3}, 3), task_assignee_lookup=lambda task, board: 'b')
         self.assertEqual(ctx2.hook('kanban_unblock', {'task_id': 't1'})['message'], 'Delegation refused: quota')
-        self.assertEqual(ctx2.hook('kanban_request_review', {'reviewer': 'b'})['message'], 'Delegation refused: quota')
+        # A card in review occupies no quota: review hand-offs check the map only.
+        self.assertIsNone(ctx2.hook('kanban_request_review', {'reviewer': 'b'}))
         ctx3 = Context()
         def broken(task, board):
             raise RuntimeError('lookup failure')
         register(ctx3, home_key_resolver=lambda: 'home-a', env=self.env, active_counter=lambda board=None: ({}, 0), task_assignee_lookup=broken)
         self.assertEqual(ctx3.hook('kanban_unblock', {'task_id': 't1'})['action'], 'block')
+
+    def test_unblock_counted_card_at_quota(self):
+        ctx = Context()
+        register(ctx, home_key_resolver=lambda: 'home-a', env=self.env,
+                 active_counter=lambda board=None: ({'b': 3}, 3),
+                 task_assignee_lookup=lambda task, board: ('b', 'blocked'))
+        self.assertIsNone(ctx.hook('kanban_unblock', {'task_id': 't1'}))
+
+    def test_unblock_and_batches_keep_hard_limits(self):
+        path = self.env['RTB_ORCH_POLICY_CONFIG']
+        with open(path, 'w') as f:
+            json.dump({'profiles': {'a': {'home_key': 'home-a', 'delegates_to': ['b', 'c']}, 'b': {'home_key': 'home-b', 'delegates_to': [], 'max_active': 0}, 'c': {'home_key': 'home-c', 'delegates_to': [], 'max_active': 2}}}, f)
+        ctx = Context()
+        register(ctx, home_key_resolver=lambda: 'home-a', env=self.env,
+                 active_counter=lambda board=None: ({'c': 1}, 1),
+                 task_assignee_lookup=lambda task, board: ('b', 'blocked'))
+        # 0 stays a hard block even for a card that is already counted.
+        self.assertEqual(ctx.hook('kanban_unblock', {'task_id': 't1'})['action'], 'block')
+        # A batch charges every task: c has 1 active, cap 2, so two more is too many.
+        self.assertIsNone(ctx.hook('delegate_task', {'tasks': [{'profile': 'c', 'goal': '1'}]}))
+        self.assertEqual(ctx.hook('delegate_task', {'tasks': [{'profile': 'c', 'goal': '1'}, {'profile': 'c', 'goal': '2'}]})['action'], 'block')
 
     def test_review_without_reviewer(self):
         hook = self.hook()
@@ -116,8 +138,8 @@ class RegisterTests(unittest.TestCase):
         missing = os.path.join(self.temp.name, 'missing.db')
         from contextlib import closing
         with closing(sqlite3.connect(db)) as conn:
-            conn.execute('CREATE TABLE tasks (id TEXT, assignee TEXT)')
-            conn.execute('INSERT INTO tasks VALUES (?, ?)', ('t1', 'b'))
+            conn.execute('CREATE TABLE tasks (id TEXT, assignee TEXT, status TEXT)')
+            conn.execute('INSERT INTO tasks VALUES (?, ?, ?)', ('t1', 'b', 'blocked'))
             conn.commit()
         module = types.ModuleType('hermes_cli.kanban_db')
         module.kanban_db_path = lambda board: missing if board == 'missing' else db

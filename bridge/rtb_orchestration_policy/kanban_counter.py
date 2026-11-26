@@ -10,6 +10,9 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
+ACTIVE_STATUSES = ('ready', 'running', 'scheduled', 'todo', 'blocked', 'triage')
+_ACTIVE_SQL = ', '.join("'%s'" % s for s in ACTIVE_STATUSES)
+
 
 def count_path(path):
     path = Path(path)
@@ -17,7 +20,7 @@ def count_path(path):
         return {}, 0
     uri = path.resolve().as_uri() + '?mode=ro'
     with closing(sqlite3.connect(uri, uri=True)) as conn:
-        rows = conn.execute("SELECT assignee, COUNT(*) FROM tasks WHERE status IN ('ready', 'running', 'scheduled', 'todo', 'blocked', 'triage') GROUP BY assignee").fetchall()
+        rows = conn.execute('SELECT assignee, COUNT(*) FROM tasks WHERE assignee IS NOT NULL AND status IN (%s) GROUP BY assignee' % _ACTIVE_SQL).fetchall()
     return {assignee: count for assignee, count in rows if assignee is not None}, sum(count for _, count in rows)
 
 
@@ -27,10 +30,10 @@ def task_assignee(task_id, board):
         raise ValueError('invalid task id')
     uri = Path(kanban_db_path(board)).resolve().as_uri() + '?mode=ro'
     with closing(sqlite3.connect(uri, uri=True)) as conn:
-        row = conn.execute('SELECT assignee FROM tasks WHERE id=?', (task_id,)).fetchone()
+        row = conn.execute('SELECT assignee, status FROM tasks WHERE id=?', (task_id,)).fetchone()
     if row is None or not isinstance(row[0], str) or not row[0].strip():
         raise ValueError('task assignee unavailable')
-    return row[0]
+    return row[0], row[1]
 
 
 def active_counts(board=None):
