@@ -261,3 +261,9 @@ class RegisterTests(unittest.TestCase):
         hook = self.hook(home='home-b')
         self.assertIsNone(hook('kanban_create', {'title': 't'}))
         self.assertEqual(hook('kanban_create', {'title': 't', 'assignee': 'c'})['action'], 'block')
+
+    def test_delegate_task_null_action_and_tasks(self):
+        hook = self.hook()
+        self.assertIsNone(hook('delegate_task', {'action': None, 'tasks': [{'goal': 'x'}]}))
+        self.assertIsNone(hook('delegate_task', {'action': 'continue', 'subagent_id': 's1', 'tasks': None}))
+        self.assertEqual(hook('delegate_task', {'action': None, 'tasks': [{'profile': 'c', 'goal': 'x'}]})['action'], 'block')

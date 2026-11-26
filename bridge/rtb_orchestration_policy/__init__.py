@@ -90,12 +90,13 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
                 # does not add a new active card, so it is not charged twice.
                 already_counted = status in ACTIVE_STATUSES
             else:
-                action = args.get('action', 'spawn')
+                action = args.get('action') or 'spawn'  # null/empty -> spawn, as Hermes does
                 if action in ('list', 'steer', 'stop'):
                     return None
                 if action not in ('spawn', 'continue'):
                     raise ValueError('unknown action')
-                tasks = args.get('tasks', [])
+                tasks = args.get('tasks')
+                tasks = [] if tasks is None else tasks
                 if not isinstance(tasks, list) or any(not isinstance(task, dict) for task in tasks):
                     raise ValueError('invalid tasks')
                 targets = [task['profile'] for task in tasks if 'profile' in task]
