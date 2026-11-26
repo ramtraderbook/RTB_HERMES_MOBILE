@@ -77,6 +77,8 @@ import '../services/bot_room_link.dart';
 import 'chat_screen.dart';
 import 'cron_screen.dart';
 import 'memory_screen.dart';
+import 'unified_memory_screen.dart';
+import '../services/memory_bridge_client.dart';
 import 'mission_control_copy.dart';
 import 'profile_editor_screen.dart';
 import 'profile_flows.dart';
@@ -2054,6 +2056,7 @@ class _MissionControlScreenState extends State<MissionControlScreen>
               : () => _openAdvancedSettings(name),
           onSkills: () => _openSkills(profile: name),
           onMemory: () => _openMemory(profile: name),
+          onSharedMemory: _openSharedMemory,
           onTasks: () => unawaited(_openTasks(assignee: name)),
           onEditIdentity: readOnly
               ? null
@@ -2378,6 +2381,14 @@ class _MissionControlScreenState extends State<MissionControlScreen>
     MaterialPageRoute<void>(
       builder: (_) =>
           MemoryScreen(connection: widget.connection, profileOverride: profile),
+    ),
+  );
+
+  void _openSharedMemory() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => UnifiedMemoryScreen(
+        client: MemoryBridgeClient(DashboardClient.lazy(widget.connection)),
+      ),
     ),
   );
 

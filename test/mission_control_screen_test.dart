@@ -16,6 +16,7 @@ import 'package:hermes_android/core/models/kanban.dart';
 import 'package:hermes_android/core/models/mission_control.dart';
 import 'package:hermes_android/core/models/profile_pet.dart';
 import 'package:hermes_android/core/screens/mission_control_screen.dart';
+import 'package:hermes_android/core/screens/unified_memory_screen.dart';
 import 'package:hermes_android/core/screens/profiles_screen.dart';
 import 'package:hermes_android/core/screens/tasks_screen.dart';
 import 'package:hermes_android/core/services/active_chat_service.dart';
@@ -850,6 +851,24 @@ void main() {
     );
   });
 
+  testWidgets('shared memory opens from the bot profile', (tester) async {
+    final manager = await _manager();
+    await tester.pumpWidget(_host(
+      manager: manager,
+      snapshot: _snapshot(profiles: const [AgentProfile(name: 'infra')]),
+    ));
+    await tester.pumpAndSettle();
+    await _openAgentDetail(tester, 'infra');
+    final entry = find.byKey(const ValueKey('bot-profile-shared-memory'));
+    expect(entry, findsOneWidget);
+    await tester.ensureVisible(entry);
+    await tester.pumpAndSettle();
+    await tester.tap(entry, warnIfMissed: true);
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(UnifiedMemoryScreen, skipOffstage: false), findsOneWidget);
+  });
+
   testWidgets('bot profile groups every action around the bot', (tester) async {
     final manager = await _manager();
     Session? opened;
@@ -1270,8 +1289,11 @@ void main() {
     final line = tester.widget<Text>(
       find.byKey(const ValueKey('roster-line-default')),
     );
-    expect(line.data, isNot(anyOf(' ', 'Libre')), reason: 'shows its time');
-    expect(find.textContaining('Última respuesta del bot'), findsNothing);
+    // RTB F4 S3 ("último mensaje" on the Bots home): an idle bot row shows
+    // its canonical chat's last message as the one-line status (raw text,
+    // no hero "Libre · …" prefix) instead of the time. Upstream showed the
+    // time only; the final layout is validated on the owner's device (T6).
+    expect(line.data, 'Última respuesta del bot');
     expect(find.text('Inactivo · Última respuesta del bot'), findsNothing);
     expect(find.text('Bot Chat'), findsNothing);
   });

@@ -1,5 +1,6 @@
 {
   "@@locale": "it",
+  "rtbMemorySharedEntry": "Memoria condivisa",
   "rtbMemoryTitle": "Memoria unificata",
   "rtbMemoryPending": "In attesa",
   "rtbMemoryFailed": "Non riusciti",

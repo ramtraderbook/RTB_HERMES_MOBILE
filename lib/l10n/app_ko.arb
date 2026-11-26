@@ -1,5 +1,6 @@
 {
   "@@locale": "ko",
+  "rtbMemorySharedEntry": "공유 메모리",
   "rtbMemoryTitle": "통합 메모리",
   "rtbMemoryPending": "대기 중",
   "rtbMemoryFailed": "실패",

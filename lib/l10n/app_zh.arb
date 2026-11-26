@@ -1,5 +1,6 @@
 {
   "@@locale": "zh",
+  "rtbMemorySharedEntry": "共享记忆",
   "rtbMemoryTitle": "统一记忆",
   "rtbMemoryPending": "待处理",
   "rtbMemoryFailed": "失败",

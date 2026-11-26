@@ -1,5 +1,6 @@
 {
   "@@locale": "de",
+  "rtbMemorySharedEntry": "Gemeinsamer Speicher",
   "rtbMemoryTitle": "Gemeinsamer Speicher",
   "rtbMemoryPending": "Ausstehend",
   "rtbMemoryFailed": "Fehlgeschlagen",

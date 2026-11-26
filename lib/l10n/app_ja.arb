@@ -1,5 +1,6 @@
 {
   "@@locale": "ja",
+  "rtbMemorySharedEntry": "共有メモリ",
   "rtbMemoryTitle": "統合メモリ",
   "rtbMemoryPending": "保留中",
   "rtbMemoryFailed": "失敗",

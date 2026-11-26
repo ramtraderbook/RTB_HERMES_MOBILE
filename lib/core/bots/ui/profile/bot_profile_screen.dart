@@ -95,6 +95,7 @@ class BotProfileScreen extends StatefulWidget {
   final VoidCallback onSoul;
   final VoidCallback onSkills;
   final VoidCallback onMemory;
+  final VoidCallback? onSharedMemory;
   final VoidCallback? onTasks;
   final VoidCallback? onEditIdentity;
 
@@ -115,6 +116,7 @@ class BotProfileScreen extends StatefulWidget {
     required this.onSoul,
     required this.onSkills,
     required this.onMemory,
+    this.onSharedMemory,
     required this.machineLabel,
     this.refresh,
     this.avatarCache,
@@ -549,6 +551,13 @@ class _BotProfileScreenState extends State<BotProfileScreen> {
                       title: s.botProfileMemory,
                       onTap: widget.onMemory,
                     ),
+                    if (widget.onSharedMemory != null)
+                      HermesListRow(
+                        key: const ValueKey('bot-profile-shared-memory'),
+                        icon: HIcons.bookmark_border_rounded,
+                        title: s.rtbMemorySharedEntry,
+                        onTap: widget.onSharedMemory,
+                      ),
                     if (widget.onTasks != null)
                       HermesListRow(
                         key: const ValueKey('bot-profile-tasks'),

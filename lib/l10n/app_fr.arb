@@ -1,5 +1,6 @@
 {
   "@@locale": "fr",
+  "rtbMemorySharedEntry": "Mémoire partagée",
   "rtbMemoryTitle": "Mémoire unifiée",
   "rtbMemoryPending": "En attente",
   "rtbMemoryFailed": "Échecs",
