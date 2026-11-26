@@ -6,16 +6,13 @@ import os
 try:
     from .config import default_config_path, load
     from .policy import Policy, resolve_target
+    from .kanban_counter import active_counts
 except ImportError:
     from config import default_config_path, load
     from policy import Policy, resolve_target
+    from kanban_counter import active_counts
 
 logger = logging.getLogger(__name__)
-
-
-def _empty_counts():
-    # TODO: obtain authoritative open-card counts from Kanban in the next slice.
-    return {}, 0
 
 
 def register(ctx, *, home_key_resolver=None, env=None, active_counter=None):
@@ -33,7 +30,7 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None):
         policy = Policy(config)
     except Exception:
         logger.exception('Orchestration policy initialization failed')
-    counter = active_counter or _empty_counts
+    counter = active_counter if active_counter is not None else active_counts
 
     def hook(tool_name, args, **kwargs):
         if tool_name not in ('message_agent', 'kanban_create', 'delegate_task'):
@@ -47,7 +44,14 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None):
                 targets = [args.get('assignee')]
             else:
                 targets = [args.get('profile') or args.get('target')]
-            counts, total = counter()
+            limits_configured = policy.config.global_max_active is not None or any(p['max_active'] is not None for p in policy.config.profiles.values())
+            if limits_configured:
+                try:
+                    counts, total = counter()
+                except Exception as exc:
+                    raise ValueError('quota unavailable') from exc
+            else:
+                counts, total = {}, 0
             for raw in targets:
                 target = resolve_target(raw, policy.config.profiles, {})
                 decision = policy.authorize(caller, target, counts, total)

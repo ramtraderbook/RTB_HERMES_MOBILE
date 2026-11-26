@@ -19,7 +19,7 @@ class Policy:
         delegates = profiles[caller]["delegates_to"]
         if "*" not in delegates and target not in delegates:
             return Decision(False, f"not authorized to delegate to {target}")
-        if active_by_profile.get(target, 0) >= profiles[target]["max_active"] or active_total >= self.config.global_max_active:
+        if (profiles[target]["max_active"] is not None and active_by_profile.get(target, 0) >= profiles[target]["max_active"]) or (self.config.global_max_active is not None and active_total >= self.config.global_max_active):
             return Decision(False, "quota")
         return Decision(True, "allowed")
 

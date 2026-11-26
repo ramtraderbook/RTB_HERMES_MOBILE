@@ -44,5 +44,17 @@ class RegisterTests(unittest.TestCase):
         def broken():
             raise RuntimeError('broken')
         hook = self.hook(counter=broken)
-        self.assertEqual(hook('message_agent', {'target': 'b'})['action'], 'block')
+        self.assertEqual(hook('message_agent', {'target': 'b'}), {'action': 'block', 'message': 'Delegation refused: quota unavailable'})
         self.assertIsNone(hook('read_file', {}))
+
+    def test_counter_skipped_without_limits(self):
+        with open(self.env['RTB_ORCH_POLICY_CONFIG']) as f:
+            raw = json.load(f)
+        raw['global_max_active'] = None
+        for profile in raw['profiles'].values():
+            profile['max_active'] = None
+        with open(self.env['RTB_ORCH_POLICY_CONFIG'], 'w') as f:
+            json.dump(raw, f)
+        def broken():
+            raise RuntimeError('must not be called')
+        self.assertIsNone(self.hook(counter=broken)('message_agent', {'target': 'b'}))
