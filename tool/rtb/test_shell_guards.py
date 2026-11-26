@@ -86,6 +86,27 @@ if require_free_kb . 999999999999; then echo HUGE_OK; else echo HUGE_BAD; fi
             self.assertEqual(pins[var], digest.hexdigest(), name)
 
 
+class ToolchainEnvironmentTest(unittest.TestCase):
+    def test_explicit_toolchain_directory_keeps_sdk_and_caches_together(self):
+        with tempfile.TemporaryDirectory(prefix="rtb toolchain ") as directory:
+            toolchain = Path(directory).as_posix()
+            proc = subprocess.run(
+                ["bash", "-c", r'''
+RTB_TOOLCHAIN_DIR="$1" source tool/rtb/env.sh
+printf '%s\n' "$FLUTTER_ROOT" "$JAVA_HOME" "$ANDROID_HOME" "$ANDROID_USER_HOME" "$GRADLE_USER_HOME" "$PUB_CACHE"
+''', "bash", toolchain], cwd=ROOT, capture_output=True, text=True, check=False)
+        startup = subprocess.run(
+            ["bash", "-c", ":"], cwd=ROOT, capture_output=True, text=True, check=True,
+        )
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stderr, startup.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            f"{toolchain}/{name}" for name in (
+                "flutter", "jdk", "android-sdk", "android-user", "gradle", "pub-cache",
+            )
+        ])
+
+
 class LocalGateTest(unittest.TestCase):
     def test_discovers_rtb_tests_from_repo_root(self):
         text = (RTB / "local-gate.sh").read_text(encoding="utf-8")

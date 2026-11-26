@@ -17,8 +17,19 @@ if [[ ! "$LABEL" =~ ^[A-Za-z0-9_-]+$ ]]; then
   echo "Invalid label" >&2; exit 2
 fi
 QUICK=0; [ "${2:-}" = "--quick" ] && QUICK=1
+# A fresh linked worktree has its own evidence, but no installed SDKs.
+GATE_TC="$PWD/.toolchain"
+if [ ! -d "$GATE_TC/flutter/bin" ]; then
+  TOPLEVEL="$(git rev-parse --show-toplevel)" || exit 1
+  COMMON_DIR="$(git rev-parse --path-format=absolute --git-common-dir)" || exit 1
+  SHARED_TC="$(dirname "$COMMON_DIR")/.toolchain"
+  if [ "$COMMON_DIR" != "$TOPLEVEL/.git" ] && [ -d "$SHARED_TC/flutter/bin" ]; then
+    # Git for Windows prints C:/..., which would split Bash's colon-delimited PATH.
+    GATE_TC="$(cd "$SHARED_TC" && pwd -P)" || exit 1
+  fi
+fi
 # shellcheck disable=SC1091
-source tool/rtb/env.sh >/dev/null 2>&1
+RTB_TOOLCHAIN_DIR="$GATE_TC" source tool/rtb/env.sh || exit 1
 OUT=".toolchain/evidence/gate-$LABEL"
 mkdir -p "$(dirname "$OUT")" || exit 1
 mkdir "$OUT" || exit 1
@@ -42,15 +53,17 @@ exec python "$@"
 ' > .toolchain/shim/python3 && chmod +x .toolchain/shim/python3
 export PATH="$PWD/.toolchain/shim:$PATH"
 # Python subprocess cannot run dart.bat on Windows: put the real dart.exe first.
-DART_SDK_BIN="$(dirname "$(command -v flutter)")/cache/dart-sdk/bin"
+FLUTTER_BIN="$(dirname "$(command -v flutter)")"
+DART_SDK_BIN="$FLUTTER_BIN/cache/dart-sdk/bin"
 [ -d "$DART_SDK_BIN" ] && export PATH="$DART_SDK_BIN:$PATH"
 step pub-get flutter pub get --enforce-lockfile
 step gen-l10n bash -c 'flutter gen-l10n && git diff --exit-code -- lib/l10n/app_localizations.dart lib/l10n/app_localizations_en.dart lib/l10n/app_localizations_es.dart'
 step gradle-wrapper bash -c 'echo "76805e32c009c0cf0dd5d206bddc9fb22ea42e84db904b764f3047de095493f3  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -'
 # SBOM reflects the engine of the toolchain that builds RTB releases (this host),
 # not the retired GitHub CI pin.
-ENGINE_VERSION="$(cat "$(dirname "$(command -v flutter)")/internal/engine.version")"
-step sbom bash -c "FLUTTER_PREBUILT_ENGINE_VERSION=$ENGINE_VERSION ./tool/sbom/generate.sh && git diff --ignore-cr-at-eol --exit-code -- sbom"
+ENGINE_VERSION="$(cat "$FLUTTER_BIN/internal/engine.version")"
+FLUTTER_PREBUILT_ENGINE_VERSION="$ENGINE_VERSION" \
+  step sbom bash -c './tool/sbom/generate.sh && git diff --ignore-cr-at-eol --exit-code -- sbom'
 # Upstream Python tests assume Linux; failures listed as "py: <id>" in
 # tool/rtb/known-windows-failures.txt (verified on main) are tolerated.
 step python-tests-raw bash -c "python -m unittest discover -s test -p '*_test.py'; true"

@@ -9,11 +9,13 @@ Hermes, Engram and Gentle Shell at the same time: one component per change, the 
 3. **Read the changelog and diff** of the new version against the pinned one; note any API, config or
    schema change that RTB code relies on (Dashboard routes, plugin hooks, cron and Kanban fields).
 4. **Update in a branch**, one component, with a Conventional Commit.
-5. **Run the local gate** in a clean worktree, at low priority:
-   `git worktree add .toolchain/wt-<label> <commit>`, write its `tool/rtb/env.sh` pointing to the main
-   toolchain, then `cmd //c "start /belownormal /wait /b bash tool/rtb/local-gate.sh <label>"`
-   (about 3 h). Only failures listed in `tool/rtb/known-windows-failures.txt` are tolerated; the gate
-   also runs the history secret scan.
+5. **Run the local gate** in a clean worktree, at low priority. Create it with
+   `git worktree add --detach .toolchain/wt-<label> <commit>`, then run
+   `cmd //c "start /belownormal /wait /b bash tool/rtb/local-gate.sh <label>"`
+   from the detached worktree (about 3 h). If the worktree has no local Flutter installation,
+   the gate uses the installed toolchain from the main checkout of the same clone; no script edits are needed.
+   Evidence stays in the worktree. Check the final `GATE PASS` line and that Flutter tests ran;
+   only failures listed in `tool/rtb/known-windows-failures.txt` are tolerated. The gate also scans history.
 6. **Build the APK** (release, signed with the external key) and record its SHA-256; keep the previous
    APK and hash.
 7. **If the server changes:** take a backup (`python tool/rtb/hermes_backup.py <label>`), write a change
