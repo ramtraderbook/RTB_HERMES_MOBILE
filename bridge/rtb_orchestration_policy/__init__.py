@@ -60,7 +60,7 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
     counter = active_counter if active_counter is not None else active_counts
 
     def hook(tool_name, args, **kwargs):
-        if tool_name not in ('message_agent', 'kanban_create', 'delegate_task', 'kanban_unblock', 'kanban_request_review'):
+        if tool_name not in ('message_agent', 'kanban_create', 'delegate_task', 'kanban_unblock', 'kanban_request_review', 'kanban_request_changes'):
             return None
         already_counted = False
         acl_only = False
@@ -76,9 +76,16 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
                 if not args.get('assignee'):
                     return None  # unassigned card: no hand-off to another profile
                 targets = [args.get('assignee')]
+            elif tool_name == 'kanban_request_changes':
+                # Hermes returns the task to its implementer from task history,
+                # which this hook cannot resolve: only a caller allowed to
+                # delegate to every profile may hand it back; others are refused.
+                if '*' not in policy.config.profiles[caller]['delegates_to']:
+                    raise ValueError('request changes recipient unavailable')
+                return None
             elif tool_name == 'kanban_request_review':
                 if not args.get('reviewer'):
-                    return None
+                    raise ValueError('explicit reviewer required')
                 targets = [args.get('reviewer')]
                 # A card in review occupies no quota: the hand-off is checked
                 # against the delegation map only.

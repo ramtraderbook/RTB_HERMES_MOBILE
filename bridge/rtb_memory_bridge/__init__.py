@@ -74,5 +74,5 @@ def register(ctx, *, home_key_resolver=None, env=None, config_loader=None):
         return handler
 
     for name, fields in _FIELDS.items():
-        schema = {'type': 'object', 'properties': {field: {'type': kind} for field, kind in fields.items()}}
+        schema = {'description': name.replace('_', ' '), 'parameters': {'type': 'object', 'properties': {field: {'type': kind} for field, kind in fields.items()}}}
         ctx.register_tool(name, 'rtb_memory', schema, handler_for(name))

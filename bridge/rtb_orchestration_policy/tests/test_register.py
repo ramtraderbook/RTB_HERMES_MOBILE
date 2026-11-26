@@ -82,6 +82,18 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(hook('delegate_task', {'tasks': [{'profile': 'b'}]}),
                          {'action': 'block', 'message': 'Delegation refused: quota'})
 
+    def test_request_changes_allowed_only_for_wildcard_callers(self):
+        path = self.env['RTB_ORCH_POLICY_CONFIG']
+        with open(path, 'w') as f:
+            json.dump({'profiles': {'a': {'home_key': 'home-a', 'delegates_to': ['*']}, 'b': {'home_key': 'home-b', 'delegates_to': ['c']}, 'c': {'home_key': 'home-c', 'delegates_to': []}}}, f)
+        self.assertIsNone(self.hook(home='home-a')('kanban_request_changes', {'task_id': 't'}))
+        self.assertEqual(self.hook(home='home-b')('kanban_request_changes', {'task_id': 't'})['action'], 'block')
+
+    def test_implicit_review_and_reverse_handoff_are_blocked(self):
+        hook = self.hook()
+        self.assertEqual(hook('kanban_request_review', {'task_id': 't'})['action'], 'block')
+        self.assertEqual(hook('kanban_request_changes', {'task_id': 't'})['action'], 'block')
+
     def test_kanban_review_and_unblock_policy(self):
         calls = []
         ctx = Context()
@@ -126,8 +138,8 @@ class RegisterTests(unittest.TestCase):
 
     def test_review_without_reviewer(self):
         hook = self.hook()
-        self.assertIsNone(hook('kanban_request_review', {}))
-        self.assertIsNone(hook('kanban_request_review', {'reviewer': ''}))
+        self.assertEqual(hook('kanban_request_review', {})['action'], 'block')
+        self.assertEqual(hook('kanban_request_review', {'reviewer': ''})['action'], 'block')
 
     def test_default_unblock_lookup_readonly(self):
         import sqlite3

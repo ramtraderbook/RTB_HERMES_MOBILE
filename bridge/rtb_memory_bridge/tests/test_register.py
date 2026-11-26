@@ -24,6 +24,14 @@ class RegisterTest(unittest.TestCase):
             self.assertEqual(toolset, 'rtb_memory')
             self.assertEqual(json.loads(handler({}))['reason'], 'config')
 
+    def test_function_definitions_include_parameters(self):
+        ctx = Context()
+        plugin.register(ctx, env={})
+        for name, fields in plugin._FIELDS.items():
+            schema = ctx.tools[name][1]
+            self.assertEqual(schema['parameters']['type'], 'object')
+            self.assertEqual(set(schema['parameters']['properties']), set(fields))
+
     def test_identity_and_provenance(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / 'config.json'
