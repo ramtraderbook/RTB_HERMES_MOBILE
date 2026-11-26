@@ -210,3 +210,32 @@ class RegisterTests(unittest.TestCase):
         def broken(board=None):
             raise RuntimeError('must not be called')
         self.assertIsNone(self.hook(counter=broken)('message_agent', {'target': 'b'}))
+
+    def _rewrite(self, data):
+        path = self.env['RTB_ORCH_POLICY_CONFIG']
+        before = os.stat(path).st_mtime_ns
+        with open(path, 'w') as f:
+            json.dump(data, f)
+        os.utime(path, ns=(before + 10**9, before + 10**9))
+
+    def test_policy_reloads_when_the_file_changes(self):
+        hook = self.hook()
+        self.assertIsNotNone(hook('message_agent', {'target': 'c'}))
+        self._rewrite({'profiles': {'a': {'home_key': 'home-a', 'delegates_to': ['b', 'c']}, 'b': {'home_key': 'home-b', 'delegates_to': []}, 'c': {'home_key': 'home-c', 'delegates_to': []}}})
+        self.assertIsNone(hook('message_agent', {'target': 'c'}))
+
+    def test_changed_invalid_policy_blocks_instead_of_keeping_the_old_one(self):
+        hook = self.hook()
+        self.assertIsNone(hook('message_agent', {'target': 'b'}))
+        self._rewrite({'profiles': {}, 'max_hops': 4})
+        self.assertEqual(hook('message_agent', {'target': 'b'})['action'], 'block')
+        self.assertIsNone(hook('web_search', {'query': 'x'}))
+
+    def test_caller_identity_never_comes_from_args(self):
+        hook = self.hook(home='home-b')
+        self.assertIsNotNone(hook('message_agent', {'target': 'c', 'caller': 'a', 'profile': 'a'}))
+
+    def test_unassigned_kanban_card_is_not_a_delegation(self):
+        hook = self.hook(home='home-b')
+        self.assertIsNone(hook('kanban_create', {'title': 't'}))
+        self.assertEqual(hook('kanban_create', {'title': 't', 'assignee': 'c'})['action'], 'block')

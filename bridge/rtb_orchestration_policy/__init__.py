@@ -18,26 +18,50 @@ logger = logging.getLogger(__name__)
 
 
 def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, hermes_resolver=None, task_assignee_lookup=None):
-    caller = None
-    policy = None
+    state = {'stamp': None, 'policy': None, 'caller': None}
     try:
         if home_key_resolver is None:
             from hermes_constants import hermes_home_key
             home_key_resolver = hermes_home_key
-        with default_config_path(os.environ if env is None else env).open(encoding='utf-8') as source:
-            config = load(json.load(source))
-        home = os.path.normcase(home_key_resolver())
-        matches = [name for name, profile in config.profiles.items() if profile['home_key'] == home]
-        caller = matches[0] if len(matches) == 1 else None
-        policy = Policy(config)
+        path = default_config_path(os.environ if env is None else env)
     except Exception:
         logger.exception('Orchestration policy initialization failed')
+        path = None
+
+    def current():
+        """(policy, caller), reloaded whenever orchestration.json changes.
+
+        The caller always comes from hermes_home_key(), never from tool args.
+        A changed file that fails to load leaves no policy (delegation blocked).
+        """
+        if path is None:
+            return None, None
+        try:
+            st = path.stat()
+            stamp = (st.st_mtime_ns, st.st_size)
+        except OSError:
+            stamp = None
+        if stamp != state['stamp'] or stamp is None:
+            state.update(stamp=stamp, policy=None, caller=None)
+            try:
+                with path.open(encoding='utf-8') as source:
+                    config = load(json.load(source))
+                home = os.path.normcase(home_key_resolver())
+                matches = [name for name, profile in config.profiles.items() if profile['home_key'] == home]
+                state['caller'] = matches[0] if len(matches) == 1 else None
+                state['policy'] = Policy(config)
+            except Exception:
+                logger.exception('Orchestration policy load failed')
+        return state['policy'], state['caller']
+
+    current()
     counter = active_counter if active_counter is not None else active_counts
 
     def hook(tool_name, args, **kwargs):
         if tool_name not in ('message_agent', 'kanban_create', 'delegate_task', 'kanban_unblock', 'kanban_request_review'):
             return None
         try:
+            policy, caller = current()
             if policy is None or caller is None:
                 raise ValueError('unknown caller or invalid policy')
             if tool_name == 'message_agent':
@@ -45,6 +69,8 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
                 if not targets:
                     return None
             elif tool_name == 'kanban_create':
+                if not args.get('assignee'):
+                    return None  # unassigned card: no hand-off to another profile
                 targets = [args.get('assignee')]
             elif tool_name == 'kanban_request_review':
                 if not args.get('reviewer'):
