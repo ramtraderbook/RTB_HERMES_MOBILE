@@ -40,7 +40,7 @@ class OutboxTests(unittest.TestCase):
         self.put('published')
         self.box.mark_failed('failed', 'error')
         self.box.mark_published('published', 'remote')
-        self.assertEqual({'pending': 1, 'failed': 1, 'published': 1, 'review': 1}, self.box.status())
+        self.assertEqual({'pending': 1, 'failed': 1, 'published': 1, 'review': 1, 'blocked': 0}, self.box.status())
         self.assertEqual(['pending'], [x['idempotency_key'] for x in self.box.pending(self.now)])
 
     def test_shared_queue_leases_and_quota(self):
@@ -85,4 +85,4 @@ class OutboxTests(unittest.TestCase):
         box2 = Outbox(str(Path(self.tmp.name) / 'size.db'), max_item_bytes=10)
         with self.assertRaises(ItemTooLarge):
             box2.enqueue('a', 'p', 'd', 't', 'long content', {})
-        self.assertEqual({'pending': 0, 'failed': 0, 'published': 0, 'review': 0}, box2.status())
+        self.assertEqual({'pending': 0, 'failed': 0, 'published': 0, 'review': 0, 'blocked': 0}, box2.status())

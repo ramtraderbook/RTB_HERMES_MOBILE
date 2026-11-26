@@ -41,6 +41,10 @@ class Outbox:
             for name, kind in [('lease_owner', 'TEXT'), ('lease_until', 'REAL')]:
                 if name not in columns:
                     db.execute(f'ALTER TABLE outbox ADD COLUMN {name} {kind}')
+            db.execute('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)')
+            # A published row keeps only its dedupe receipt (key, remote id):
+            # the content lives in Engram, not in a second copy here.
+            db.execute("UPDATE outbox SET title = '', content = '', provenance = '{}' WHERE state = 'published' AND (content != '' OR title != '')")
 
     @staticmethod
     def _entry(row):
@@ -60,6 +64,19 @@ class Outbox:
                 yield db
         finally:
             db.close()
+
+    def bind_store(self, store_id):
+        """Bind this state file to one Engram store. False when it already
+        belongs to another store (its queue and lifecycle ids would be
+        replayed or applied to the wrong store); the bridge then stays closed
+        until the owner moves the old state file aside."""
+        with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row = db.execute("SELECT value FROM meta WHERE key = 'store_id'").fetchone()
+            if row is None:
+                db.execute("INSERT INTO meta VALUES ('store_id', ?)", (store_id,))
+                return True
+            return row['value'] == store_id
 
     def set_lifecycle(self, id, state, actor, note):
         with self._connect() as db:
@@ -84,7 +101,8 @@ class Outbox:
                 return self._entry(row)
             if len(payload.encode('utf-8')) > self.max_item_bytes:
                 raise ItemTooLarge()
-            if db.execute("SELECT COUNT(*) FROM outbox WHERE state != 'published'").fetchone()[0] >= self.max_items:
+            # Per-profile quota: one profile cannot fill the queue for all.
+            if db.execute("SELECT COUNT(*) FROM outbox WHERE state != 'published' AND profile = ?", (profile,)).fetchone()[0] >= self.max_items:
                 raise OutboxFull()
             db.execute('INSERT INTO outbox (idempotency_key, profile, domain, title, content, provenance, state, attempts, next_attempt, remote_id, error) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, NULL)',
                        (idempotency_key, profile, domain, title, content, json.dumps(provenance),
@@ -102,7 +120,13 @@ class Outbox:
 
     def mark_published(self, key, remote_id):
         with self._connect() as db:
-            db.execute("UPDATE outbox SET state = 'published', remote_id = ?, error = NULL, lease_owner = NULL, lease_until = NULL WHERE idempotency_key = ? AND state != 'review'", (remote_id, key))
+            db.execute("UPDATE outbox SET state = 'published', remote_id = ?, error = NULL, lease_owner = NULL, lease_until = NULL, title = '', content = '', provenance = '{}' WHERE idempotency_key = ? AND state != 'review'", (remote_id, key))
+
+    def mark_state(self, key, state, error):
+        """Move a leased entry out of delivery: 'review' (publication mode
+        changed) or 'blocked' (the profile may no longer publish there)."""
+        with self._connect() as db:
+            db.execute("UPDATE outbox SET state = ?, error = ?, lease_owner = NULL, lease_until = NULL WHERE idempotency_key = ? AND state IN ('pending', 'failed')", (state, error, key))
 
     def mark_failed(self, key, error):
         with self._connect() as db:
@@ -114,7 +138,7 @@ class Outbox:
                 db.execute("UPDATE outbox SET state = 'failed', attempts = ?, next_attempt = ?, error = ?, lease_owner = NULL, lease_until = NULL WHERE idempotency_key = ?", (attempts, self.clock() + delay, error, key))
 
     def status(self, profile=None):
-        counts = dict.fromkeys(('pending', 'failed', 'published', 'review'), 0)
+        counts = dict.fromkeys(('pending', 'failed', 'published', 'review', 'blocked'), 0)
         with self._connect() as db:
             query = 'SELECT state, COUNT(*) AS count FROM outbox'
             params = ()

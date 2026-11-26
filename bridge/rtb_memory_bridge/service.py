@@ -83,15 +83,26 @@ class BridgeService:
     def _available(self):
         try:
             self.client.ensure_store_identity(self.config.store_id)
-            return True
         except (StoreIdentityError, OSError, ValueError):
             return False
+        # Queue and lifecycle state belong to the store they were made for.
+        return self.outbox.bind_store(self.config.store_id)
 
     def deliver_pending(self, now=None):
         if not self._available():
             return {"status": "unavailable", "message": UNAVAILABLE, "published": 0, "failed": 0}
         published = failed = 0
         for entry in self.outbox.pending(self.clock() if now is None else now):
+            # Re-authorize against the CURRENT policy: an item queued during an
+            # outage must not be published after the owner revoked the profile
+            # or switched it to review.
+            decision = self.router.check(entry["profile"], "publish", entry["domain"])
+            if not decision.allowed:
+                self.outbox.mark_state(entry["idempotency_key"], "blocked", "not authorized")
+                continue
+            if decision.review:
+                self.outbox.mark_state(entry["idempotency_key"], "review", None)
+                continue
             p = entry["provenance"]
             provenance = {"profile": p.get("profile"), "domain": p.get("domain"),
                           "session": p.get("session_id"), "conversation": p.get("conversation_id"),
@@ -119,7 +130,22 @@ class BridgeService:
         except Exception:
             pass
         hits = self.client.search(str(args.get("query") or ""), project=PROJECT, limit=int(args.get("limit", 20)))
-        return {"status": "ok", "results": [h for h in hits or [] if _domain_of(h) == domain]}
+        hits = [h for h in hits or [] if _domain_of(h) == domain]
+        return {"status": "ok", "results": self._apply_lifecycle(hits)}
+
+    def _apply_lifecycle(self, hits):
+        """Owner decisions apply to every reader: archived and
+        deletion-requested observations are hidden; disputed and corrected ones
+        carry their state."""
+        ids = [h.get("id") for h in hits if isinstance(h.get("id"), int)]
+        states = self.outbox.lifecycle(ids)
+        out = []
+        for h in hits:
+            state = states.get(h.get("id"))
+            if state in ("archived", "deletion_requested"):
+                continue
+            out.append({**h, "lifecycle": state} if state else h)
+        return out
 
     def get(self, principal, args):
         value = args.get("id")
@@ -133,11 +159,17 @@ class BridgeService:
             return {"status": "denied", "reasons": ["invalid id"]}
         if not self._available():
             return {"status": "unavailable", "message": UNAVAILABLE}
-        observation = self.client.get(value)
+        try:
+            observation = self.client.get(value)
+        except (OSError, ValueError):
+            observation = None  # missing and forbidden look the same
         domain = _domain_of(observation or {})
         if domain is None or not self.router.check(principal, "read", domain).allowed:
             return {"status": "denied", "reasons": ["not readable"]}
-        return {"status": "ok", "observation": observation}
+        visible = self._apply_lifecycle([observation])
+        if not visible:
+            return {"status": "denied", "reasons": ["not readable"]}
+        return {"status": "ok", "observation": visible[0]}
 
     def status(self, principal):
         available = self._available()
@@ -146,5 +178,6 @@ class BridgeService:
                 self.deliver_pending()
             except Exception:
                 pass
+        # A bot sees only its own queue; global counts are for the owner.
         return {"store": "available" if available else "unavailable",
-                "outbox": self.outbox.status()}
+                "outbox": self.outbox.status(principal)}
