@@ -1657,7 +1657,7 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
         // Outside the group: a tile on a decorated surface hides its ink.
         if (_requiresDashboardConsent)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: design.HermesSpace.x2, vertical: design.HermesSpace.x2),
             child: Text(
               s.rtbPrivateHttpRefused,
               key: const ValueKey('instance-http-refused'),

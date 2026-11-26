@@ -1,3 +1,5 @@
+import '../design/tokens.dart' show HermesSpace;
+
 import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -109,7 +111,7 @@ class _RecentResultsScreenState extends State<RecentResultsScreen> {
           return RefreshIndicator(
             onRefresh: _reload,
             child: runs.isEmpty
-                ? ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text(s.rtbRecentEmpty, key: const ValueKey('recent-empty')))])
+                ? ListView(children: [Padding(padding: const EdgeInsets.all(HermesSpace.x6), child: Text(s.rtbRecentEmpty, key: const ValueKey('recent-empty')))])
                 : ListView.builder(
                     itemCount: runs.length,
                     itemBuilder: (context, i) {

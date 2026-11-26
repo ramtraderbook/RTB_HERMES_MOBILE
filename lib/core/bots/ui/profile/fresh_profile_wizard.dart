@@ -1,3 +1,5 @@
+import '../../../design/tokens.dart' show HermesSpace;
+
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -108,7 +110,7 @@ class _FreshProfileWizardState extends State<FreshProfileWizard> {
     return Scaffold(
       appBar: AppBar(title: Text(s.f3CreateBot)),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(HermesSpace.x4),
         children: [
           SegmentedButton<bool>(
             segments: [
@@ -174,7 +176,7 @@ class _FreshProfileWizardState extends State<FreshProfileWizard> {
           ],
           if (_error != null)
             Padding(
-              padding: const EdgeInsets.only(top: 12),
+              padding: const EdgeInsets.only(top: HermesSpace.x3),
               child: Text(
                 _error!,
                 key: const ValueKey('f3-error'),

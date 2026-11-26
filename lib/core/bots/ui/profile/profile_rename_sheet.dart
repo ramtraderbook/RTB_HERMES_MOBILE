@@ -1,3 +1,5 @@
+import '../../../design/tokens.dart' show HermesSpace;
+
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -87,7 +89,7 @@ class _ProfileRenameSheetState extends State<ProfileRenameSheet> {
     return Dialog(
       key: const ValueKey('f3-rename-dialog'),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
+        padding: const EdgeInsets.fromLTRB(HermesSpace.x6, HermesSpace.x6, HermesSpace.x6, HermesSpace.x4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -116,7 +118,7 @@ class _ProfileRenameSheetState extends State<ProfileRenameSheet> {
                         ),
                         if (_error != null)
                           Padding(
-                            padding: const EdgeInsets.only(top: 8),
+                            padding: const EdgeInsets.only(top: HermesSpace.x2),
                             child: Text(
                               _error!,
                               key: const ValueKey('f3-rename-error'),

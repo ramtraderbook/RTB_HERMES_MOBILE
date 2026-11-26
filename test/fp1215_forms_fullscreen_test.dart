@@ -8,6 +8,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/services/cron_repository.dart';
 import 'package:hermes_android/core/models/admin_integrations.dart';
 import 'package:hermes_android/core/models/kanban.dart';
 import 'package:hermes_android/core/screens/cron_screen.dart';
@@ -475,7 +476,7 @@ void main() {
       });
     }
 
-    testWidgets('Save waits for an instruction; the payload is unchanged', (
+    testWidgets('Save waits for an instruction and prefixes the safety rule', (
       tester,
     ) async {
       final created = await openEditor(tester);
@@ -499,7 +500,10 @@ void main() {
       await tester.pump();
       expect(_enabled(tester, 'cron-editor-submit'), isTrue);
       await _tap(tester, 'cron-editor-submit');
-      expect(created.single['prompt'], 'Summarize the day');
+      expect(
+        created.single['prompt'],
+        '${CronRepository.safetyRule}\n\nSummarize the day',
+      );
       expect(created.single['schedule'], '0 9 * * *');
       expect(created.single['deliver'], 'local');
     });

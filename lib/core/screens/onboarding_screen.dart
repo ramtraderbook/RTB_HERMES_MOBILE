@@ -2247,7 +2247,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         if (needsField) ..._v2PasswordField(s, onbBody(c)),
         if (needsConsent)
           Padding(
-            padding: const EdgeInsets.only(top: 12),
+            padding: const EdgeInsets.only(top: HermesSpace.x3),
             child: Text(
               s.rtbPrivateHttpRefused,
               key: const ValueKey('pairing-http-refused'),

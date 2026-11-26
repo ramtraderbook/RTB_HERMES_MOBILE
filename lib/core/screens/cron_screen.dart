@@ -57,6 +57,9 @@ const cronBackstopRefreshInterval = Duration(seconds: 60);
 bool isCronRefreshEvent(TuiGatewayEvent event) =>
     event.type == 'cron.changed' || event.type == 'sessions.changed';
 
+// A server-facing IANA zone identifier, not translatable copy.
+const _quickTimezone = 'America/Guayaquil';
+
 class CronScreen extends StatefulWidget {
   final SavedConnection connection;
   final DashboardClient? clientOverride;
@@ -1852,7 +1855,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
         maxLines: null,
       ),
       Padding(
-        padding: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.only(top: HermesSpace.x2),
         child: Text(
           s.rtbCronSafetyNote,
           key: const ValueKey('cron-safety-note'),
@@ -1878,7 +1881,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       if (next != null && _timezoneController.text.trim().isEmpty)
         _CronNextRuns(schedule: _schedule, from: DateTime.now()),
       TextField(key: const ValueKey('cron-timezone-field'), controller: _timezoneController, decoration: InputDecoration(labelText: s.rtbCronTzLabel, hintText: s.rtbCronTzServer)),
-      Align(alignment: Alignment.centerLeft, child: ActionChip(key: const ValueKey('cron-timezone-quick'), label: const Text('America/Guayaquil'), onPressed: () => _timezoneController.text = 'America/Guayaquil')),
+      Align(alignment: Alignment.centerLeft, child: ActionChip(key: const ValueKey('cron-timezone-quick'), label: const Text(_quickTimezone), onPressed: () => _timezoneController.text = _quickTimezone)),
       HermesSectionHeader(s.crnDetails),
       HermesListGroup(
         children: [
@@ -2029,7 +2032,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
     }
     return [
       Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.only(bottom: HermesSpace.x2),
         child: Text(s.rtbCronSafetyNote, key: const ValueKey('cron-safety-note-blueprint'), style: Theme.of(context).textTheme.bodySmall),
       ),
       ...texts,

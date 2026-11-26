@@ -1,3 +1,5 @@
+import '../../../design/tokens.dart' show HermesSpace;
+
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -202,7 +204,7 @@ class _ProfileCapabilityEditorState extends State<ProfileCapabilityEditor> {
                   : Text('$_loadError'),
             )
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(HermesSpace.x4),
               children: [
                 Text(s.f3EffectiveHint, key: const ValueKey('f3-effective')),
                 const SizedBox(height: 8),

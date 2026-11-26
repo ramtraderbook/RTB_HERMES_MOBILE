@@ -1,3 +1,6 @@
+import '../design/schedule_builder.dart' show showHermesTimePicker;
+import '../design/tokens.dart' show HermesSpace;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,9 +34,9 @@ class _QuietSettingsSectionState extends State<QuietSettingsSection> {
 
   Future<void> _pick({required bool start}) async {
     final current = start ? _policy.quietStartMinute : _policy.quietEndMinute;
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
+    final picked = await showHermesTimePicker(
+      context,
+      TimeOfDay(hour: current ~/ 60, minute: current % 60),
     );
     if (picked == null || !mounted) return;
     final m = picked.hour * 60 + picked.minute;
@@ -63,7 +66,7 @@ class _QuietSettingsSectionState extends State<QuietSettingsSection> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.symmetric(vertical: HermesSpace.x2),
           child: Text(s.rtbQuietNote, key: const ValueKey('quiet-note'), style: Theme.of(context).textTheme.bodySmall),
         ),
         SwitchListTile(

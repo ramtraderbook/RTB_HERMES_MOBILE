@@ -1,3 +1,5 @@
+import '../../../design/tokens.dart' show HermesSpace;
+
 import 'package:flutter/material.dart';
 
 import '../../../../l10n/app_localizations.dart';
@@ -70,7 +72,7 @@ class _TeamEditorPageState extends State<TeamEditorPage> {
       body: CustomScrollView(slivers: [
         SliverList.list(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(HermesSpace.x4, HermesSpace.x4, HermesSpace.x4, HermesSpace.x2),
             child: TextField(
               key: const ValueKey('team-editor-name'),
               controller: _name,
@@ -79,7 +81,7 @@ class _TeamEditorPageState extends State<TeamEditorPage> {
           ),
           if (_nameError || _coordinatorError) SizedBox.shrink(key: const ValueKey('team-editor-error')),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: HermesSpace.x4, vertical: HermesSpace.x2),
             child: TextField(
               key: const ValueKey('team-editor-coordinator'),
               controller: _coordinator,
@@ -87,7 +89,7 @@ class _TeamEditorPageState extends State<TeamEditorPage> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: HermesSpace.x4, vertical: HermesSpace.x2),
             child: TextField(
               key: const ValueKey('team-editor-search'),
               decoration: InputDecoration(labelText: s.rtbTeamsSearch, prefixIcon: const Icon(Icons.search)),

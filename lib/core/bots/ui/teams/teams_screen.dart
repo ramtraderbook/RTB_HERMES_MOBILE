@@ -98,8 +98,8 @@ class _TeamsScreenState extends State<TeamsScreen> {
       return ListenableBuilder(listenable: teams, builder: (context, _) => ListView.builder(
         itemCount: teams.teams.length + (teams.teams.isEmpty ? 2 : 1),
         itemBuilder: (context, index) {
-          if (index == 0) return Padding(padding: const EdgeInsets.all(16), child: Text(Strings.of(context).rtbTeamsNotice));
-          if (teams.teams.isEmpty) return Padding(key: const ValueKey('teams-empty'), padding: const EdgeInsets.all(16), child: Text(Strings.of(context).rtbTeamsEmpty));
+          if (index == 0) return Padding(padding: const EdgeInsets.all(HermesSpace.x4), child: Text(Strings.of(context).rtbTeamsNotice));
+          if (teams.teams.isEmpty) return Padding(key: const ValueKey('teams-empty'), padding: const EdgeInsets.all(HermesSpace.x4), child: Text(Strings.of(context).rtbTeamsEmpty));
           final team = teams.teams[index - 1];
           return ListTile(title: Text(team.name), subtitle: Text(Strings.of(context).rtbTeamsSelected(team.members.length)), trailing: Row(mainAxisSize: MainAxisSize.min, children: [
             IconButton(key: ValueKey('team-edit-${team.id}'), tooltip: Strings.of(context).rtbTeamsEdit, icon: const Icon(Icons.edit), onPressed: () => _edit(team)),

@@ -193,7 +193,7 @@ class _DotsHomeViewState extends State<DotsHomeView> {
     return [
       for (var start = 0; start < items.length; start += columns)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: HermesSpace.x1),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -319,7 +319,7 @@ class _DotsHomeViewState extends State<DotsHomeView> {
       final columns = DotsHomeView.teamColumns(context);
       items.add(
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: HermesSpace.x1),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final pinned = layout.pinned;
@@ -487,7 +487,7 @@ class _DotsHomeViewState extends State<DotsHomeView> {
     DotsHomeLayout layout,
   ) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.symmetric(vertical: HermesSpace.x1),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
