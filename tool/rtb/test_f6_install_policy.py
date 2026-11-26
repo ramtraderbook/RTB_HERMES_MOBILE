@@ -46,9 +46,11 @@ class F6InstallTest(unittest.TestCase):
 
     def test_apply_installs_plugin_policy_and_configs(self):
         self.run_apply()
-        plug = self.root / "plugins" / f6.PLUGIN
-        self.assertTrue((plug / "__init__.py").exists())
-        self.assertFalse((plug / "tests").exists())
+        # Hermes loads runtime plugins from each profile's own home/plugins.
+        for n in f6.MAP:
+            plug = f6.profile_home(self.root, n) / "plugins" / f6.PLUGIN
+            self.assertTrue((plug / "__init__.py").exists(), n)
+            self.assertFalse((plug / "tests").exists(), n)
         pol = json.loads((self.engram / "orchestration.json").read_text())
         self.assertEqual(set(pol["profiles"]), set(f6.MAP))
         self.assertEqual(pol["profiles"]["rtb-orquestador"]["delegates_to"], ["rtb-worker", "rtb-revisor", "rtbanalysis"])
@@ -77,7 +79,8 @@ class F6InstallTest(unittest.TestCase):
         f6.rollback(self.root, self.backup, log=lambda *_: None)
         for n in f6.MAP:
             self.assertEqual(self.cfg(n), self.originals[n])
-        self.assertFalse((self.root / "plugins" / f6.PLUGIN).exists())
+        for n in f6.MAP:
+            self.assertFalse((f6.profile_home(self.root, n) / "plugins" / f6.PLUGIN).exists(), n)
         self.assertTrue((self.engram / "orchestration.json").exists())
 
     def test_apply_requires_backup_and_writes_nothing_without_it(self):
@@ -96,6 +99,16 @@ class F6InstallTest(unittest.TestCase):
         with self.assertRaises(SystemExit):
             f6.edit_config("plugins:\n  disabled: []\n", False)
 
+    def test_flow_list_comment_and_existing_kanban_value(self):
+        text = "plugins:\n  # managed\n  disabled: []\n  enabled: [orca-status]\nkanban:\n  max_in_progress_per_profile: 16\n  timeout: 3\n"
+        out = f6.edit_config(text, True)
+        d = yaml.safe_load(out)
+        self.assertEqual(d["plugins"]["enabled"], ["orca-status", f6.PLUGIN])
+        self.assertEqual(d["plugins"]["disabled"], [])
+        self.assertEqual(d["kanban"], {"max_in_progress_per_profile": 4, "timeout": 3})
+        self.assertIn("# managed", out)
+        f6.check_edit(text, out, True, yaml)
+        self.assertEqual(f6.edit_config(out, True), out)
 
 if __name__ == "__main__":
     unittest.main()

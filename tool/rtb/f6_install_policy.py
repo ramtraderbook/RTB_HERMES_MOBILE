@@ -65,20 +65,33 @@ def _nl(text):
     return "\r\n" if "\r\n" in text else "\n"
 
 
+def _block_end(lines, start):
+    """Index after the indented block that starts below lines[start]."""
+    j = start + 1
+    while j < len(lines) and (lines[j].startswith(" ") or lines[j].strip() == "" or lines[j].lstrip().startswith("#")):
+        j += 1
+    return j
+
+
 def edit_config(text, default_profile):
-    """Return text with PLUGIN in plugins.enabled (and kanban cap on default)."""
+    """Return text with PLUGIN in plugins.enabled (and the kanban cap on default).
+
+    Minimal text edit that keeps comments, order and line endings. Accepts
+    `enabled:` anywhere in the plugins block, as a block list, `[]` or a flow
+    list. Anything else is refused rather than guessed.
+    """
     nl = _nl(text)
     lines = text.split(nl)
     try:
         pi = lines.index("plugins:")
     except ValueError:
         raise SystemExit("no top-level plugins: block")
-    ei = pi + 1
-    if not lines[ei].startswith("  enabled:"):
-        raise SystemExit("plugins.enabled is not the first key of plugins")
-    if lines[ei].strip() == "enabled: []":
-        lines[ei:ei + 1] = ["  enabled:", f"    - {PLUGIN}"]
-    elif lines[ei].strip() == "enabled:":
+    end = _block_end(lines, pi)
+    ei = next((k for k in range(pi + 1, end) if lines[k].startswith("  enabled:")), None)
+    if ei is None:
+        raise SystemExit("plugins.enabled not found")
+    value = lines[ei].split(":", 1)[1].strip()
+    if value == "":
         j = ei + 1
         items = []
         while j < len(lines) and lines[j].startswith("    - "):
@@ -86,20 +99,24 @@ def edit_config(text, default_profile):
             j += 1
         if PLUGIN not in items:
             lines.insert(j, f"    - {PLUGIN}")
+    elif value.startswith("[") and value.endswith("]"):
+        items = [x.strip() for x in value[1:-1].split(",") if x.strip()]
+        if PLUGIN not in items:
+            items.append(PLUGIN)
+        lines[ei] = "  enabled: [" + ", ".join(items) + "]"
     else:
         raise SystemExit("unsupported plugins.enabled form")
     if default_profile:
         if "kanban:" not in lines:
             raise SystemExit("default profile has no kanban: block")
         ki = lines.index("kanban:")
-        j = ki + 1
-        has = False
-        while j < len(lines) and (lines[j].startswith(" ") or lines[j] == ""):
-            if lines[j].startswith("  max_in_progress_per_profile:"):
-                has = True
-            j += 1
-        if not has:
-            lines.insert(ki + 1, f"  max_in_progress_per_profile: {PER_PROFILE_KANBAN}")
+        kend = _block_end(lines, ki)
+        mi = next((k for k in range(ki + 1, kend) if lines[k].startswith("  max_in_progress_per_profile:")), None)
+        wanted = f"  max_in_progress_per_profile: {PER_PROFILE_KANBAN}"
+        if mi is None:
+            lines.insert(ki + 1, wanted)
+        else:
+            lines[mi] = wanted
     return nl.join(lines)
 
 
@@ -109,9 +126,8 @@ def check_edit(before, after, default_profile, yaml_mod):
     assert PLUGIN in en and [x for x in en if x != PLUGIN] == [x for x in (a["plugins"]["enabled"] or []) if x != PLUGIN]
     a["plugins"]["enabled"] = en
     if default_profile:
-        assert b["kanban"]["max_in_progress_per_profile"] is not None
-        a["kanban"].setdefault("max_in_progress_per_profile", b["kanban"]["max_in_progress_per_profile"])
-        a["kanban"]["max_in_progress_per_profile"] = b["kanban"]["max_in_progress_per_profile"]
+        assert b["kanban"]["max_in_progress_per_profile"] == PER_PROFILE_KANBAN
+        a["kanban"]["max_in_progress_per_profile"] = PER_PROFILE_KANBAN
     assert a == b, "config differs beyond the intended keys"
 
 
@@ -132,20 +148,38 @@ def win_owner_only(path):
                    check=True, capture_output=True)
 
 
+def install_plugin(plug):
+    """Swap the plugin directory in by rename; restore the old copy on failure."""
+    plug = Path(plug)
+    plug.parent.mkdir(parents=True, exist_ok=True)
+    new, old = Path(str(plug) + ".new"), Path(str(plug) + ".old")
+    for d in (new, old):
+        if d.exists():
+            shutil.rmtree(d)
+    shutil.copytree(SRC, new, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.pyc"))
+    if plug.exists():
+        os.replace(plug, old)
+    try:
+        os.replace(new, plug)
+    except OSError:
+        if old.exists():
+            os.replace(old, plug)
+        raise
+    if old.exists():
+        shutil.rmtree(old, ignore_errors=True)
+
+
 def apply(hermes_root, engram_dir, backup_dir, home_key, yaml_mod, acl=None, log=print):
     backup_dir = Path(backup_dir)
     if not backup_dir.is_dir():
         raise SystemExit("backup dir does not exist")
     policy = build_policy(hermes_root, home_key)
-    plug = Path(hermes_root) / "plugins" / PLUGIN
-    new = Path(str(plug) + ".new")
-    if new.exists():
-        shutil.rmtree(new)
-    shutil.copytree(SRC, new, ignore=shutil.ignore_patterns("tests", "__pycache__", "*.pyc"))
-    if plug.exists():
-        shutil.rmtree(plug)
-    os.replace(new, plug)
-    log(f"plugin installed: {plug}")
+    # Hermes discovers runtime plugins in get_hermes_home()/plugins only, so
+    # every profile in the map gets its own copy (a profile without it would
+    # run unpoliced).
+    for name in MAP:
+        install_plugin(profile_home(hermes_root, name) / "plugins" / PLUGIN)
+        log(f"plugin installed: {name}")
     Path(engram_dir).mkdir(parents=True, exist_ok=True)
     pj = Path(engram_dir) / "orchestration.json"
     atomic_write(pj, json.dumps(policy, indent=2).encode("utf-8"))
@@ -178,10 +212,11 @@ def rollback(hermes_root, backup_dir, log=print):
         if keep.exists():
             atomic_write(profile_home(hermes_root, name) / "config.yaml", keep.read_bytes())
             log(f"config restored: {name}")
-    plug = Path(hermes_root) / "plugins" / PLUGIN
-    if plug.exists():
-        shutil.rmtree(plug)
-        log("plugin removed")
+    for name in MAP:
+        plug = profile_home(hermes_root, name) / "plugins" / PLUGIN
+        if plug.exists():
+            shutil.rmtree(plug)
+            log(f"plugin removed: {name}")
 
 
 def main(argv=None):
@@ -199,7 +234,8 @@ def main(argv=None):
         import yaml
         apply(hermes_root, engram_dir, a.apply, venv_home_key(hermes_root), yaml, acl=win_owner_only)
     else:
-        print(f"plan: copy {SRC} -> {hermes_root / 'plugins' / PLUGIN}")
+        for name in MAP:
+            print(f"plan: copy {SRC} -> {profile_home(hermes_root, name) / 'plugins' / PLUGIN}")
         print(f"plan: write {engram_dir / 'orchestration.json'} for {', '.join(MAP)}")
         print(f"plan: enable {PLUGIN} in {len(MAP)} profile configs; default kanban.max_in_progress_per_profile={PER_PROFILE_KANBAN}")
 
