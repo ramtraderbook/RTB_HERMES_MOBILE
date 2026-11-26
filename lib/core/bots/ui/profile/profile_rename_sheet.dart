@@ -85,6 +85,7 @@ class _ProfileRenameSheetState extends State<ProfileRenameSheet> {
         profileRenameKind(widget.name, isDefault: widget.isDefault) ==
         ProfileRenameKind.displayNameOnly;
     return AlertDialog(
+      scrollable: true,
       key: const ValueKey('f3-rename-dialog'),
       title: Text(s.f3Rename),
       content: Column(

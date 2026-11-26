@@ -71,6 +71,7 @@ class _ProfileDeleteDialogState extends State<ProfileDeleteDialog> {
     final s = Strings.of(context);
     final colors = Theme.of(context).hermes;
     return AlertDialog(
+      scrollable: true,
       key: const ValueKey('f3-delete-dialog'),
       title: Text(s.f3Delete),
       content: Column(
