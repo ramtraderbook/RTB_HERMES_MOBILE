@@ -70,4 +70,13 @@ Only Hermes General can hand work to `rtbtrading`. `max_active` is the cap on ac
 
 ## Record
 
-- (to fill in when executed)
+- 2026-11-26 executed after Judgment Day round 2 (escalated fixes R1-R7, commits up to d67bd53).
+  Backup `hermes-f6-20261126T132345Z` (514 files, 24 SQLite, restore drill 0 mismatches, credentials excluded).
+  Plugin installed in all six profiles; orchestration.json written (6 profiles); six configs updated
+  (originals in the backup's f6-configs). Gateway restarted (PID 513348) in 5 s with Telegram and Discord
+  connected; Dashboard loopback/401; RTB-Flow :8000 still listening; no gateway errors after restart; the
+  gateway log shows the plugin's capability check.
+  Policy smoke through each installed copy: rtb-worker -> rtbtrading blocked; rtb-worker -> default
+  (kanban_create) blocked; Hermes General -> rtb-worker and the fan-out rtb-worker, rtb-revisor allowed
+  (real Kanban counts read); rtb-orquestador -> rtbtrading blocked, fan-out including rtbtrading blocked,
+  -> rtb-worker allowed; web_search untouched.
