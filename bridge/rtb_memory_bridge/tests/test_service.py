@@ -1,0 +1,91 @@
+import os
+import tempfile
+import unittest
+from pathlib import Path
+
+from acl import Router
+from config import load
+from engram_client import EngramClient
+from outbox import Outbox
+from service import UNAVAILABLE, BridgeService
+from tests.engram_harness import EngramHarness
+
+PROFILES = {
+    "analyst": {"read_domains": ["markets"], "write_domains": ["markets"], "publication": "explicit"},
+    "writer": {"read_domains": ["notes"], "write_domains": ["notes"], "publication": "review"},
+    "general": {"read_domains": ["*"], "write_domains": [], "publication": "off"},
+}
+KW = {"session_id": "s-1", "conversation_id": "c-1", "task_id": "t-1"}
+TEXT = "El oro rompió la resistencia semanal con volumen creciente en Londres."
+
+
+class ServiceTests(unittest.TestCase):
+    def setUp(self):
+        self.harness = EngramHarness().__enter__()
+        self.addCleanup(self.harness.__exit__, None, None, None)
+        self.tmp = tempfile.mkdtemp()
+        os.environ["RTB_TEST_TOKEN"] = self.harness.token
+        self.addCleanup(os.environ.pop, "RTB_TEST_TOKEN", None)
+
+    def service(self, store_id=None):
+        config = load({"store": {"url": self.harness.url, "token_env": "RTB_TEST_TOKEN", "store_id": store_id},
+                       "profiles": PROFILES}, dict(os.environ))
+        outbox = Outbox(str(Path(self.tmp) / "outbox.db"))
+        client = EngramClient(config.url, config.token, 5)
+        return BridgeService(config, Router(config.profiles), outbox, client), outbox
+
+    def test_denied_profile_and_off_mode(self):
+        service, _ = self.service()
+        self.assertEqual(service.publish("stranger", {"title": "x", "content": TEXT, "domain": "markets"}, KW)["status"], "denied")
+        self.assertEqual(service.publish("general", {"title": "x", "content": TEXT, "domain": "markets"}, KW)["status"], "denied")
+
+    def test_secret_is_rejected_without_echo(self):
+        service, _ = self.service()
+        secret = "sk-" + "A" * 40
+        result = service.publish("analyst", {"title": "k", "content": TEXT + " " + secret, "domain": "markets"}, KW)
+        self.assertEqual(result["status"], "rejected")
+        self.assertNotIn(secret, str(result))
+
+    def test_review_is_held(self):
+        service, outbox = self.service()
+        self.assertEqual(service.publish("writer", {"title": "n", "content": TEXT, "domain": "notes"}, KW)["status"], "review")
+        self.assertEqual(service.deliver_pending()["published"], 0)
+        self.assertEqual(outbox.status()["review"], 1)
+
+    def test_delivered_once_and_republish_is_not_duplicated(self):
+        service, _ = self.service()
+        args = {"title": "Oro", "content": TEXT, "domain": "markets", "profile": "general"}
+        self.assertEqual(service.publish("analyst", args, KW)["status"], "queued")
+        self.assertEqual(service.deliver_pending()["published"], 1)
+        self.assertEqual(service.publish("analyst", args, KW)["status"], "queued")
+        service.deliver_pending()
+        hits = service.search("analyst", {"query": "resistencia", "domain": "markets"})["results"]
+        self.assertEqual(len(hits), 1)
+        self.assertIn("profile: analyst", hits[0]["content"])  # args "profile" ignored
+
+    def test_identity_mismatch_keeps_items_pending(self):
+        service, outbox = self.service(store_id="not-this-store")
+        service.publish("analyst", {"title": "Oro", "content": TEXT, "domain": "markets"}, KW)
+        result = service.deliver_pending()
+        self.assertEqual(result["status"], "unavailable")
+        self.assertEqual(result["message"], UNAVAILABLE)
+        self.assertEqual(outbox.status()["pending"], 1)
+
+    def test_search_is_limited_to_readable_domains(self):
+        service, _ = self.service()
+        service.publish("analyst", {"title": "Oro", "content": TEXT, "domain": "markets"}, KW)
+        service.deliver_pending()
+        self.assertEqual(service.search("writer", {"query": "resistencia", "domain": "markets"})["status"], "denied")
+        self.assertEqual(len(service.search("general", {"query": "resistencia", "domain": "markets"})["results"]), 1)
+        self.assertEqual(service.search("general", {"query": "resistencia", "domain": "notes"})["results"], [])
+
+    def test_status_reports_store_and_counts(self):
+        service, _ = self.service()
+        service.publish("analyst", {"title": "Oro", "content": TEXT, "domain": "markets"}, KW)
+        status = service.status("analyst")
+        self.assertEqual(status["store"], "available")
+        self.assertEqual(status["outbox"]["pending"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()
