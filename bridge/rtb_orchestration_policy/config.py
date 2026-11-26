@@ -23,19 +23,24 @@ def load(raw):
     if not isinstance(profiles, dict) or not profiles:
         raise ConfigError("Invalid profiles")
     homes = set()
+    names = set()
     for name, profile in profiles.items():
         if not isinstance(name, str) or not name.strip() or not isinstance(profile, dict) or (not {"home_key", "delegates_to"} <= set(profile) or set(profile) - {"home_key", "delegates_to", "max_active"}):
             raise ConfigError("Invalid profile")
+        canonical = name.lower()
+        if canonical in names:
+            raise ConfigError("Invalid profile")
+        names.add(canonical)
         home = profile["home_key"]
         delegates = profile["delegates_to"]
-        if not isinstance(home, str) or not home.strip() or home in homes:
+        if not isinstance(home, str) or not home.strip() or os.path.normcase(home) in homes:
             raise ConfigError("Invalid home key")
-        homes.add(home)
+        homes.add(os.path.normcase(home))
         if not isinstance(delegates, list) or any(not isinstance(x, str) or not x.strip() for x in delegates):
             raise ConfigError("Invalid delegates")
         if profile.get("max_active") is not None and (type(profile["max_active"]) is not int or profile["max_active"] < 0):
             raise ConfigError("Invalid profile limit")
-    return PolicyConfig({name: {**profile, "max_active": profile.get("max_active"), "delegates_to": list(profile["delegates_to"])} for name, profile in profiles.items()}, raw.get("global_max_active"), raw["max_hops"])
+    return PolicyConfig({name.lower(): {**profile, "home_key": os.path.normcase(profile["home_key"]), "max_active": profile.get("max_active"), "delegates_to": [delegate.lower() for delegate in profile["delegates_to"]]} for name, profile in profiles.items()}, raw.get("global_max_active"), raw["max_hops"])
 
 def default_config_path(env):
     env = env or {}

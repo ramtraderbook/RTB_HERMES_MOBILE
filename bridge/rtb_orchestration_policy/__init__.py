@@ -24,7 +24,7 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None):
             home_key_resolver = hermes_home_key
         with default_config_path(os.environ if env is None else env).open(encoding='utf-8') as source:
             config = load(json.load(source))
-        home = home_key_resolver()
+        home = os.path.normcase(home_key_resolver())
         matches = [name for name, profile in config.profiles.items() if profile['home_key'] == home]
         caller = matches[0] if len(matches) == 1 else None
         policy = Policy(config)
@@ -48,6 +48,11 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None):
             if limits_configured:
                 try:
                     counts, total = counter()
+                    normalized = {}
+                    for name, count in counts.items():
+                        key = name.lower()
+                        normalized[key] = normalized.get(key, 0) + count
+                    counts = normalized
                 except Exception as exc:
                     raise ValueError('quota unavailable') from exc
             else:

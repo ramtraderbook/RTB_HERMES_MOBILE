@@ -28,6 +28,18 @@ class RegisterTests(unittest.TestCase):
     def test_allowed(self):
         self.assertIsNone(self.hook()('message_agent', {'target': 'b'}))
 
+    def test_mixed_case_profiles_and_counts(self):
+        with open(self.env['RTB_ORCH_POLICY_CONFIG']) as f:
+            raw = json.load(f)
+        raw['profiles']['A'] = raw['profiles'].pop('a')
+        raw['profiles']['B'] = raw['profiles'].pop('b')
+        raw['profiles']['A']['delegates_to'] = ['B']
+        with open(self.env['RTB_ORCH_POLICY_CONFIG'], 'w') as f:
+            json.dump(raw, f)
+        hook = self.hook(counter=lambda: ({'b': 3}, 3))
+        self.assertEqual(hook('message_agent', {'target': 'b'}), {'action': 'block', 'message': 'Delegation refused: quota'})
+        self.assertIsNone(self.hook()('message_agent', {'target': 'b'}))
+
     def test_denied(self):
         self.assertEqual(self.hook()('message_agent', {'target': 'c'})['action'], 'block')
 
