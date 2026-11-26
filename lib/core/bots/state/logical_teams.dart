@@ -48,6 +48,13 @@ final class LogicalTeams extends ChangeNotifier {
   final List<LogicalTeam> _teams = [];
   Future<void>? _loading;
   SharedPreferences? _prefs;
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
 
   bool get phoneOnly => true;
   List<LogicalTeam> get teams => List.unmodifiable(_teams);
@@ -74,7 +81,7 @@ final class LogicalTeams extends ChangeNotifier {
     _teams
       ..clear()
       ..addAll(loaded);
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   Future<void> create(LogicalTeam team) async {
@@ -120,6 +127,6 @@ final class LogicalTeams extends ChangeNotifier {
     _teams
       ..clear()
       ..addAll(updated);
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 }

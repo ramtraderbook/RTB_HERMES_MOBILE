@@ -7,6 +7,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
+  testWidgets('includes coordinator and members regardless of case', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LogicalTeams();
+    await store.create(LogicalTeam(id: 'one', name: 'Team', coordinator: 'General', members: ['Worker']));
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: TeamsScreen(
+      teamsFactory: () => store,
+      loadTasks: () async => [
+        const KanbanTask(id: '1', title: 'Coordinator task', body: '', status: 'ready', assignee: 'general'),
+        const KanbanTask(id: '2', title: 'Worker task', body: '', status: 'ready', assignee: 'worker'),
+        const KanbanTask(id: '3', title: 'Outside task', body: '', status: 'ready', assignee: 'other'),
+      ],
+      onOpenChat: (_) {},
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Team'));
+    await tester.pumpAndSettle();
+    expect(find.text('Coordinator task'), findsOneWidget);
+    expect(find.text('Worker task'), findsOneWidget);
+    expect(find.text('Outside task'), findsNothing);
+  });
+
   testWidgets('filters a 30 member roster, tasks and opens member chat', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = LogicalTeams();

@@ -86,7 +86,8 @@ class _TeamDetailState extends State<_TeamDetail> {
           FutureBuilder<List<KanbanTask>>(future: tasks, builder: (context, snapshot) {
             if (snapshot.hasError) return Text(Strings.of(context).rtbTeamsTasksError);
             if (!snapshot.hasData) return const CircularProgressIndicator();
-            final matched = snapshot.data!.where((task) => widget.team.members.contains(task.assignee));
+            final names = {widget.team.coordinator.toLowerCase(), ...widget.team.members.map((name) => name.toLowerCase())};
+            final matched = snapshot.data!.where((task) => names.contains(task.assignee?.toLowerCase()));
             return Column(children: [for (final task in matched) ListTile(title: Text(task.title), subtitle: Text('${task.status} · ${task.assignee}${task.result == null ? '' : ' · ${task.result}'}'))]);
           }),
           Text(Strings.of(context).rtbTeamsMembers),

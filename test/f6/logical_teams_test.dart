@@ -5,6 +5,17 @@ import 'package:hermes_android/core/bots/state/logical_teams.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('load finishing after disposal does not notify', () async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LogicalTeams();
+    var notifications = 0;
+    store.addListener(() => notifications++);
+    final loading = store.ensureLoaded();
+    store.dispose();
+    await loading;
+    expect(notifications, 0);
+  });
+
   test('malformed team fields throw FormatException', () {
     expect(
       () => LogicalTeam.fromJson({'id': 1, 'name': 'Team', 'coordinator': 'default', 'members': <String>[]}),
