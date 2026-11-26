@@ -52,10 +52,16 @@ def load(raw: dict, env: dict) -> BridgeConfig:
     profiles = raw["profiles"]
     if not isinstance(profiles, dict) or not profiles:
         raise ConfigError("Profiles must be a non-empty dictionary")
+    home_keys = set()
     for profile_name, profile in profiles.items():
         if not isinstance(profile_name, str) or not profile_name.strip():
             raise ConfigError("Invalid profile name")
-        _shape(profile, ("read_domains", "write_domains", "publication"))
+        _shape(profile, ("read_domains", "write_domains", "publication"), ("home_key",))
+        if "home_key" in profile:
+            home_key = profile["home_key"]
+            if not isinstance(home_key, str) or not home_key.strip() or home_key in home_keys:
+                raise ConfigError("Invalid or duplicate home key")
+            home_keys.add(home_key)
         for key in ("read_domains", "write_domains"):
             domains = profile[key]
             if not isinstance(domains, list) or any(not isinstance(x, str) or not x.strip() for x in domains):

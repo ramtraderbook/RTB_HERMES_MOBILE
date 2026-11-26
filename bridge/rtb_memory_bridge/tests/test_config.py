@@ -25,6 +25,17 @@ class ConfigTests(unittest.TestCase):
         self.assertIsNone(config.store_id)
         self.assertEqual(config.profiles["bot"]["publication"], "explicit")
 
+    def test_home_keys_are_unique_nonempty_strings(self):
+        raw = copy.deepcopy(self.raw)
+        raw['profiles']['bot']['home_key'] = 'home-a'
+        self.assertEqual(load(raw, self.env).profiles['bot']['home_key'], 'home-a')
+        for value in ('', '  ', None, 42):
+            invalid = copy.deepcopy(raw)
+            invalid['profiles']['bot']['home_key'] = value
+            self.rejected(invalid)
+        raw['profiles']['other'] = copy.deepcopy(raw['profiles']['bot'])
+        self.rejected(raw)
+
     def test_unknown_keys(self):
         for path in ((), ("store",), ("profiles", "bot")):
             raw = copy.deepcopy(self.raw)
