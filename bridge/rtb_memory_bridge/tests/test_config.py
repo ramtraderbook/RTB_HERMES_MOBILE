@@ -36,6 +36,17 @@ class ConfigTests(unittest.TestCase):
         raw['profiles']['other'] = copy.deepcopy(raw['profiles']['bot'])
         self.rejected(raw)
 
+    def test_dashboard_users(self):
+        self.assertEqual(load(self.raw, self.env).dashboard_users, [])
+        raw = copy.deepcopy(self.raw)
+        raw['owner'] = {'dashboard_users': ['alice']}
+        self.assertEqual(load(raw, self.env).dashboard_users, ['alice'])
+        for value in (None, 'alice', [''], ['  '], [1]):
+            raw['owner'] = {'dashboard_users': value}
+            self.rejected(raw)
+        raw['owner'] = {'dashboard_users': [], 'unknown': True}
+        self.rejected(raw)
+
     def test_unknown_keys(self):
         for path in ((), ("store",), ("profiles", "bot")):
             raw = copy.deepcopy(self.raw)

@@ -14,6 +14,7 @@ class BridgeConfig:
     token: str = field(repr=False)
     store_id: str | None
     profiles: dict
+    dashboard_users: list = field(default_factory=list)
 
 
 def _shape(value, required, optional=()):
@@ -24,7 +25,12 @@ def _shape(value, required, optional=()):
 
 
 def load(raw: dict, env: dict) -> BridgeConfig:
-    _shape(raw, ("store", "profiles"))
+    _shape(raw, ("store", "profiles"), ("owner",))
+    owner = raw.get("owner", {"dashboard_users": []})
+    _shape(owner, ("dashboard_users",))
+    users = owner["dashboard_users"]
+    if not isinstance(users, list) or any(not isinstance(user, str) or not user.strip() for user in users):
+        raise ConfigError("Invalid dashboard users")
     store = raw["store"]
     _shape(store, ("url", "token_env"), ("store_id",))
     url = store["url"]
@@ -68,4 +74,4 @@ def load(raw: dict, env: dict) -> BridgeConfig:
                 raise ConfigError("Invalid profile domains")
         if profile["publication"] not in ("off", "explicit", "review"):
             raise ConfigError("Invalid publication mode")
-    return BridgeConfig(url, token, store_id, profiles)
+    return BridgeConfig(url, token, store_id, profiles, list(users))
