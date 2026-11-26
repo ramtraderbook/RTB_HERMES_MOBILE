@@ -91,5 +91,35 @@ class ConfigTests(unittest.TestCase):
                 self.rejected(raw)
 
 
+class TokenFileAndDefaultPathTests(unittest.TestCase):
+    def raw(self, store):
+        return {"store": store, "profiles": {"general": {"read_domains": ["*"], "write_domains": [], "publication": "off"}}}
+
+    def test_token_file_is_read(self):
+        import tempfile, os
+        with tempfile.TemporaryDirectory() as d:
+            f = os.path.join(d, "t.token")
+            open(f, "w", encoding="utf-8").write("secret-token" + chr(10))
+            config = load(self.raw({"url": "http://127.0.0.1:7447", "token_file": f}), {})
+            self.assertEqual(config.token, "secret-token")
+
+    def test_missing_token_file_fails_without_echo(self):
+        with self.assertRaises(ConfigError) as caught:
+            load(self.raw({"url": "http://127.0.0.1:7447", "token_file": "C:/nope/x.token"}), {})
+        self.assertNotIn("nope", str(caught.exception))
+
+    def test_exactly_one_token_source(self):
+        with self.assertRaises(ConfigError):
+            load(self.raw({"url": "http://127.0.0.1:7447"}), {})
+        with self.assertRaises(ConfigError):
+            load(self.raw({"url": "http://127.0.0.1:7447", "token_env": "X", "token_file": "C:/x"}), {"X": "t"})
+
+    def test_default_config_path(self):
+        from config import default_config_path
+        from pathlib import Path
+        self.assertEqual(default_config_path({"RTB_MEMORY_BRIDGE_CONFIG": "C:/a/b.json"}), Path("C:/a/b.json"))
+        self.assertTrue(str(default_config_path({"LOCALAPPDATA": "C:/L"})).endswith("bridge.json"))
+
+
 if __name__ == "__main__":
     unittest.main()

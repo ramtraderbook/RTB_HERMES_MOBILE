@@ -5,13 +5,13 @@ from pathlib import Path
 
 try:  # loaded by Hermes as the package rtb_memory_bridge
     from .acl import Router
-    from .config import load
+    from .config import default_config_path, load
     from .engram_client import EngramClient
     from .outbox import Outbox
     from .service import BridgeService, UNAVAILABLE
 except ImportError:  # unit tests run with the plugin directory on sys.path
     from acl import Router
-    from config import load
+    from config import default_config_path, load
     from engram_client import EngramClient
     from outbox import Outbox
     from service import BridgeService, UNAVAILABLE
@@ -36,7 +36,7 @@ def register(ctx, *, home_key_resolver=None, env=None, config_loader=None):
     principal = None
     reason = 'config'
     try:
-        path = Path(environment['RTB_MEMORY_BRIDGE_CONFIG'])
+        path = default_config_path(environment)
         with path.open(encoding='utf-8') as file:
             config = (config_loader or load)(json.load(file), environment)
         reason = 'identity'

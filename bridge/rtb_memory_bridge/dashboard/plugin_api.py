@@ -9,15 +9,17 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel
 
 # Dashboard plugins can be loaded directly by filename rather than as a package.
-_plugin_dir = str(Path(__file__).resolve().parent.parent)
-if _plugin_dir not in sys.path:
-    sys.path.insert(0, _plugin_dir)
-import dashboard_api
-from acl import Router
-from config import load
-from engram_client import EngramClient
-from outbox import Outbox
-from service import BridgeService
+# Import the bridge modules package-qualified (rtb_memory_bridge.*) so generic
+# names such as `config` never collide with other modules in the Hermes process.
+_plugins_root = str(Path(__file__).resolve().parent.parent.parent)
+if _plugins_root not in sys.path:
+    sys.path.insert(0, _plugins_root)
+from rtb_memory_bridge import dashboard_api
+from rtb_memory_bridge.acl import Router
+from rtb_memory_bridge.config import default_config_path, load
+from rtb_memory_bridge.engram_client import EngramClient
+from rtb_memory_bridge.outbox import Outbox
+from rtb_memory_bridge.service import BridgeService
 
 router = APIRouter()
 
@@ -25,7 +27,7 @@ router = APIRouter()
 @lru_cache(maxsize=1)
 def _get_service():
     try:
-        path = Path(os.environ['RTB_MEMORY_BRIDGE_CONFIG'])
+        path = default_config_path(dict(os.environ))
         with path.open(encoding='utf-8') as file:
             config = load(json.load(file), dict(os.environ))
         profile = config.profiles.get('owner')

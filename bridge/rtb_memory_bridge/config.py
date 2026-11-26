@@ -1,4 +1,6 @@
 """Fail-closed configuration for the memory bridge."""
+import os
+from pathlib import Path
 
 from dataclasses import dataclass, field
 from urllib.parse import urlsplit
@@ -32,7 +34,7 @@ def load(raw: dict, env: dict) -> BridgeConfig:
     if not isinstance(users, list) or any(not isinstance(user, str) or not user.strip() for user in users):
         raise ConfigError("Invalid dashboard users")
     store = raw["store"]
-    _shape(store, ("url", "token_env"), ("store_id",))
+    _shape(store, ("url",), ("token_env", "token_file", "store_id"))
     url = store["url"]
     try:
         if not isinstance(url, str) or any(c.isspace() or ord(c) < 32 for c in url):
@@ -46,12 +48,26 @@ def load(raw: dict, env: dict) -> BridgeConfig:
             raise ValueError
     except ValueError:
         raise ConfigError("Invalid store URL") from None
-    name = store["token_env"]
-    if not isinstance(name, str) or not name.strip() or not isinstance(env, dict):
-        raise ConfigError("Invalid token environment variable")
-    token = env.get(name)
-    if not isinstance(token, str) or not token.strip():
-        raise ConfigError("Missing token in environment")
+    # Exactly one token source: an environment variable or an owner-only file.
+    if ("token_env" in store) == ("token_file" in store):
+        raise ConfigError("Configure exactly one of token_env or token_file")
+    if "token_env" in store:
+        name = store["token_env"]
+        if not isinstance(name, str) or not name.strip() or not isinstance(env, dict):
+            raise ConfigError("Invalid token environment variable")
+        token = env.get(name)
+        if not isinstance(token, str) or not token.strip():
+            raise ConfigError("Missing token in environment")
+    else:
+        token_path = store["token_file"]
+        if not isinstance(token_path, str) or not os.path.isabs(token_path):
+            raise ConfigError("Invalid token file path")
+        try:
+            token = Path(token_path).read_text(encoding="utf-8").strip()
+        except OSError:
+            raise ConfigError("Token file is not readable") from None
+        if not token:
+            raise ConfigError("Token file is empty")
     store_id = store.get("store_id")
     if store_id is not None and (not isinstance(store_id, str) or not store_id.strip()):
         raise ConfigError("Invalid store ID")
@@ -75,3 +91,11 @@ def load(raw: dict, env: dict) -> BridgeConfig:
         if profile["publication"] not in ("off", "explicit", "review"):
             raise ConfigError("Invalid publication mode")
     return BridgeConfig(url, token, store_id, profiles, list(users))
+
+
+def default_config_path(env):
+    """RTB_MEMORY_BRIDGE_CONFIG if set, else %LOCALAPPDATA%\rtb-engram\bridge.json."""
+    explicit = (env or {}).get("RTB_MEMORY_BRIDGE_CONFIG")
+    if explicit:
+        return Path(explicit)
+    return Path((env or {}).get("LOCALAPPDATA", "")) / "rtb-engram" / "bridge.json"
