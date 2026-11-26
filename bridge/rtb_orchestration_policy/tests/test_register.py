@@ -13,6 +13,13 @@ class Context:
 
 class RegisterTests(unittest.TestCase):
     def setUp(self):
+        # Without an injected resolver, use the hook's fail-closed fallback even
+        # where Hermes is importable (its live roster is not test data).
+        import targets
+        from unittest.mock import patch
+        patcher = patch.object(targets, '_load_hermes_resolver', return_value=None)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         path = os.path.join(self.temp.name, 'policy.json')

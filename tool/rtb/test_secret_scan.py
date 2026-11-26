@@ -21,6 +21,15 @@ class SecretScanTest(unittest.TestCase):
         diff = ['commit abc\n', '+++ b/x\n', '-' + '-----BEGIN RSA PRIVATE KEY-----\n']
         self.assertEqual(list(secret_scan.scan(diff)), [])
 
+    def test_git_failure_is_not_a_clean_scan(self):
+        import os, tempfile
+        with tempfile.TemporaryDirectory() as d:
+            cwd = os.getcwd()
+            os.chdir(d)  # not a git repository: git log exits non-zero
+            try:
+                self.assertEqual(secret_scan.main([]), 2)
+            finally:
+                os.chdir(cwd)
 
 if __name__ == '__main__':
     unittest.main()

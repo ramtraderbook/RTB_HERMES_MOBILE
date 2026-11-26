@@ -170,3 +170,10 @@ class Prod01TaskTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class EngramProbeTest(unittest.TestCase):
+    def test_health_probes_engram_rtb_not_the_historical_store(self):
+        import inspect
+        src = inspect.getsource(f)
+        self.assertIn('http://127.0.0.1:7447/health', src)
+        self.assertNotIn('127.0.0.1:7437', src)

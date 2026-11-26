@@ -49,7 +49,10 @@ def main(argv=None):
     proc = subprocess.Popen(['git', 'log', '-p', '--all', '--no-color', '--unified=0'],
                             stdout=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
     hits = sorted({h for h in scan(proc.stdout) if ' '.join(h) not in allowed})
-    proc.wait()
+    if proc.wait() != 0:
+        # An incomplete history walk is not a clean scan.
+        print('git log failed: scan incomplete', file=sys.stderr)
+        return 2
     for h in hits:
         print(' '.join(h))
     print(f'{len(hits)} finding(s)', file=sys.stderr)

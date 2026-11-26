@@ -259,7 +259,9 @@ def check_state(ip, host):
         "gateway": gateway_state(),
         "rtb": rtb_processes(),
         "terminal64_info": mt5_info(),
-        "engram_health": http_code("http://127.0.0.1:7437/health"),
+        # Engram RTB (collective memory, F5). The historical store on 7437 is
+        # never contacted by RTB tooling.
+        "engram_health": http_code("http://127.0.0.1:7447/health"),
     }
 
 

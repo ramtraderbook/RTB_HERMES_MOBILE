@@ -64,6 +64,11 @@ else
   echo "PASS python-tests known_windows_failures=$(wc -l < "$OUT/python-failing.txt")" | tee -a "$OUT/summary.txt"
 fi
 step rtb-tool-tests python -m unittest discover -s tool/rtb -p "test_*.py"
+# Server-side RTB plugins (F5 memory bridge, F6 policy) with the Hermes venv, so
+# FastAPI router tests run instead of being skipped.
+HERMES_PY="${LOCALAPPDATA:-}/hermes/hermes-agent/venv/Scripts/python.exe"
+step bridge-memory-tests bash -c "cd bridge/rtb_memory_bridge && PYTHONDONTWRITEBYTECODE=1 \"$HERMES_PY\" -m unittest discover -s tests -t . 2>&1 | tee /dev/stderr | grep -qE '^OK' && ! PYTHONDONTWRITEBYTECODE=1 \"$HERMES_PY\" -m unittest tests.test_dashboard_router -v 2>&1 | grep -q 'skipped'"
+step bridge-policy-tests bash -c "cd bridge/rtb_orchestration_policy && PYTHONDONTWRITEBYTECODE=1 \"$HERMES_PY\" -m unittest discover -s tests -t . 2>&1 | tee /dev/stderr | grep -qE '^OK'"
 step analyze flutter analyze --fatal-infos
 step secret-history-scan python tool/rtb/secret_scan.py --allow tool/rtb/secret-scan-allow.txt
 skip reuse-lint "not installed in the repo toolchain"
@@ -77,7 +82,8 @@ else
   grep -vxF -f <(grep -v "^#" tool/rtb/known-windows-failures.txt) "$OUT/failing-tests.txt" > "$OUT/new-failures.txt" || true
   if [ -s "$OUT/new-failures.txt" ]; then
     echo "FAIL flutter-tests new_failures=$(wc -l < "$OUT/new-failures.txt") known=$(($(wc -l < "$OUT/failing-tests.txt") - $(wc -l < "$OUT/new-failures.txt")))" | tee -a "$OUT/summary.txt"; FAIL=1
-  elif ! tail -c 4000 "$OUT/flutter-tests-raw.log" | tr '' '
+  elif ! tail -c 4000 "$OUT/flutter-tests-raw.log" | tr '
+' '
 ' | grep -qE "(All tests passed!|Some tests failed\.)$"; then
     # A run that was cut short (killed, crashed) has progress lines but no final verdict.
     echo "FAIL flutter-tests (run did not finish: no final summary line)" | tee -a "$OUT/summary.txt"; FAIL=1
