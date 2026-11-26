@@ -78,7 +78,13 @@ class _TeamDetailState extends State<_TeamDetail> {
     final members = widget.team.members.where((name) => name.toLowerCase().contains(query.toLowerCase())).toList();
     return Scaffold(
       appBar: AppBar(title: Text(widget.team.name)),
-      body: CustomScrollView(slivers: [
+      body: RefreshIndicator(
+        onRefresh: () async {
+          final next = widget.loadTasks();
+          setState(() { tasks = next; });
+          try { await next; } catch (_) { /* FutureBuilder displays the error. */ }
+        },
+        child: CustomScrollView(physics: const AlwaysScrollableScrollPhysics(), slivers: [
         SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(Strings.of(context).rtbTeamsNotice),
           Text(Strings.of(context).rtbTeamsCoordinator(widget.team.coordinator)),
@@ -97,7 +103,7 @@ class _TeamDetailState extends State<_TeamDetail> {
           final name = members[index];
           return ListTile(title: Text(name), trailing: IconButton(tooltip: Strings.of(context).rtbTeamsOpenChat, icon: const Icon(Icons.chat), onPressed: () => widget.onOpenChat(name)));
         }),
-      ]),
+      ])),
     );
   }
 }

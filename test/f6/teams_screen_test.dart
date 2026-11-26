@@ -7,6 +7,25 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
+  testWidgets('pull to refresh reloads team tasks', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LogicalTeams();
+    await store.create(LogicalTeam(id: 'one', name: 'Team', members: []));
+    var loads = 0;
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: TeamsScreen(
+      teamsFactory: () => store,
+      loadTasks: () async { loads++; return []; },
+      onOpenChat: (_) {},
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Team'));
+    await tester.pumpAndSettle();
+    expect(loads, 1);
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 400));
+    await tester.pumpAndSettle();
+    expect(loads, 2);
+  });
+
   testWidgets('includes coordinator and members regardless of case', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final store = LogicalTeams();
