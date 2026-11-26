@@ -47,14 +47,29 @@ def venv_home_key(hermes_root):
     return key
 
 
-def build_policy(hermes_root, home_key):
-    profiles = {}
-    for name, (to, cap) in MAP.items():
+def discover_profiles(hermes_root):
+    """Every profile home that has a config: default plus profiles/<name>."""
+    names = ["default"] if (Path(hermes_root) / "config.yaml").exists() else []
+    pdir = Path(hermes_root) / "profiles"
+    if pdir.is_dir():
+        names += sorted(d.name for d in pdir.iterdir() if (d / "config.yaml").is_file())
+    return names
+
+
+def build_policy(hermes_root, home_key, existing=None, profiles=None):
+    """Merge: an existing policy is kept as the owner left it; only profiles
+    missing from it are added (known ones from MAP, any other one default-deny:
+    it may delegate to nobody, and Hermes General's '*' covers it)."""
+    raw = existing or {"profiles": {}, "global_max_active": GLOBAL_MAX}
+    raw.setdefault("profiles", {})
+    for name in profiles if profiles is not None else list(MAP):
+        if name in raw["profiles"]:
+            continue
         k = home_key(profile_home(hermes_root, name))
         if not k:
             raise SystemExit(f"empty home key for {name}")
-        profiles[name] = {"home_key": k, "delegates_to": to, "max_active": cap}
-    raw = {"profiles": profiles, "global_max_active": GLOBAL_MAX}
+        to, cap = MAP.get(name, ([], None))
+        raw["profiles"][name] = {"home_key": k, "delegates_to": to, "max_active": cap}
     sys.path.insert(0, str(SRC.parent))
     from rtb_orchestration_policy.config import load  # validates, fail closed
     load(raw)
@@ -169,50 +184,109 @@ def install_plugin(plug):
         shutil.rmtree(old, ignore_errors=True)
 
 
-def apply(hermes_root, engram_dir, backup_dir, home_key, yaml_mod, acl=None, log=print):
+def win_acl_is_private(path):
+    out = subprocess.run(["icacls", str(path)], capture_output=True, text=True).stdout
+    return not any(w in out for w in ("Everyone", "BUILTIN\\Users", "Authenticated Users"))
+
+
+def validate_backup(backup_dir, acl_check=None):
+    """A section-19 backup made by hermes_backup.py (META.json present) whose
+    ACL does not grant broad access; checked before the first mutation."""
     backup_dir = Path(backup_dir)
-    if not backup_dir.is_dir():
-        raise SystemExit("backup dir does not exist")
-    policy = build_policy(hermes_root, home_key)
-    # Hermes discovers runtime plugins in get_hermes_home()/plugins only, so
-    # every profile in the map gets its own copy (a profile without it would
-    # run unpoliced).
-    for name in MAP:
-        install_plugin(profile_home(hermes_root, name) / "plugins" / PLUGIN)
-        log(f"plugin installed: {name}")
-    Path(engram_dir).mkdir(parents=True, exist_ok=True)
+    if not backup_dir.is_dir() or not (backup_dir / "META.json").is_file():
+        raise SystemExit("backup dir is not a hermes_backup.py backup (META.json missing)")
+    if acl_check is not None and not acl_check(backup_dir):
+        raise SystemExit("backup dir grants broad access; refusing")
+    return backup_dir
+
+
+def apply(hermes_root, engram_dir, backup_dir, home_key, yaml_mod, acl=None, log=print,
+          acl_check=None, profiles=None):
+    """Install or sync the policy for every profile (idempotent; run after a
+    profile is created). All config edits are computed and checked before any
+    file is written."""
+    backup_dir = validate_backup(backup_dir, acl_check)
+    profiles = profiles if profiles is not None else discover_profiles(hermes_root)
     pj = Path(engram_dir) / "orchestration.json"
-    atomic_write(pj, json.dumps(policy, indent=2).encode("utf-8"))
-    owner_only(pj, acl)
-    log(f"policy written: {pj} ({len(policy['profiles'])} profiles)")
-    saved = backup_dir / "f6-configs"
-    saved.mkdir(exist_ok=True)
-    for name in MAP:
+    existing = json.loads(pj.read_text(encoding="utf-8")) if pj.exists() else None
+    policy = build_policy(hermes_root, home_key, existing, profiles)
+    edits = {}
+    for name in profiles:
         cfg = profile_home(hermes_root, name) / "config.yaml"
         raw = cfg.read_bytes()
-        keep = saved / f"{name}.yaml"
-        if not keep.exists():  # first apply keeps the true original
-            keep.write_bytes(raw)
         text = raw.decode("utf-8")
         out = edit_config(text, name == "default")
         if out != text:
             check_edit(text, out, name == "default", yaml_mod)
+        edits[name] = (cfg, raw, text, out)
+    # Writes start only after every profile validated.
+    if pj.exists():
+        before = backup_dir / "orchestration.json.before"
+        if not before.exists():
+            before.write_bytes(pj.read_bytes())
+    saved = backup_dir / "f6-configs"
+    saved.mkdir(exist_ok=True)
+    for name, (cfg, raw, text, out) in edits.items():
+        keep = saved / f"{name}.yaml"
+        if not keep.exists():  # first apply keeps the true original
+            keep.write_bytes(raw)
+    for name in profiles:
+        install_plugin(profile_home(hermes_root, name) / "plugins" / PLUGIN)
+        log(f"plugin installed: {name}")
+    Path(engram_dir).mkdir(parents=True, exist_ok=True)
+    atomic_write(pj, json.dumps(policy, indent=2).encode("utf-8"))
+    owner_only(pj, acl)
+    log(f"policy written: {pj} ({len(policy['profiles'])} profiles)")
+    for name, (cfg, raw, text, out) in edits.items():
+        if out != text:
             atomic_write(cfg, out.encode("utf-8"))
             log(f"config updated: {name}")
         else:
             log(f"config unchanged: {name}")
 
 
+def unedit_config(current, original, default_profile):
+    """Reverse only the F6 keys in the CURRENT text (later edits are kept):
+    drop the plugin from plugins.enabled and give kanban's per-profile cap
+    back its original line (or remove it if the original had none)."""
+    nl = _nl(current)
+    lines = current.split(nl)
+    lines = [l for l in lines if l.strip() != f"- {PLUGIN}"]
+    for i, l in enumerate(lines):
+        if l.startswith("  enabled: [") and l.rstrip().endswith("]"):
+            items = [x.strip() for x in l.split("[", 1)[1].rsplit("]", 1)[0].split(",") if x.strip()]
+            if PLUGIN in items:
+                lines[i] = "  enabled: [" + ", ".join(x for x in items if x != PLUGIN) + "]"
+    if default_profile:
+        orig = [l for l in original.split(_nl(original)) if l.startswith("  max_in_progress_per_profile:")]
+        idx = [i for i, l in enumerate(lines) if l.startswith("  max_in_progress_per_profile:")]
+        if idx:
+            if orig:
+                lines[idx[0]] = orig[0]
+            else:
+                del lines[idx[0]]
+    return nl.join(lines)
+
+
 def rollback(hermes_root, backup_dir, log=print):
     saved = Path(backup_dir) / "f6-configs"
     if not saved.is_dir():
         raise SystemExit("no f6-configs in backup")
-    for name in MAP:
-        keep = saved / f"{name}.yaml"
-        if keep.exists():
-            atomic_write(profile_home(hermes_root, name) / "config.yaml", keep.read_bytes())
-            log(f"config restored: {name}")
-    for name in MAP:
+    pre = Path(backup_dir) / "f6-prerollback"
+    pre.mkdir(exist_ok=True)
+    names = [k.stem for k in sorted(saved.glob("*.yaml"))]
+    for name in names:
+        cfg = profile_home(hermes_root, name) / "config.yaml"
+        if not cfg.exists():
+            continue
+        current = cfg.read_bytes()
+        (pre / f"{name}.yaml").write_bytes(current)
+        text = current.decode("utf-8")
+        out = unedit_config(text, (saved / f"{name}.yaml").read_bytes().decode("utf-8"), name == "default")
+        if out != text:
+            atomic_write(cfg, out.encode("utf-8"))
+            log(f"config reverted: {name}")
+    for name in names:
         plug = profile_home(hermes_root, name) / "plugins" / PLUGIN
         if plug.exists():
             shutil.rmtree(plug)
@@ -232,12 +306,14 @@ def main(argv=None):
         rollback(hermes_root, a.rollback)
     elif a.apply:
         import yaml
-        apply(hermes_root, engram_dir, a.apply, venv_home_key(hermes_root), yaml, acl=win_owner_only)
+        apply(hermes_root, engram_dir, a.apply, venv_home_key(hermes_root), yaml, acl=win_owner_only,
+              acl_check=win_acl_is_private)
     else:
-        for name in MAP:
+        names = discover_profiles(hermes_root)
+        for name in names:
             print(f"plan: copy {SRC} -> {profile_home(hermes_root, name) / 'plugins' / PLUGIN}")
-        print(f"plan: write {engram_dir / 'orchestration.json'} for {', '.join(MAP)}")
-        print(f"plan: enable {PLUGIN} in {len(MAP)} profile configs; default kanban.max_in_progress_per_profile={PER_PROFILE_KANBAN}")
+        print(f"plan: merge {engram_dir / 'orchestration.json'} (existing entries kept; new profiles default-deny) for {', '.join(names)}")
+        print(f"plan: enable {PLUGIN} in {len(names)} profile configs; default kanban.max_in_progress_per_profile={PER_PROFILE_KANBAN}")
 
 
 if __name__ == "__main__":

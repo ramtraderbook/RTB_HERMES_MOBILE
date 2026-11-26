@@ -24,6 +24,7 @@ class F6InstallTest(unittest.TestCase):
         r = Path(self.tmp.name)
         self.root, self.engram, self.backup = r / "hermes", r / "engram", r / "bk"
         self.backup.mkdir()
+        (self.backup / 'META.json').write_text('{}')
         (self.root / "plugins").mkdir(parents=True)
         (self.root / "config.yaml").write_bytes(DEFAULT.encode())
         for n in f6.MAP:
@@ -109,6 +110,55 @@ class F6InstallTest(unittest.TestCase):
         self.assertIn("# managed", out)
         f6.check_edit(text, out, True, yaml)
         self.assertEqual(f6.edit_config(out, True), out)
+
+    def test_backup_without_meta_is_refused_before_any_write(self):
+        (self.backup / 'META.json').unlink()
+        with self.assertRaises(SystemExit):
+            self.run_apply()
+        self.assertFalse((self.root / "plugins" / f6.PLUGIN).exists())
+        self.assertEqual({n: self.cfg(n) for n in f6.MAP}, self.originals)
+
+    def test_broad_acl_backup_is_refused(self):
+        with self.assertRaises(SystemExit):
+            f6.apply(self.root, self.engram, self.backup, self.key, yaml, log=lambda *_: None, acl_check=lambda p: False)
+        self.assertEqual({n: self.cfg(n) for n in f6.MAP}, self.originals)
+
+    def test_new_profile_is_synced_default_deny_and_owner_policy_kept(self):
+        self.run_apply()
+        pj = self.engram / "orchestration.json"
+        pol = json.loads(pj.read_text())
+        pol["profiles"]["rtb-worker"]["max_active"] = 0  # owner tightened it
+        pj.write_text(json.dumps(pol))
+        d = self.root / "profiles" / "newbot"
+        d.mkdir()
+        (d / "config.yaml").write_bytes(EMPTY.encode())
+        self.run_apply()
+        pol = json.loads(pj.read_text())
+        self.assertEqual(pol["profiles"]["rtb-worker"]["max_active"], 0)
+        self.assertEqual(pol["profiles"]["newbot"]["delegates_to"], [])
+        self.assertTrue((d / "plugins" / f6.PLUGIN / "__init__.py").exists())
+        self.assertIn(f6.PLUGIN, yaml.safe_load((d / "config.yaml").read_bytes())["plugins"]["enabled"])
+        self.assertTrue((self.backup / "orchestration.json.before").exists())
+
+    def test_one_unsupported_config_writes_nothing(self):
+        bad = self.root / "profiles" / "rtbtrading" / "config.yaml"
+        bad.write_bytes(b"a: 1\nplugins:\n  disabled: []\n")
+        with self.assertRaises(SystemExit):
+            self.run_apply()
+        self.assertFalse((self.root / "plugins" / f6.PLUGIN).exists())
+        self.assertFalse((self.engram / "orchestration.json").exists())
+        self.assertEqual(self.cfg("default"), self.originals["default"])
+
+    def test_rollback_keeps_later_unrelated_edits(self):
+        self.run_apply()
+        cfg = self.root / "config.yaml"
+        cfg.write_bytes(cfg.read_bytes() + b"later: edit\n")
+        f6.rollback(self.root, self.backup, log=lambda *_: None)
+        d = yaml.safe_load(cfg.read_bytes())
+        self.assertEqual(d["later"], "edit")
+        self.assertNotIn(f6.PLUGIN, d["plugins"]["enabled"])
+        self.assertNotIn("max_in_progress_per_profile", d["kanban"])
+        self.assertTrue((self.backup / "f6-prerollback" / "default.yaml").exists())
 
 if __name__ == "__main__":
     unittest.main()
