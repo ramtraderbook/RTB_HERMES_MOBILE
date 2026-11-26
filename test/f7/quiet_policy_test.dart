@@ -14,6 +14,7 @@ void main() {
     final reopened = QuietPolicy(prefs);
     expect(reopened.mutedProfiles, {'bot'});
     expect(reopened.isQuiet(profile: 'BOT', now: DateTime(2026, 1, 1, 12)), isTrue);
+    expect(reopened.isQuiet(profile: '  BOT  ', now: DateTime(2026, 1, 1, 12)), isTrue);
     expect(reopened.isQuiet(now: DateTime(2026, 1, 1, 23)), isTrue);
     expect(reopened.isQuiet(now: DateTime(2026, 1, 2, 6, 59)), isTrue);
     expect(reopened.isQuiet(now: DateTime(2026, 1, 2, 7)), isFalse);

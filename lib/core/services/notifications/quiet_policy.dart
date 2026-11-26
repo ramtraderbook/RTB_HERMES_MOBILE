@@ -50,5 +50,5 @@ class QuietPolicy {
   }
 
   bool isQuiet({String? profile, required DateTime now}) =>
-      (profile != null && mutedProfiles.contains(profile.toLowerCase())) || inQuietHours(now);
+      (profile != null && mutedProfiles.contains(profile.trim().toLowerCase())) || inQuietHours(now);
 }
