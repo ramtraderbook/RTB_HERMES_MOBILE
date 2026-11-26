@@ -46,3 +46,8 @@ The table above supplies `desktop/cli`, `native_api`, `console` and limitations;
 | SSH terminal (optional admin); API server 8642 | F0–F2 baseline, no row-specific RTB test identified | Optional SSH and separate API server are not established as live-verified. |
 | Server update/apply | F1: `e759a59` | Apply remains disabled by decision. |
 
+
+### F7 attachments and notifications (S6, S7) — code evidence
+
+- Attachments: 8 MiB per-item limit and MIME/extension rules (`lib/core/services/attachment_uploader.dart:175`, `:197`), stale partial copies removed (`:237`, `:326`); generated-file downloads are size-capped by kind with progress and cancellation (`lib/core/screens/chat_screen.dart:7234`); saving goes through the system picker to a location the owner chooses (`lib/core/services/save_to_device.dart`). Tests: `test/attachment_uploader_test.dart`, `test/attachment_card_test.dart`, `test/generated_media*_test.dart` (only the known Windows failure).
+- Notifications: lock-screen visibility private, secret when content is sensitive (`notification_service.dart` post path); stable FNV-1a ids; per-bot silence and quiet hours (`quiet_policy.dart`, never drops a notice; approvals and failures always alert). Live-device behaviour (Doze, vendor battery limits, force-stop) is pending the owner's phone test.
