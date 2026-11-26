@@ -9,7 +9,7 @@ import unittest
 
 class ConfigTests(unittest.TestCase):
     def setUp(self):
-        self.raw = {"store": {"url": "http://127.0.0.1:8123", "token_env": "BRIDGE_TOKEN", "store_id": None}, "profiles": {"bot": {"read_domains": ["shared"], "write_domains": [], "publication": "explicit"}}}
+        self.raw = {"store": {"url": "http://127.0.0.1:8123", "token_env": "BRIDGE_TOKEN", "store_id": "instance-1"}, "profiles": {"bot": {"read_domains": ["shared"], "write_domains": [], "publication": "explicit"}}}
         self.env = {"BRIDGE_TOKEN": "secret-token-value"}
 
     def rejected(self, raw, env=None):
@@ -22,7 +22,7 @@ class ConfigTests(unittest.TestCase):
         config = load(self.raw, self.env)
         self.assertEqual(config.url, self.raw["store"]["url"])
         self.assertEqual(config.token, self.env["BRIDGE_TOKEN"])
-        self.assertIsNone(config.store_id)
+        self.assertEqual(config.store_id, "instance-1")
         self.assertEqual(config.profiles["bot"]["publication"], "explicit")
 
     def test_home_keys_are_unique_nonempty_strings(self):
@@ -57,8 +57,17 @@ class ConfigTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.rejected(raw)
 
+    def test_store_id_required(self):
+        for value in (None, '', '  ', 42):
+            raw = copy.deepcopy(self.raw)
+            raw['store']['store_id'] = value
+            self.rejected(raw)
+        raw = copy.deepcopy(self.raw)
+        del raw['store']['store_id']
+        self.rejected(raw)
+
     def test_url(self):
-        for url in ("http://localhost:7437", "https://127.0.0.1:7437", "http://example.com:8123", "http://localhost.evil:8123", "ftp://localhost:8123", "http://user@localhost:8123", "http://localhost:bad", "http://localhost:0"):
+        for url in ("http://localhost:8123", "https://127.0.0.1:8123", "http://localhost:7437", "https://127.0.0.1:7437", "http://example.com:8123", "http://localhost.evil:8123", "ftp://localhost:8123", "http://user@localhost:8123", "http://localhost:bad", "http://localhost:0"):
             raw = copy.deepcopy(self.raw)
             raw["store"]["url"] = url
             with self.subTest(url=url):
@@ -93,7 +102,7 @@ class ConfigTests(unittest.TestCase):
 
 class TokenFileAndDefaultPathTests(unittest.TestCase):
     def raw(self, store):
-        return {"store": store, "profiles": {"general": {"read_domains": ["*"], "write_domains": [], "publication": "off"}}}
+        return {"store": {"store_id": "instance-1", **store}, "profiles": {"general": {"read_domains": ["*"], "write_domains": [], "publication": "off"}}}
 
     def test_token_file_is_read(self):
         import tempfile, os
@@ -119,6 +128,9 @@ class TokenFileAndDefaultPathTests(unittest.TestCase):
         from pathlib import Path
         self.assertEqual(default_config_path({"RTB_MEMORY_BRIDGE_CONFIG": "C:/a/b.json"}), Path("C:/a/b.json"))
         self.assertTrue(str(default_config_path({"LOCALAPPDATA": "C:/L"})).endswith("bridge.json"))
+        for env in ({}, {'LOCALAPPDATA': 'relative'}, {'RTB_MEMORY_BRIDGE_CONFIG': 'relative'}):
+            with self.subTest(env=env), self.assertRaises(ConfigError):
+                default_config_path(env)
 
 
 if __name__ == "__main__":

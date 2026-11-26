@@ -42,9 +42,18 @@ class EngramClient:
     def health(self):
         return self._request('/health')
 
-    def ensure_store_identity(self, expected_id):
+    def discover_store_identity(self):
+        """Discover the live identity for explicit provisioning only."""
         identity = self.health().get('instance_id')
-        if not isinstance(identity, str) or not identity or (expected_id is not None and identity != expected_id):
+        if not isinstance(identity, str) or not identity.strip():
+            raise StoreIdentityError('Store identity missing or mismatched')
+        return identity
+
+    def ensure_store_identity(self, expected_id):
+        if not isinstance(expected_id, str) or not expected_id.strip():
+            raise StoreIdentityError('Store identity missing or mismatched')
+        identity = self.discover_store_identity()
+        if identity != expected_id:
             raise StoreIdentityError('Store identity missing or mismatched')
         return identity
 

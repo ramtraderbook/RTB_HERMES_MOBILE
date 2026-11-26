@@ -14,7 +14,7 @@ class ConfigError(ValueError):
 class BridgeConfig:
     url: str
     token: str = field(repr=False)
-    store_id: str | None
+    store_id: str
     profiles: dict
     dashboard_users: list = field(default_factory=list)
 
@@ -41,7 +41,7 @@ def load(raw: dict, env: dict) -> BridgeConfig:
             raise ValueError
         parsed = urlsplit(url)
         port = parsed.port
-        if (parsed.scheme not in ("http", "https") or parsed.hostname not in ("127.0.0.1", "localhost")
+        if (parsed.scheme != "http" or parsed.hostname != "127.0.0.1"
                 or parsed.username is not None or parsed.password is not None
                 or port is None or not 1 <= port <= 65535 or port == 7437
                 or parsed.path not in ("", "/") or parsed.query or parsed.fragment):
@@ -69,7 +69,7 @@ def load(raw: dict, env: dict) -> BridgeConfig:
         if not token:
             raise ConfigError("Token file is empty")
     store_id = store.get("store_id")
-    if store_id is not None and (not isinstance(store_id, str) or not store_id.strip()):
+    if not isinstance(store_id, str) or not store_id.strip():
         raise ConfigError("Invalid store ID")
     profiles = raw["profiles"]
     if not isinstance(profiles, dict) or not profiles:
@@ -96,6 +96,7 @@ def load(raw: dict, env: dict) -> BridgeConfig:
 def default_config_path(env):
     """RTB_MEMORY_BRIDGE_CONFIG if set, else %LOCALAPPDATA%\rtb-engram\bridge.json."""
     explicit = (env or {}).get("RTB_MEMORY_BRIDGE_CONFIG")
-    if explicit:
-        return Path(explicit)
-    return Path((env or {}).get("LOCALAPPDATA", "")) / "rtb-engram" / "bridge.json"
+    base = explicit or (env or {}).get("LOCALAPPDATA")
+    if not isinstance(base, str) or not os.path.isabs(base):
+        raise ConfigError("An absolute config path is required")
+    return Path(base) if explicit else Path(base) / "rtb-engram" / "bridge.json"

@@ -28,6 +28,8 @@ class ServiceTests(unittest.TestCase):
         self.addCleanup(os.environ.pop, "RTB_TEST_TOKEN", None)
 
     def service(self, store_id=None):
+        if store_id is None:
+            store_id = EngramClient(self.harness.url, self.harness.token, 5).discover_store_identity()
         config = load({"store": {"url": self.harness.url, "token_env": "RTB_TEST_TOKEN", "store_id": store_id},
                        "profiles": PROFILES}, dict(os.environ))
         outbox = Outbox(str(Path(self.tmp) / "outbox.db"))

@@ -13,7 +13,11 @@ class FilterResult:
 _SECRET_PATTERNS = (
     re.compile(r'-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----', re.IGNORECASE),
     re.compile(r'\bBearer\s+[A-Za-z0-9._~+/=-]{16,}', re.IGNORECASE),
-    re.compile(r'(?<![A-Za-z0-9_-])[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+(?![A-Za-z0-9_-])'),
+    re.compile(r'(?<![A-Za-z0-9_-])eyJ[A-Za-z0-9_-]{7,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}(?![A-Za-z0-9_-])'),
+    re.compile(r'\b(?:api_key|apikey|secret|token|access_token|client_secret)\s*[:=]\s*\S+', re.IGNORECASE),
+    re.compile(r'\bAuthorization\s*:\s*(?:Bearer|Basic)\s+\S+', re.IGNORECASE),
+    re.compile(r'\b[A-Za-z][A-Za-z0-9+.-]*://[^\s/:@]+:[^\s/@]+@[^\s/]+', re.IGNORECASE),
+    re.compile(r'\[private\]|<private>|\bprivate\s*:', re.IGNORECASE),
     re.compile(r'\bAKIA[A-Z0-9]{16}\b'),
     re.compile(r'\b(?:sk-|ghp_|xox[bp]-)[A-Za-z0-9_-]+', re.IGNORECASE),
     re.compile(r'\b(?:password\s*[:=]|pwd\s*=)\s*\S+', re.IGNORECASE),

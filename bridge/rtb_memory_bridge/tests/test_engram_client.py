@@ -12,7 +12,10 @@ class EngramClientTests(unittest.TestCase):
         with EngramHarness() as server:
             client = EngramClient(server.url, server.token, 3)
             self.assertEqual(client.health()['status'], 'ok')
-            identity = client.ensure_store_identity(None)
+            identity = client.discover_store_identity()
+            for invalid in (None, '', '  '):
+                with self.assertRaises(StoreIdentityError):
+                    client.ensure_store_identity(invalid)
             self.assertEqual(client.ensure_store_identity(identity), identity)
             with self.assertRaises(StoreIdentityError):
                 client.ensure_store_identity('different')
