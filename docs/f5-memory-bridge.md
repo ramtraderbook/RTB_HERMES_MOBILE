@@ -1,6 +1,6 @@
 # F5 — RTB memory bridge (design)
 
-Status: design for review. No production change. Spec: RTB-HERMES-MOBILE-MASTER-SPEC.md lines 449–693 and MEM-01..24 (872–895); task file `odd/tasks/f5-collective-memory.md`.
+Status: implemented and deployed on the default profile (2026-11-26); see "State after Judgment Day F5 round 1" and docs/f5-change-batch.md.
 
 ## Components
 
@@ -16,7 +16,7 @@ Status: design for review. No production change. Spec: RTB-HERMES-MOBILE-MASTER-
 ## Behaviour
 
 - **Fail closed (504):** the bridge refuses to start or to serve tools unless it has an explicit RTB endpoint and token and the store identity matches.
-- **Store identity (673, 885):** on first start the bridge writes a random store ID as an observation in Engram RTB and records it; every connect re-reads it. A mismatch (e.g. pointed at the historical store) blocks all calls and the outbox. There is never a fallback to another store.
+- **Store identity (673, 885):** the store identity is Engram's `/health` `instance_id`, pinned as the required `store_id` in bridge.json at provisioning; every connect re-checks it and a mismatch or an unpinned config blocks all calls and the outbox. There is never a fallback to another store.
 - **ACL (596, 667, 899):** each profile has `read_domains`, `write_domains` and a publication mode (`off` | `explicit` | `review`), configured by the owner in bridge config, never inferred from Git directories. The router checks profile identity from Hermes's session context for every call; the model may suggest sources, the router decides. Raw Engram tools are never exposed to bots.
 - **Publication filter (479):** before an outbox write the content is checked against secrets (tokens, keys, passwords, auth material), private markers, size limits and trivial content; rejected items are reported to the caller, not published.
 - **Outbox (673, 883):** durable entries with an idempotency key, exponential backoff, size limits, visible status (pending / failed / published) and reconciliation after recovery; retries never duplicate (Engram upsert by key or bridge-side dedupe).

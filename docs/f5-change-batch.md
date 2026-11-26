@@ -21,8 +21,8 @@ Status: **executed 2026-11-26 (~10:30 UTC)** after one owner approval ("Aprobar 
    - `ENGRAM_HTTP_TOKEN` = a random token stored owner-only in `%USERPROFILE%\.rtb-secrets\rtb-engram.token` (never in the repo, never printed);
    - a scheduled task `RTB_Engram` (at logon, like the existing services) running `engram serve 7447` with that environment.
    The historical Engram, its data, its port and Gentle Shell/Codex/Claude integrations are not touched (spec 886).
-2. **Bridge install.** Copy `bridge/rtb_memory_bridge/` to `%LOCALAPPDATA%\hermes\plugins\rtb_memory_bridge\` and write its config `%LOCALAPPDATA%\rtb-engram\bridge.json` (store URL `http://127.0.0.1:7447`, `token_env` `RTB_ENGRAM_TOKEN`, one entry per enabled profile with its Hermes home key, read/write domains and publication mode, `owner.dashboard_users`).
-3. **Enable per profile.** Add `rtb_memory_bridge` to `plugins.enabled` in the config of the profiles the owner selects (no change to their `memory.provider`; native memories stay on). The environment variables `RTB_MEMORY_BRIDGE_CONFIG` and `RTB_ENGRAM_TOKEN` are set only for the Hermes gateway/dashboard processes (their launchers), not machine-wide.
+2. **Bridge install.** Copy `bridge/rtb_memory_bridge/` to `%LOCALAPPDATA%\hermes\plugins\rtb_memory_bridge\` and write its config `%LOCALAPPDATA%\rtb-engram\bridge.json` (store URL `http://127.0.0.1:7447`, `token_file` pointing to the owner-only token, required `store_id` = the RTB instance_id, one entry per enabled profile with its Hermes home key, read/write domains and publication mode, `owner.dashboard_users`).
+3. **Enable per profile.** Add `rtb_memory_bridge` to `plugins.enabled` in the config of the profiles the owner selects (no change to their `memory.provider`; native memories stay on). No launcher edits and no environment variables: the bridge reads `%LOCALAPPDATA%\rtb-engram\bridge.json` and the token file by default.
 4. **Restart.** The Hermes gateway and Dashboard must restart to load the plugin: Telegram/Discord disconnect for a few seconds. Done outside trading windows, gateway PID and platforms checked before/after (PROD-01).
 
 ## Before (§19)
@@ -32,7 +32,7 @@ Status: **executed 2026-11-26 (~10:30 UTC)** after one owner approval ("Aprobar 
 
 ## Verification after
 
-- `GET http://127.0.0.1:7447/health` = 200 with an `instance_id` (recorded as `store_id` in bridge.json after first start); `7437` still answers its historical health.
+- `GET http://127.0.0.1:7447/health` = 200 with an `instance_id` (pinned as the required `store_id` in bridge.json at provisioning); `7437` still answers its historical health.
 - `GET /api/plugins/rtb_memory_bridge/status` through the Dashboard (authenticated) = available.
 - A test publication from one enabled profile in an allowed domain is delivered once; a denied domain is refused; a secret is rejected.
 - Gateway: same platforms connected; RTB-Flow/RTB-MT5 unchanged (PROD-01 checks of `tool/rtb/f2_dashboard_serve.py --check`).
