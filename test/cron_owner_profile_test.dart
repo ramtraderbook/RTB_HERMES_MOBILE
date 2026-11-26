@@ -301,6 +301,30 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('pause asks first: cancel sends nothing; detail shows the timezone', (
+      tester,
+    ) async {
+      final posts = <Uri>[];
+      final client = _client((request) async {
+        if (request.method == 'GET' && request.url.path == '/api/cron/jobs') {
+          return http.Response(jsonEncode([_radarJob()]), 200);
+        }
+        if (request.method == 'POST') posts.add(request.url);
+        return http.Response('not found', 404);
+      });
+      await pumpScreen(tester, client);
+
+      await chooseMenu(tester, 'Pause');
+      expect(find.byKey(const ValueKey('cron-pause-confirm')), findsOneWidget);
+      await tester.tap(find.text('Cancel').last);
+      await tester.pumpAndSettle();
+      expect(posts, isEmpty);
+
+      await tester.tap(find.text(_radarTitle));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('cron-detail-timezone')), findsOneWidget);
+    });
+
     testWidgets('recent results opens from the routines bar and reads all profiles', (
       tester,
     ) async {
@@ -479,6 +503,11 @@ void main() {
         await pumpScreen(tester, client);
 
         await chooseMenu(tester, label);
+        // Pause and resume ask first (F7: confirmation like delete).
+        if (path == 'pause') {
+          await tester.tap(find.byKey(const ValueKey('cron-pause-confirm')));
+          await tester.pumpAndSettle();
+        }
 
         expect(posts.single.path, '/api/cron/jobs/$_radarJobId/$path');
         expect(posts.single.queryParameters, {'profile': 'radar-bot'});
@@ -502,6 +531,11 @@ void main() {
         final getsBefore = gets;
 
         await chooseMenu(tester, label);
+        // Pause and resume ask first (F7: confirmation like delete).
+        if (path == 'pause') {
+          await tester.tap(find.byKey(const ValueKey('cron-pause-confirm')));
+          await tester.pumpAndSettle();
+        }
 
         expect(
           find.textContaining('not found in profile radar-bot'),

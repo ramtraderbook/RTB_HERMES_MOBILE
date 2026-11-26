@@ -10344,5 +10344,9 @@
   "rtbQuietBotProfile": "Profil du bot",
   "rtbQuietMute": "Mettre le bot en sourdine",
   "rtbQuietUnmute": "Réactiver",
-  "rtbRecentOther": "Autre statut"
+  "rtbRecentOther": "Autre statut",
+  "rtbCronTzPreview": "Les prochaines exécutions utilisent le fuseau de la routine ; le serveur les calcule.",
+  "rtbCronPauseTitle": "Mettre {name} en pause ?",
+  "rtbCronResumeTitle": "Reprendre {name} ?",
+  "rtbCronOwnerLine": "Bot : {owner}"
 }

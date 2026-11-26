@@ -10344,5 +10344,9 @@
   "rtbQuietBotProfile": "机器人配置文件",
   "rtbQuietMute": "静音机器人",
   "rtbQuietUnmute": "取消静音",
-  "rtbRecentOther": "其他状态"
+  "rtbRecentOther": "其他状态",
+  "rtbCronTzPreview": "下次运行使用该例行任务的时区，由服务器计算。",
+  "rtbCronPauseTitle": "暂停 {name}？",
+  "rtbCronResumeTitle": "恢复 {name}？",
+  "rtbCronOwnerLine": "机器人：{owner}"
 }

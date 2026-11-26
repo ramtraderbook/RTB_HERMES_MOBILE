@@ -10344,5 +10344,9 @@
   "rtbQuietBotProfile": "Bot-Profil",
   "rtbQuietMute": "Bot stummschalten",
   "rtbQuietUnmute": "Wieder benachrichtigen",
-  "rtbRecentOther": "Anderer Status"
+  "rtbRecentOther": "Anderer Status",
+  "rtbCronTzPreview": "Die nächsten Läufe nutzen die Zeitzone der Routine; der Server berechnet sie.",
+  "rtbCronPauseTitle": "{name} pausieren?",
+  "rtbCronResumeTitle": "{name} fortsetzen?",
+  "rtbCronOwnerLine": "Bot: {owner}"
 }

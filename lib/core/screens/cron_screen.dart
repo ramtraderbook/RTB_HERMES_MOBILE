@@ -47,6 +47,7 @@ import 'chat_screen.dart';
 import 'instance_edit_screen.dart';
 import 'notification_settings_screen.dart';
 import 'recent_results_screen.dart';
+import 'cron_pause_confirm.dart';
 import '../feedback/feedback_policy.dart';
 
 @visibleForTesting
@@ -551,6 +552,7 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _pauseOrResume(CronJob job) async {
+    if (!await confirmPauseResume(context, job) || !mounted) return;
     if (_mutationsDisabled) return _showMutationsDisabledNotice();
     try {
       final updated = await _repository.pauseOrResume(job);
@@ -1632,9 +1634,12 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       );
       return;
     }
-    final prompt = _promptController.text.trim();
+    // The repository prefixes the safety rule on save (S4); the draft keeps
+    // what the user typed. A prompt that is only the rule has no task.
+    final typed = _promptController.text.trim();
+    final prompt = CronRepository.withoutSafetyRule(typed).isEmpty ? '' : typed;
     final timezone = _timezoneController.text.trim();
-    if (timezone.isNotEmpty && !RegExp(r'^(UTC|[A-Za-z_]+(/[A-Za-z0-9_+\-]+)+)$').hasMatch(timezone)) {
+    if (timezone.isNotEmpty && RegExp(r'[\s\x00-\x1f\x7f]').hasMatch(timezone)) {
       setState(() => _error = s.rtbCronTzInvalid);
       return;
     }
@@ -1834,20 +1839,6 @@ class _CronEditorPageState extends State<_CronEditorPage> {
           style: Theme.of(context).textTheme.bodySmall,
         ),
       ),
-      Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: TextButton.icon(
-          key: const ValueKey('cron-safety-rule'),
-          icon: const Icon(Icons.shield_outlined),
-          label: Text(s.rtbCronSafetyAdd),
-          onPressed: () {
-            final rule = s.rtbCronSafetyRule;
-            final text = _promptController.text;
-            if (text.contains(rule)) return;
-            _promptController.text = text.trim().isEmpty ? rule : '${text.trimRight()}\n\n$rule';
-          },
-        ),
-      ),
       HermesSectionHeader(s.crnWhen),
       HermesListGroup(
         children: [
@@ -1857,12 +1848,14 @@ class _CronEditorPageState extends State<_CronEditorPage> {
             title: schedule.describe(s),
             subtitle: next == null
                 ? null
+                : _timezoneController.text.trim().isNotEmpty
+                ? s.rtbCronTzPreview
                 : s.schNextRun(hermesFormatNextRun(s, next)),
             onTap: _pickSchedule,
           ),
         ],
       ),
-      if (next != null)
+      if (next != null && _timezoneController.text.trim().isEmpty)
         _CronNextRuns(schedule: _schedule, from: DateTime.now()),
       TextField(key: const ValueKey('cron-timezone-field'), controller: _timezoneController, decoration: InputDecoration(labelText: s.rtbCronTzLabel, hintText: s.rtbCronTzServer)),
       Align(alignment: Alignment.centerLeft, child: ActionChip(key: const ValueKey('cron-timezone-quick'), label: const Text('America/Guayaquil'), onPressed: () => _timezoneController.text = 'America/Guayaquil')),
@@ -2015,6 +2008,10 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       }
     }
     return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(s.rtbCronSafetyNote, key: const ValueKey('cron-safety-note-blueprint'), style: Theme.of(context).textTheme.bodySmall),
+      ),
       ...texts,
       if (rows.isNotEmpty) ...[
         HermesSectionHeader(s.crnDetails),

@@ -10344,5 +10344,9 @@
   "rtbQuietBotProfile": "봇 프로필",
   "rtbQuietMute": "봇 음소거",
   "rtbQuietUnmute": "음소거 해제",
-  "rtbRecentOther": "기타 상태"
+  "rtbRecentOther": "기타 상태",
+  "rtbCronTzPreview": "다음 실행은 루틴의 시간대를 사용하며 서버가 계산합니다.",
+  "rtbCronPauseTitle": "{name}을(를) 일시 중지할까요?",
+  "rtbCronResumeTitle": "{name}을(를) 다시 시작할까요?",
+  "rtbCronOwnerLine": "봇: {owner}"
 }

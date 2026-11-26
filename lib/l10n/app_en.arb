@@ -13431,5 +13431,9 @@
   "rtbQuietBotProfile": "Bot profile",
   "rtbQuietMute": "Mute bot",
   "rtbQuietUnmute": "Unmute",
-  "rtbRecentOther": "Other status"
+  "rtbRecentOther": "Other status",
+  "rtbCronTzPreview": "Next runs use the routine's timezone; the server computes them.",
+  "rtbCronPauseTitle": "Pause {name}?",
+  "rtbCronResumeTitle": "Resume {name}?",
+  "rtbCronOwnerLine": "Bot: {owner}"
 }

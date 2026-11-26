@@ -5,6 +5,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/services/cron_repository.dart';
 import 'package:hermes_android/core/screens/cron_screen.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
@@ -159,9 +160,10 @@ void main() {
           if (status == 200) {
             expect((editing ? body['updates'] : body)['deliver'], 'telegram');
           }
+          // F7 S4: the saved prompt carries the safety rule; the draft does not.
           expect(
             (editing ? body['updates'] : body)['prompt'],
-            'Keep this draft',
+            CronRepository.withSafetyRule('Keep this draft'),
           );
           if (status != 200) {
             expect(prompt, findsOneWidget);

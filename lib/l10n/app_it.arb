@@ -10344,5 +10344,9 @@
   "rtbQuietBotProfile": "Profilo del bot",
   "rtbQuietMute": "Silenzia bot",
   "rtbQuietUnmute": "Riattiva avvisi",
-  "rtbRecentOther": "Altro stato"
+  "rtbRecentOther": "Altro stato",
+  "rtbCronTzPreview": "Le prossime esecuzioni usano il fuso della routine; le calcola il server.",
+  "rtbCronPauseTitle": "Mettere in pausa {name}?",
+  "rtbCronResumeTitle": "Riprendere {name}?",
+  "rtbCronOwnerLine": "Bot: {owner}"
 }

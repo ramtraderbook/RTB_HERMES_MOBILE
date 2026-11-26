@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../design/hermes_design.dart';
+import 'cron_pause_confirm.dart';
 import '../models/cron_job.dart';
 import '../models/session.dart';
 import '../utils/session_title.dart';
@@ -442,7 +443,12 @@ class _CronJobDetailPageState extends State<CronJobDetailPage>
     unawaited(_refresh());
   });
 
-  Future<void> _pauseResume() => _run(() async {
+  Future<void> _pauseResume() async {
+    if (!await confirmPauseResume(context, _job) || !mounted) return;
+    await _pauseResumeConfirmed();
+  }
+
+  Future<void> _pauseResumeConfirmed() => _run(() async {
     final wasPaused = _job.isPaused;
     final updated = await widget.repository.pauseOrResume(_job);
     _apply(updated);
@@ -716,6 +722,11 @@ class _CronJobDetailPageState extends State<CronJobDetailPage>
             ),
             if (_job.model.isNotEmpty)
               HermesListRow(title: s.crnModelLabel, value: _job.model),
+            HermesListRow(
+              key: const ValueKey('cron-detail-timezone'),
+              title: s.rtbCronTzLabel,
+              value: _job.timezone ?? s.rtbCronTzServer,
+            ),
             HermesListRow(
               title: s.crnLastRunLabel,
               value: cronShortTime(s, _job.lastRunAt),

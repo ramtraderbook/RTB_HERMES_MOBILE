@@ -10344,5 +10344,9 @@
   "rtbQuietBotProfile": "ボットのプロファイル",
   "rtbQuietMute": "ボットをミュート",
   "rtbQuietUnmute": "ミュート解除",
-  "rtbRecentOther": "その他の状態"
+  "rtbRecentOther": "その他の状態",
+  "rtbCronTzPreview": "次回の実行はルーティンのタイムゾーンで、サーバーが計算します。",
+  "rtbCronPauseTitle": "{name} を一時停止しますか？",
+  "rtbCronResumeTitle": "{name} を再開しますか？",
+  "rtbCronOwnerLine": "ボット: {owner}"
 }

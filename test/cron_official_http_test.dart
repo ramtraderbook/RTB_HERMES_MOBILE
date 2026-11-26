@@ -101,7 +101,7 @@ void main() {
           model: '',
           provider: '',
         );
-        expect(updated.prompt, 'edited');
+        expect(updated.prompt, CronRepository.withSafetyRule('edited'));
         expect(updated.scheduleExpression, '0 10 * * *');
         final paused = await repo.pauseOrResume(job);
         expect(paused.isPaused, isTrue);

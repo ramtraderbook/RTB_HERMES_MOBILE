@@ -15257,5 +15257,9 @@
   "rtbQuietBotProfile": "Perfil do bot",
   "rtbQuietMute": "Silenciar bot",
   "rtbQuietUnmute": "Voltar a avisar",
-  "rtbRecentOther": "Outro estado"
+  "rtbRecentOther": "Outro estado",
+  "rtbCronTzPreview": "As próximas execuções usam o fuso da rotina; o servidor as calcula.",
+  "rtbCronPauseTitle": "Pausar {name}?",
+  "rtbCronResumeTitle": "Retomar {name}?",
+  "rtbCronOwnerLine": "Bot: {owner}"
 }
