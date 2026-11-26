@@ -13,11 +13,15 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 LABEL="${1:-$(git rev-parse --short HEAD)}"
+if [[ ! "$LABEL" =~ ^[A-Za-z0-9_-]+$ ]]; then
+  echo "Invalid label" >&2; exit 2
+fi
 QUICK=0; [ "${2:-}" = "--quick" ] && QUICK=1
 # shellcheck disable=SC1091
 source tool/rtb/env.sh >/dev/null 2>&1
 OUT=".toolchain/evidence/gate-$LABEL"
-rm -rf "$OUT"; mkdir -p "$OUT"
+mkdir -p "$(dirname "$OUT")" || exit 1
+mkdir "$OUT" || exit 1
 FAIL=0
 step() {
   local name="$1"; shift

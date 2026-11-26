@@ -67,7 +67,13 @@ def guard_dry_run():
 
 def rollback(bdir):
     meta = json.loads((bdir / "dashboard-service" / "VBS_SHA256.json").read_text(encoding="utf-8"))
-    atomic_write(VBS, (bdir / "dashboard-service" / VBS.name).read_bytes())
+    original = (bdir / "dashboard-service" / VBS.name).read_bytes()
+    if hashlib.sha256(original).hexdigest() != meta["sha256"]:
+        print("ROLLBACK FAILED: backup mismatch"); return 4
+    expected = edited(original.decode("utf-8")).encode("utf-8")
+    if VBS.read_bytes() not in (original, expected):
+        print("ROLLBACK FAILED: launcher changed"); return 4
+    atomic_write(VBS, original)
     if GUARD.exists():
         GUARD.unlink()
     ok = sha(VBS) == meta["sha256"] and not GUARD.exists()

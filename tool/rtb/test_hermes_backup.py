@@ -39,6 +39,20 @@ class BackupTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+    def test_candidate_rejects_symlink_escape(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home = root / "home"
+            (home / "sessions").mkdir(parents=True)
+            outside = root / "outside"
+            outside.write_text("private")
+            link = home / "sessions" / "safe.txt"
+            try:
+                link.symlink_to(outside)
+            except OSError:
+                self.skipTest("symlinks unavailable")
+            self.assertFalse(hb.safe_candidate(link, home))
+
     def test_backup_and_drill(self):
         with tempfile.TemporaryDirectory() as tmp:
             home, con = make_home(Path(tmp))

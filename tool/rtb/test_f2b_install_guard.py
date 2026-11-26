@@ -27,5 +27,21 @@ class BackupValidationTest(unittest.TestCase):
                 self.assertEqual(guard.main(), 2)
 
 
+    def test_rollback_rejects_damaged_backup_without_mutation(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            backup = root / "dashboard-service"
+            backup.mkdir()
+            vbs, live_guard = root / "launcher.vbs", root / "guard.py"
+            vbs.write_bytes(b"live")
+            live_guard.write_bytes(b"guard")
+            (backup / vbs.name).write_bytes(b"damaged")
+            (backup / "VBS_SHA256.json").write_text(json.dumps({"sha256": "wrong"}))
+            with patch.object(guard, "VBS", vbs), patch.object(guard, "GUARD", live_guard):
+                self.assertEqual(guard.rollback(root), 4)
+            self.assertEqual(vbs.read_bytes(), b"live")
+            self.assertEqual(live_guard.read_bytes(), b"guard")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -78,6 +78,18 @@ def root_credential_rels(home):
     return rels
 
 
+def safe_candidate(path, home):
+    try:
+        for part in (path, *path.relative_to(home).parents):
+            current = part if part == path else home / part
+            st = current.lstat()
+            if current.is_symlink() or getattr(st, "st_file_attributes", 0) & 0x400:
+                return False
+        return path.resolve().is_relative_to(home.resolve())
+    except (OSError, ValueError):
+        return False
+
+
 def candidates(home):
     for root in roots(home):
         for name in FILES:
@@ -152,6 +164,8 @@ def backup(home, dest_root, label, extras=()):
     for rel in root_credential_rels(home):
         note(rel)
     for src in candidates(home):
+        if not safe_candidate(src, home):
+            continue
         rel = src.relative_to(home).as_posix()
         if SENSITIVE.search(src.name):
             note(rel)
