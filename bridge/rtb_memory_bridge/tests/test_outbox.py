@@ -43,6 +43,24 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual({'pending': 1, 'failed': 1, 'published': 1, 'review': 1}, self.box.status())
         self.assertEqual(['pending'], [x['idempotency_key'] for x in self.box.pending(self.now)])
 
+    def test_shared_queue_leases_and_quota(self):
+        import sqlite3
+        box = Outbox(self.path, max_items=1, clock=lambda: self.now)
+        box.enqueue('a', 'p', 'd', 't', 'c', {})
+        self.assertEqual(len(box.pending(100)), 1)
+        self.assertEqual(box.pending(100), [])
+        self.assertEqual(box.pending(160), [])
+        self.assertEqual(len(box.pending(161)), 1)
+        box.mark_published('a', 'remote')
+        box.enqueue('b', 'other', 'd', 't', 'c', {})
+        self.assertEqual(box.status('p')['published'], 1)
+        self.assertEqual(box.status('other')['pending'], 1)
+        db = sqlite3.connect(self.path)
+        try:
+            self.assertEqual(db.execute('PRAGMA journal_mode').fetchone()[0], 'wal')
+        finally:
+            db.close()
+
     def test_limits(self):
         box = Outbox(str(Path(self.tmp.name) / 'limits.db'), max_items=1, max_item_bytes=200)
         box.enqueue('a', 'p', 'd', 't', 'c', {})

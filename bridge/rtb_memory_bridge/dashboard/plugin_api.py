@@ -2,10 +2,11 @@
 import json
 import os
 import sys
-from functools import lru_cache
+from threading import Lock
 from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 # Dashboard plugins can be loaded directly by filename rather than as a package.
@@ -24,20 +25,31 @@ from rtb_memory_bridge.service import BridgeService
 router = APIRouter()
 
 
-@lru_cache(maxsize=1)
-def _get_service():
-    try:
-        path = default_config_path(dict(os.environ))
-        with path.open(encoding='utf-8') as file:
-            config = load(json.load(file), dict(os.environ))
-        profile = config.profiles.get('owner')
-        if not isinstance(profile, dict) or '*' not in profile.get('read_domains', []):
-            raise ValueError('Owner profile unavailable')
-        service = BridgeService(config, Router(config.profiles), Outbox(str(path.parent / 'outbox-owner.sqlite')), EngramClient(config.url, config.token, 5))
-        return service, config
-    except Exception:
-        return None, None
+_cache_lock = Lock()
+_cache_key = None
+_cache_value = None
 
+
+def _get_service():
+    global _cache_key, _cache_value
+    with _cache_lock:
+        try:
+            path = default_config_path(dict(os.environ))
+            stat = path.stat()
+            key = (path, stat.st_mtime_ns, stat.st_size)
+            if key == _cache_key:
+                return _cache_value
+            with path.open(encoding='utf-8') as file:
+                config = load(json.load(file), dict(os.environ))
+            profile = config.profiles.get('owner')
+            if not isinstance(profile, dict) or '*' not in profile.get('read_domains', []):
+                raise ValueError('Owner profile unavailable')
+            service = BridgeService(config, Router(config.profiles), Outbox(str(path.parent / 'bridge-state.sqlite')), EngramClient(config.url, config.token, 5))
+            _cache_key, _cache_value = key, (service, config)
+            return _cache_value
+        except Exception:
+            _cache_key, _cache_value = None, None
+            return None, None
 
 def _actor(request):
     session = getattr(request.state, 'session', None)
@@ -54,6 +66,14 @@ def _service():
     return service, config
 
 
+def _authorized(request):
+    actor = _actor(request)
+    service, config = _service()
+    if actor not in config.dashboard_users:
+        return actor, service, config, JSONResponse(status_code=403, content={'status': 'denied', 'reason': 'not an authorized owner'})
+    return actor, service, config, None
+
+
 class RequestBody(BaseModel):
     confirm: bool = False
     note: str = ''
@@ -61,27 +81,31 @@ class RequestBody(BaseModel):
 
 @router.get('/status')
 def status(request: Request):
-    _actor(request)
-    service, _ = _service()
+    _, service, _, denial = _authorized(request)
+    if denial:
+        return denial
     return dashboard_api.owner_status(service)
 
 
 @router.get('/search')
 def search(request: Request, q: str = '', domain: str = '', limit: int = 20):
-    _actor(request)
-    service, _ = _service()
+    _, service, _, denial = _authorized(request)
+    if denial:
+        return denial
     return dashboard_api.owner_search(service, q, domain, limit)
 
 
 @router.get('/observations/{id}')
 def get(request: Request, id: str):
-    _actor(request)
-    service, _ = _service()
+    _, service, _, denial = _authorized(request)
+    if denial:
+        return denial
     return dashboard_api.owner_get(service, id)
 
 
 @router.post('/observations/{id}/{action}')
 def mutate(request: Request, id: str, action: str, body: RequestBody):
-    actor = _actor(request)
-    service, config = _service()
+    actor, service, config, denial = _authorized(request)
+    if denial:
+        return denial
     return dashboard_api.owner_request(service, config, id, action, actor, body.confirm, body.note)

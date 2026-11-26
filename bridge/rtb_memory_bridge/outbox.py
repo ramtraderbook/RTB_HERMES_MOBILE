@@ -3,6 +3,12 @@ import json
 from contextlib import contextmanager
 import sqlite3
 import time
+import uuid
+
+try:
+    from .publication_filter import MAX_ITEM_BYTES
+except ImportError:
+    from publication_filter import MAX_ITEM_BYTES
 
 
 class OutboxFull(Exception):
@@ -14,20 +20,28 @@ class ItemTooLarge(Exception):
 
 
 class Outbox:
-    def __init__(self, db_path, *, max_items=1000, max_item_bytes=16384, clock=time.time):
+    def __init__(self, db_path, *, max_items=1000, max_item_bytes=MAX_ITEM_BYTES, clock=time.time):
         self.db_path = db_path
         self.max_items = max_items
         self.max_item_bytes = max_item_bytes
         self.clock = clock
         with self._connect() as db:
+            db.execute('PRAGMA journal_mode=WAL')
             db.execute('''CREATE TABLE IF NOT EXISTS outbox (
                 idempotency_key TEXT PRIMARY KEY, profile TEXT, domain TEXT,
                 title TEXT, content TEXT, provenance TEXT, state TEXT,
                 attempts INTEGER, next_attempt REAL, remote_id TEXT, error TEXT)''')
+            db.execute('BEGIN IMMEDIATE')
+            columns = {row['name'] for row in db.execute('PRAGMA table_info(outbox)')}
+            for name, kind in [('lease_owner', 'TEXT'), ('lease_until', 'REAL')]:
+                if name not in columns:
+                    db.execute(f'ALTER TABLE outbox ADD COLUMN {name} {kind}')
 
     @staticmethod
     def _entry(row):
         entry = dict(row)
+        entry.pop('lease_owner', None)
+        entry.pop('lease_until', None)
         entry['provenance'] = json.loads(entry['provenance'])
         return entry
 
@@ -35,6 +49,7 @@ class Outbox:
     def _connect(self):
         db = sqlite3.connect(self.db_path)
         db.row_factory = sqlite3.Row
+        db.execute('PRAGMA busy_timeout=5000')
         try:
             with db:
                 yield db
@@ -50,21 +65,25 @@ class Outbox:
                 return self._entry(row)
             if len(payload.encode('utf-8')) > self.max_item_bytes:
                 raise ItemTooLarge()
-            if db.execute('SELECT COUNT(*) FROM outbox').fetchone()[0] >= self.max_items:
+            if db.execute("SELECT COUNT(*) FROM outbox WHERE state != 'published'").fetchone()[0] >= self.max_items:
                 raise OutboxFull()
-            db.execute('INSERT INTO outbox VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, NULL)',
+            db.execute('INSERT INTO outbox (idempotency_key, profile, domain, title, content, provenance, state, attempts, next_attempt, remote_id, error) VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, NULL, NULL)',
                        (idempotency_key, profile, domain, title, content, json.dumps(provenance),
                         'review' if review else 'pending', self.clock()))
             return self._entry(db.execute('SELECT * FROM outbox WHERE idempotency_key = ?', (idempotency_key,)).fetchone())
 
     def pending(self, now):
         with self._connect() as db:
-            return [self._entry(row) for row in db.execute(
-                "SELECT * FROM outbox WHERE state IN ('pending', 'failed') AND next_attempt <= ? ORDER BY rowid", (now,))]
+            db.execute('BEGIN IMMEDIATE')
+            owner = uuid.uuid4().hex
+            rows = db.execute("SELECT idempotency_key FROM outbox WHERE state IN ('pending', 'failed') AND next_attempt <= ? AND (lease_until IS NULL OR lease_until < ?) ORDER BY rowid", (now, now)).fetchall()
+            db.executemany('UPDATE outbox SET lease_owner = ?, lease_until = ? WHERE idempotency_key = ?',
+                           [(owner, now + 60, row['idempotency_key']) for row in rows])
+            return [self._entry(row) for row in db.execute('SELECT * FROM outbox WHERE lease_owner = ? ORDER BY rowid', (owner,))]
 
     def mark_published(self, key, remote_id):
         with self._connect() as db:
-            db.execute("UPDATE outbox SET state = 'published', remote_id = ?, error = NULL WHERE idempotency_key = ? AND state != 'review'", (remote_id, key))
+            db.execute("UPDATE outbox SET state = 'published', remote_id = ?, error = NULL, lease_owner = NULL, lease_until = NULL WHERE idempotency_key = ? AND state != 'review'", (remote_id, key))
 
     def mark_failed(self, key, error):
         with self._connect() as db:
@@ -73,11 +92,16 @@ class Outbox:
             if row:
                 attempts = row['attempts'] + 1
                 delay = min(2 ** min(attempts, 12), 3600)
-                db.execute("UPDATE outbox SET state = 'failed', attempts = ?, next_attempt = ?, error = ? WHERE idempotency_key = ?", (attempts, self.clock() + delay, error, key))
+                db.execute("UPDATE outbox SET state = 'failed', attempts = ?, next_attempt = ?, error = ?, lease_owner = NULL, lease_until = NULL WHERE idempotency_key = ?", (attempts, self.clock() + delay, error, key))
 
-    def status(self):
+    def status(self, profile=None):
         counts = dict.fromkeys(('pending', 'failed', 'published', 'review'), 0)
         with self._connect() as db:
-            for row in db.execute('SELECT state, COUNT(*) AS count FROM outbox GROUP BY state'):
+            query = 'SELECT state, COUNT(*) AS count FROM outbox'
+            params = ()
+            if profile is not None:
+                query += ' WHERE profile = ?'
+                params = (profile,)
+            for row in db.execute(query + ' GROUP BY state', params):
                 counts[row['state']] = row['count']
         return counts

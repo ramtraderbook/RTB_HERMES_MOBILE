@@ -48,7 +48,7 @@ def register(ctx, *, home_key_resolver=None, env=None, config_loader=None):
         if not isinstance(principal, str) or not principal or any(c in principal for c in '/\\:') or principal in ('.', '..'):
             raise ValueError('Invalid identity')
         reason = 'config'
-        service = BridgeService(config, Router(config.profiles), Outbox(str(path.parent / ('outbox-' + principal + '.sqlite'))), EngramClient(config.url, config.token, 5))
+        service = BridgeService(config, Router(config.profiles), Outbox(str(path.parent / 'bridge-state.sqlite')), EngramClient(config.url, config.token, 5))
     except Exception:
         service = None
 

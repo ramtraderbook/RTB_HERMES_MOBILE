@@ -28,6 +28,18 @@ void main() {
         return http.Response(jsonEncode({'status': 'ok', 'results': [{'id': '1', 'title': 'Example', 'content': 'Body', 'topic_key': 'rtb/ops/key', 'domain': 'ops', 'created_at': '2026-01-01'}]}), 200);
       }
       if (request.method == 'POST') {
+        if (path.contains('/observations/queued/')) {
+          return http.Response(jsonEncode({'status': 'queued'}), 200);
+        }
+        if (path.contains('/observations/denied/')) {
+          return http.Response(jsonEncode({'status': 'denied', 'reason': 'not an authorized owner'}), 200);
+        }
+        if (path.contains('/observations/no-reason/')) {
+          return http.Response(jsonEncode({'status': 'denied'}), 200);
+        }
+        if (path.contains('/observations/forbidden/')) {
+          return http.Response(jsonEncode({'status': 'denied', 'reason': 'not an authorized owner'}), 403);
+        }
         if (path.endsWith('/dispute')) {
           return http.Response(jsonEncode({'status': 'recorded'}), 200);
         }
@@ -69,14 +81,29 @@ void main() {
     expect(result.provenance?.conversation, 'c');
     expect(result.provenance?.claimedSource, 'source');
   });
+  test('request decodes real backend action results', () async {
+    final queued = await client.request('queued', 'archive');
+    expect(queued.success, isTrue);
+    final denied = await client.request('denied', 'archive');
+    expect(denied.success, isFalse);
+    expect(denied.reason, 'not an authorized owner');
+    final noReason = await client.request('no-reason', 'archive');
+    expect(noReason.success, isFalse);
+    expect(noReason.reason, isNull);
+    final forbidden = await client.request('forbidden', 'archive');
+    expect(forbidden.success, isFalse);
+    expect(forbidden.reason, 'not an authorized owner');
+  });
   test('request sends confirmation and decodes refusal', () async {
     final result = await client.request('1', 'archive', confirm: true, note: 'note');
     expect(requests.last.url.path, '/prefix/api/plugins/rtb_memory_bridge/observations/1/archive');
     expect(requests.last.method, 'POST');
     expect(jsonDecode(requests.last.body), {'confirm': true, 'note': 'note'});
+    expect(result.success, isFalse);
     expect(result.status, 'refused');
     expect(result.reason, 'not authorized');
     final recorded = await client.request('1', 'dispute');
+    expect(recorded.success, isTrue);
     expect(recorded.status, 'recorded');
     expect(recorded.reason, isNull);
   });

@@ -47,13 +47,15 @@ def owner_get(service, id):
     result = dict(service.get('owner', {'id': id}))
     if result.get('status') == 'ok':
         content = result.get('observation', {}).get('content') or ''
-        footer = content.rsplit('\n\n---\n', 1)
         provenance = {}
-        if len(footer) == 2:
-            for item in footer[1].split(' | '):
-                key, sep, value = item.partition(': ')
-                if sep and key in ('profile', 'domain', 'session', 'conversation', 'claimed_source'):
-                    provenance[key] = value
+        lines = [line for line in content.splitlines() if line.startswith('rtb-provenance: ')]
+        if lines:
+            try:
+                parsed = json.loads(lines[-1][len('rtb-provenance: '):])
+                if isinstance(parsed, dict):
+                    provenance = {key: parsed[key] for key in ('profile', 'domain', 'session', 'conversation', 'claimed_source') if key in parsed}
+            except ValueError:
+                pass
         result['provenance'] = provenance
     return result
 

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'connection_manager.dart';
 
 class MemoryObservation {
@@ -58,6 +60,7 @@ class MemoryDetail {
 class MemoryRequestResult {
   final String status;
   final String? reason;
+  bool get success => status == 'queued' || status == 'recorded';
   MemoryRequestResult.fromJson(Map<String, dynamic> json)
     : status = json['status'] as String, reason = json['reason'] as String?;
 }
@@ -75,7 +78,13 @@ class MemoryBridgeClient {
     if (!const {'archive', 'dispute', 'correct', 'request_deletion'}.contains(action)) {
       throw ArgumentError.value(action, 'action');
     }
-    return MemoryRequestResult.fromJson(await _dashboard.apiPost('$_base/observations/${Uri.encodeComponent(id)}/$action', body: {'confirm': confirm, 'note': note}));
+    try {
+      return MemoryRequestResult.fromJson(await _dashboard.apiPost('$_base/observations/${Uri.encodeComponent(id)}/$action', body: {'confirm': confirm, 'note': note}));
+    } on DashboardHttpException catch (error) {
+      if (error.statusCode < 400 || error.statusCode >= 500) rethrow;
+      final decoded = jsonDecode(error.body);
+      return MemoryRequestResult.fromJson(decoded as Map<String, dynamic>);
+    }
   }
   Future<MemorySearchResult> search(String query, String domain, {int? limit}) async {
     final params = <String, String>{'q': query, 'domain': domain, if (limit != null) 'limit': '$limit'};

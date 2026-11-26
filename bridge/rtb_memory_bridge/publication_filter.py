@@ -4,6 +4,9 @@ from dataclasses import dataclass
 import re
 
 
+MAX_ITEM_BYTES = 16384
+
+
 @dataclass
 class FilterResult:
     ok: bool
@@ -25,7 +28,7 @@ _SECRET_PATTERNS = (
 
 
 def check(title: str, content: str, *, private: bool = False,
-          max_bytes: int = 16384) -> FilterResult:
+          max_bytes: int = MAX_ITEM_BYTES) -> FilterResult:
     reasons = []
     if private:
         reasons.append('Private content')

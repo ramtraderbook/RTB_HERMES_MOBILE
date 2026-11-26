@@ -48,6 +48,23 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(result["status"], "rejected")
         self.assertNotIn(secret, str(result))
 
+    def test_source_filter_and_size(self):
+        service, outbox = self.service()
+        for source in ('sk-' + 'A' * 40, 'é' * 129):
+            result = service.publish('analyst', {'title': 'Oro', 'content': TEXT, 'domain': 'markets', 'source': source}, KW)
+            self.assertEqual(result['status'], 'rejected')
+            self.assertEqual(outbox.status()['pending'], 0)
+
+    def test_get_id_validation(self):
+        service, _ = self.service()
+        for value in ('x', True, 0, -1):
+            self.assertEqual(service.get('analyst', {'id': value}), {'status': 'denied', 'reasons': ['invalid id']})
+        service.publish('analyst', {'title': 'Oro', 'content': TEXT, 'domain': 'markets'}, KW)
+        service.deliver_pending()
+        hit = service.search('analyst', {'query': 'resistencia', 'domain': 'markets'})['results'][0]
+        for value in (int(hit['id']), str(hit['id'])):
+            self.assertEqual(service.get('analyst', {'id': value})['status'], 'ok')
+
     def test_review_is_held(self):
         service, outbox = self.service()
         self.assertEqual(service.publish("writer", {"title": "n", "content": TEXT, "domain": "notes"}, KW)["status"], "review")
@@ -63,7 +80,7 @@ class ServiceTests(unittest.TestCase):
         service.deliver_pending()
         hits = service.search("analyst", {"query": "resistencia", "domain": "markets"})["results"]
         self.assertEqual(len(hits), 1)
-        self.assertIn("profile: analyst", hits[0]["content"])  # args "profile" ignored
+        self.assertIn('"profile":"analyst"', hits[0]["content"])  # args "profile" ignored
 
     def test_identity_mismatch_keeps_items_pending(self):
         service, outbox = self.service(store_id="not-this-store")
@@ -86,7 +103,8 @@ class ServiceTests(unittest.TestCase):
         service.publish("analyst", {"title": "Oro", "content": TEXT, "domain": "markets"}, KW)
         status = service.status("analyst")
         self.assertEqual(status["store"], "available")
-        self.assertEqual(status["outbox"]["pending"], 1)
+        self.assertEqual(status["outbox"]["pending"], 0)
+        self.assertEqual(status["outbox"]["published"], 1)
 
 
 if __name__ == "__main__":

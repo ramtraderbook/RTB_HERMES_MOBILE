@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../design/modal.dart' show HermesDialogAction, HermesDialogActionStyle, showHermesDialog;
+import '../design/modal.dart' show HermesDialogAction, HermesDialogActionStyle, showHermesDialog, showHermesFormDialog;
 import '../services/memory_bridge_client.dart';
 import '../../l10n/app_localizations.dart';
 
@@ -49,6 +49,20 @@ class _UnifiedMemoryScreenState extends State<UnifiedMemoryScreen> {
     }
   }
   Future<void> action(String action, {bool destructive = false}) async {
+    var note = '';
+    if (!destructive) {
+      final confirmed = await showHermesFormDialog<bool>(
+        context: context,
+        useRootNavigator: true,
+        title: action == 'dispute' ? Strings.of(context).rtbMemoryDispute : Strings.of(context).rtbMemoryCorrect,
+        body: (context, setState) => TextField(onChanged: (value) => note = value),
+        actions: [
+          HermesDialogAction(label: Strings.of(context).rtbMemoryCancel, value: false, style: HermesDialogActionStyle.cancel),
+          HermesDialogAction(label: Strings.of(context).rtbMemoryConfirm, value: true),
+        ],
+      );
+      if (confirmed != true || !mounted) return;
+    }
     if (destructive) {
       final confirmed = await showHermesDialog<bool>(
         context: context,
@@ -62,8 +76,8 @@ class _UnifiedMemoryScreenState extends State<UnifiedMemoryScreen> {
       if (confirmed != true || !mounted) return;
     }
     try {
-      final result = await widget.client.request(detail!.observation!.id, action, confirm: destructive);
-      if (mounted) setState(() => error = result.status == 'refused' ? result.reason : null);
+      final result = await widget.client.request(detail!.observation!.id, action, confirm: destructive, note: note);
+      if (mounted) setState(() => error = result.success ? null : (result.reason ?? Strings.of(context).rtbMemoryActionDenied));
     } catch (e) {
       if (mounted) setState(() => error = '$e');
     }

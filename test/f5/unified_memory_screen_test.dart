@@ -23,8 +23,14 @@ void main() {
   });
   testWidgets('search displays results', (tester) async {
     final posts = <http.Request>[];
+    final responses = <Map<String, String>>[
+      {'status': 'denied', 'reason': 'not authorized'},
+      {'status': 'denied'},
+      {'status': 'queued'},
+      {'status': 'queued'},
+    ];
     final mock = MockClient((request) async {
-      if (request.method == 'POST') { posts.add(request); return http.Response(jsonEncode({'status': 'refused', 'reason': 'not authorized'}), 200); }
+      if (request.method == 'POST') { posts.add(request); return http.Response(jsonEncode(responses.removeAt(0)), 200); }
       if (!request.url.path.contains('/api/')) return http.Response('window.__HERMES_SESSION_TOKEN__="synthetic";', 200);
       if (request.url.path.endsWith('/status')) return http.Response(jsonEncode({'store': 'available', 'outbox': {'pending': 1, 'failed': 0, 'published': 0, 'review': 0}}), 200);
       if (request.url.path.endsWith('/observations/1')) return http.Response(jsonEncode({'status': 'ok', 'observation': {'id': '1', 'title': 'Example', 'content': 'Body', 'topic_key': 'rtb/ops/key', 'created_at': '2026-01-01'}, 'provenance': {'profile': 'bot', 'domain': 'ops', 'session': 'session', 'conversation': 'conversation', 'claimed_source': 'source'}}), 200);
@@ -56,11 +62,27 @@ void main() {
     await tester.pumpAndSettle();
     expect(jsonDecode(posts.single.body)['confirm'], true);
     expect(find.text('not authorized'), findsOneWidget);
-    for (final label in ['Dispute', 'Correct']) {
-      await tester.ensureVisible(find.text(label));
-      await tester.tap(find.text(label));
-      await tester.pumpAndSettle();
-    }
+    await tester.ensureVisible(find.text('Dispute'));
+    await tester.tap(find.text('Dispute'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(posts.length, 1);
+    await tester.tap(find.text('Dispute'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'typed note');
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(posts.last.body)['note'], 'typed note');
+    expect(find.text('Memory action denied'), findsOneWidget);
+    await tester.ensureVisible(find.text('Correct'));
+    await tester.tap(find.text('Correct'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).last, 'correction');
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(jsonDecode(posts.last.body)['note'], 'correction');
+    expect(find.text('Memory action denied'), findsNothing);
     expect(posts.map((p) => p.url.path.split('/').last), ['archive', 'dispute', 'correct']);
     await tester.ensureVisible(find.text('Request deletion'));
     await tester.tap(find.text('Request deletion'));
