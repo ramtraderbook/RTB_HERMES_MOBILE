@@ -86,6 +86,10 @@ Environment: production VPS (Windows Server 2022), Hermes 8545feeb, app branch `
 - The delegation policy file and plugin live under the same Windows account the bots run as; a profile with
   file-write/terminal tools could tamper with them. Same mitigation.
 - Quota checks read a snapshot: two simultaneous delegations for the last slot can both pass.
+- HTTPS-only is enforced where connections are created and edited (onboarding, instance editor), not in
+  every network client: a URL that reaches a client another way (restored legacy connection, provider or
+  voice base URL) to a private-network HTTP address would not be refused there (final audit B-004, open;
+  enforcing it in the service layer breaks many upstream fixtures and needs its own change).
 - Notification timing on the phone depends on Android/vendor limits; results are always recoverable.
 - Delegation policy covers model tools; CLI reassignment stays an owner path.
 
