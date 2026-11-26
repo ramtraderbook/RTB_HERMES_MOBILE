@@ -1,0 +1,11 @@
+# Android background behavior
+
+Routines and agent runs execute on the VPS, not on Android, so backgrounding, closing or force-stopping the app does not itself stop server work. Results depend on the VPS and its persistence remaining available. Reconnect to retrieve server-side results; live-device recovery is pending the owner's phone test.
+
+The minimum guarantee is that results persist on the VPS and are visible on reopening: every routine run is stored by Hermes cron (run history read through `GET /api/cron/jobs/{id}/runs`, `lib/core/services/cron_runs_client.dart`) and delivered to its session or channel; the **Recent results** inbox (F7 T7) lists the latest runs of every routine across profiles, newest first. `lib/core/screens/activity_screen.dart` is the Dashboard log viewer, not this inbox.
+
+## Notifications
+
+Local notifications depend on the app receiving events (`lib/core/services/notifications/notification_service.dart`); the optional foreground listener uses `flutter_foreground_task` (`lib/core/services/notifications/background_listener.dart`). Neither promises instant delivery after force-stop, under manufacturer battery restrictions, or while Tailscale is disconnected. No push relay is enabled by default. Telegram can remain an alert channel if the owner configures it separately.
+
+The owner can grant Android notification permission and, if appropriate, exempt the app from battery optimization. These settings can help but do not override force-stop or guarantee delivery. Enable a foreground service only by choice; Android may require a persistent notification. Check the device manufacturer's background settings too.
