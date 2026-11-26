@@ -10293,4 +10293,21 @@
   "f3SecondOrchestrator": "Hermes General は既存の既定プロファイルです。二つ目は作りません。",
   "rtbImageSourceBlocked": "画像は読み込まれません（未対応のソース）",
   "rtbMemoryActionDenied": "メモリ操作は拒否されました"
+,
+  "rtbTeamsTitle": "チーム",
+  "rtbTeamsLoadError": "チームを読み込めません",
+  "rtbTeamsNotice": "この端末だけに保存される UI メタデータです。ネイティブのルームは 2～6 人までで、より大きなチームは Hermes General と Kanban で連携します。",
+  "rtbTeamsCoordinator": "コーディネーター: {name}",
+  "@rtbTeamsCoordinator": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rtbTeamsTasks": "Kanban タスク（メンバーの担当分）",
+  "rtbTeamsTasksError": "タスクを読み込めません",
+  "rtbTeamsMembers": "メンバー",
+  "rtbTeamsSearch": "メンバーを検索",
+  "rtbTeamsOpenChat": "チャットを開く"
 }

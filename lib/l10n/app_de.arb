@@ -10293,4 +10293,21 @@
   "f3SecondOrchestrator": "Hermes General ist das vorhandene Standardprofil. Ein zweites wird nicht erstellt.",
   "rtbImageSourceBlocked": "Bild nicht geladen (nicht unterstützte Quelle)",
   "rtbMemoryActionDenied": "Speicheraktion abgelehnt"
+,
+  "rtbTeamsTitle": "Teams",
+  "rtbTeamsLoadError": "Teams konnten nicht geladen werden",
+  "rtbTeamsNotice": "Nur auf diesem Telefon gespeicherte UI-Metadaten. Native Räume haben 2–6 Mitglieder; größere Teams koordinieren über Hermes General und Kanban.",
+  "rtbTeamsCoordinator": "Koordinator: {name}",
+  "@rtbTeamsCoordinator": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rtbTeamsTasks": "Kanban-Aufgaben (nach Mitglied als Zuständigem)",
+  "rtbTeamsTasksError": "Aufgaben konnten nicht geladen werden",
+  "rtbTeamsMembers": "Mitglieder",
+  "rtbTeamsSearch": "Mitglieder suchen",
+  "rtbTeamsOpenChat": "Chat öffnen"
 }

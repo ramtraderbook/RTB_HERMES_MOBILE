@@ -15206,4 +15206,21 @@
   "f3SecondOrchestrator": "Hermes General é o perfil predefinido que já existe. Não é criado um segundo.",
   "rtbImageSourceBlocked": "Imagem não carregada (origem não suportada)",
   "rtbMemoryActionDenied": "Ação de memória negada"
+,
+  "rtbTeamsTitle": "Equipes",
+  "rtbTeamsLoadError": "Não foi possível carregar as equipes",
+  "rtbTeamsNotice": "Metadados de interface guardados só neste telefone. Salas nativas têm 2–6 membros; equipes maiores se coordenam pelo Hermes General e Kanban.",
+  "rtbTeamsCoordinator": "Coordenador: {name}",
+  "@rtbTeamsCoordinator": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rtbTeamsTasks": "Tarefas Kanban (atribuídas a um membro)",
+  "rtbTeamsTasksError": "Não foi possível carregar as tarefas",
+  "rtbTeamsMembers": "Membros",
+  "rtbTeamsSearch": "Buscar membros",
+  "rtbTeamsOpenChat": "Abrir chat"
 }

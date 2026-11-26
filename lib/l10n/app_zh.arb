@@ -10293,4 +10293,21 @@
   "f3SecondOrchestrator": "Hermes General 就是已有的默认配置。不会再创建一个。",
   "rtbImageSourceBlocked": "未加载图片（不支持的来源）",
   "rtbMemoryActionDenied": "记忆操作被拒绝"
+,
+  "rtbTeamsTitle": "团队",
+  "rtbTeamsLoadError": "无法加载团队",
+  "rtbTeamsNotice": "仅保存在本手机上的界面元数据。原生房间限 2–6 人；更大的团队通过 Hermes General 和 Kanban 协作。",
+  "rtbTeamsCoordinator": "协调者：{name}",
+  "@rtbTeamsCoordinator": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rtbTeamsTasks": "Kanban 任务（按成员负责人）",
+  "rtbTeamsTasksError": "无法加载任务",
+  "rtbTeamsMembers": "成员",
+  "rtbTeamsSearch": "搜索成员",
+  "rtbTeamsOpenChat": "打开聊天"
 }

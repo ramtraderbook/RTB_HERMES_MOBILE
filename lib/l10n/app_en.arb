@@ -13380,4 +13380,21 @@
   "f3SecondOrchestrator": "Hermes General is the existing default profile. A second one is not created.",
   "rtbImageSourceBlocked": "Image not loaded (unsupported source)",
   "rtbMemoryActionDenied": "Memory action denied"
+,
+  "rtbTeamsTitle": "Teams",
+  "rtbTeamsLoadError": "Unable to load teams",
+  "rtbTeamsNotice": "Phone-only UI metadata. Native rooms have a limit of 2–6 members; larger teams coordinate through Hermes General and Kanban.",
+  "rtbTeamsCoordinator": "Coordinator: {name}",
+  "@rtbTeamsCoordinator": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rtbTeamsTasks": "Kanban tasks (matched by member assignee)",
+  "rtbTeamsTasksError": "Unable to load tasks",
+  "rtbTeamsMembers": "Members",
+  "rtbTeamsSearch": "Search members",
+  "rtbTeamsOpenChat": "Open chat"
 }

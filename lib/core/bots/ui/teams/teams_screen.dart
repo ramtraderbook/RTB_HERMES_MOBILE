@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../../../l10n/app_localizations.dart';
+
 import '../../../models/kanban.dart';
 import '../../../services/kanban_client.dart';
 import '../../state/logical_teams.dart';
@@ -30,9 +32,9 @@ class _TeamsScreenState extends State<TeamsScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Teams')),
+    appBar: AppBar(title: Text(Strings.of(context).rtbTeamsTitle)),
     body: FutureBuilder<void>(future: loading, builder: (context, snapshot) {
-      if (snapshot.hasError) return const Center(child: Text('Unable to load teams'));
+      if (snapshot.hasError) return Center(child: Text(Strings.of(context).rtbTeamsLoadError));
       if (snapshot.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
       return ListenableBuilder(listenable: widget.teams, builder: (context, _) => ListView.builder(
         itemCount: widget.teams.teams.length,
@@ -70,21 +72,21 @@ class _TeamDetailState extends State<_TeamDetail> {
       appBar: AppBar(title: Text(widget.team.name)),
       body: CustomScrollView(slivers: [
         SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Phone-only UI metadata. Native rooms have a limit of 2–6 members; larger teams coordinate through Hermes General and Kanban.'),
-          Text('Coordinator: ${widget.team.coordinator}'),
-          const Text('Kanban tasks (matched by member assignee)'),
+          Text(Strings.of(context).rtbTeamsNotice),
+          Text(Strings.of(context).rtbTeamsCoordinator(widget.team.coordinator)),
+          Text(Strings.of(context).rtbTeamsTasks),
           FutureBuilder<List<KanbanTask>>(future: tasks, builder: (context, snapshot) {
-            if (snapshot.hasError) return const Text('Unable to load tasks');
+            if (snapshot.hasError) return Text(Strings.of(context).rtbTeamsTasksError);
             if (!snapshot.hasData) return const CircularProgressIndicator();
             final matched = snapshot.data!.where((task) => widget.team.members.contains(task.assignee));
             return Column(children: [for (final task in matched) ListTile(title: Text(task.title), subtitle: Text('${task.status} · ${task.assignee}${task.result == null ? '' : ' · ${task.result}'}'))]);
           }),
-          const Text('Members'),
-          TextField(decoration: const InputDecoration(labelText: 'Search members'), onChanged: (value) => setState(() => query = value)),
+          Text(Strings.of(context).rtbTeamsMembers),
+          TextField(decoration: InputDecoration(labelText: Strings.of(context).rtbTeamsSearch), onChanged: (value) => setState(() => query = value)),
         ])),
         SliverList.builder(itemCount: members.length, itemBuilder: (context, index) {
           final name = members[index];
-          return ListTile(title: Text(name), trailing: IconButton(tooltip: 'Open chat', icon: const Icon(Icons.chat), onPressed: () => widget.onOpenChat(name)));
+          return ListTile(title: Text(name), trailing: IconButton(tooltip: Strings.of(context).rtbTeamsOpenChat, icon: const Icon(Icons.chat), onPressed: () => widget.onOpenChat(name)));
         }),
       ]),
     );

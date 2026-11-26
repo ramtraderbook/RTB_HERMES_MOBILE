@@ -16618,4 +16618,21 @@
   "@f3DeleteTypeName": {"placeholders": {"name": {"type": "String"}}},
   "rtbImageSourceBlocked": "Imagen no cargada (origen no admitido)",
   "rtbMemoryActionDenied": "Acción de memoria denegada"
+,
+  "rtbTeamsTitle": "Equipos",
+  "rtbTeamsLoadError": "No se pudieron cargar los equipos",
+  "rtbTeamsNotice": "Metadatos de interfaz solo en este teléfono. Las salas nativas admiten de 2 a 6 miembros; los equipos más grandes se coordinan mediante Hermes General y Kanban.",
+  "rtbTeamsCoordinator": "Coordinador: {name}",
+  "@rtbTeamsCoordinator": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "rtbTeamsTasks": "Tareas de Kanban (asignadas a miembros)",
+  "rtbTeamsTasksError": "No se pudieron cargar las tareas",
+  "rtbTeamsMembers": "Miembros",
+  "rtbTeamsSearch": "Buscar miembros",
+  "rtbTeamsOpenChat": "Abrir chat"
 }

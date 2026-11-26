@@ -4,6 +4,7 @@ import 'package:hermes_android/core/bots/state/logical_teams.dart';
 import 'package:hermes_android/core/bots/ui/teams/teams_screen.dart';
 import 'package:hermes_android/core/models/kanban.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
   testWidgets('filters a 30 member roster, tasks and opens member chat', (tester) async {
@@ -11,7 +12,7 @@ void main() {
     final store = LogicalTeams();
     await store.create(LogicalTeam(id: 'one', name: 'Team', members: List.generate(30, (i) => 'bot$i')));
     String? opened;
-    await tester.pumpWidget(MaterialApp(home: TeamsScreen(
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: TeamsScreen(
       teams: store,
       loadTasks: () async => [
         const KanbanTask(id: '1', title: 'Member task', body: '', status: 'ready', assignee: 'bot29'),
