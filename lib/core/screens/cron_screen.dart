@@ -1826,6 +1826,28 @@ class _CronEditorPageState extends State<_CronEditorPage> {
         minLines: 6,
         maxLines: null,
       ),
+      Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: Text(
+          s.rtbCronSafetyNote,
+          key: const ValueKey('cron-safety-note'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: TextButton.icon(
+          key: const ValueKey('cron-safety-rule'),
+          icon: const Icon(Icons.shield_outlined),
+          label: Text(s.rtbCronSafetyAdd),
+          onPressed: () {
+            final rule = s.rtbCronSafetyRule;
+            final text = _promptController.text;
+            if (text.contains(rule)) return;
+            _promptController.text = text.trim().isEmpty ? rule : '${text.trimRight()}\n\n$rule';
+          },
+        ),
+      ),
       HermesSectionHeader(s.crnWhen),
       HermesListGroup(
         children: [
