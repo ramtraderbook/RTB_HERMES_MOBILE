@@ -264,6 +264,12 @@ def prune_backups(dest, current, keep):
                 continue
         except (OSError, ValueError, KeyError, TypeError):
             continue
+        # A backup that also holds an installer's rollback payload (f6-configs,
+        # dashboard-service, plugin-before-*, ...) is never pruned: deleting it
+        # would make that rollback impossible.
+        own = {"META.json", "SHA256SUMS.json"} | {str(k).replace("\\", "/").split("/")[0] for k in sums}
+        if any(entry.name not in own for entry in path.iterdir()):
+            continue
         old.append((stamp, path.name, path))
     old.sort()
     deleted = []

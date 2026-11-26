@@ -31,13 +31,13 @@ Environment: production VPS (Windows Server 2022), Hermes 8545feeb, app branch `
 | ORCH-02 | PARTIAL | Native rooms unchanged (upstream); phone pending. |
 | ORCH-03 | PARTIAL | Logical teams with no member cap (30-member tests), coordinator, quotas enforced server-side (F6); phone pending. |
 | ORCH-04 | PARTIAL | Team rows show status, block reason, latest summary, failed attempts; Kanban dependencies/retries are Hermes-native. |
-| ORCH-05 | PASS | Live smoke through the installed plugin: rtb-worker → rtbtrading and rtb-orquestador → rtbtrading refused by the server; fan-out with one forbidden target refused (`docs/f6-change-batch.md` record). |
+| ORCH-05 | PARTIAL | Live smoke through the installed plugin on the six mapped profiles: forbidden targets and fan-outs refused by the server (`docs/f6-change-batch.md`). Bots created later are policed only after the installer sync provisions them (final audit A-001/B-001); a freshly created bot refused end-to-end is pending. |
 | RUN-01 | PARTIAL | Create/pause/resume/delete through Hermes cron per owner profile; per-routine timezone; no duplicate on retried create (`test/f7/**`); live run pending. |
 | RUN-02 | PARTIAL | Results persist on the VPS; Recent results inbox reads all profiles on reopen; notification silence never drops a notice (`test/f7/**`). Background behaviour on the phone pending. |
 | UX-01 | BLOCKED | F4 a11y/back work; system Back (G2) and TalkBack need the phone. |
 | UX-02 | PARTIAL | Safe viewers, attachment limits and blocklist, downloads with progress/cancel (F7 T4 evidence); phone pending. |
-| PROD-01 | PASS | Before/after health on every batch (F2, F5, F6, F8): gateway alive, Telegram and Discord connected, Dashboard loopback/401, RTB-Flow :8000 listening, no new gateway errors. |
-| PROD-02 | PASS | Rollbacks scripted and tested (`f6_install_policy.py --rollback` byte-identical configs, F5/F2 rollback steps); plugins can be disabled without stopping Hermes. |
+| PROD-01 | PARTIAL | Before/after health on every batch (F2, F5, F6, F8): gateway alive, Telegram and Discord connected, Dashboard loopback/401, RTB-Flow :8000 listening, no new gateway errors. RTB-MT5 was not checked; the health script probed the historical Engram port until the final audit fix (B-011). |
+| PROD-02 | PARTIAL | Rollbacks scripted per phase; after the final audit the F6 rollback reverses only F6-owned keys and keeps later edits (A-005/B-005). Disabling a plugin needs a gateway restart (Telegram/Discord reconnect in ~10 s), so it is not hot. |
 
 ## Memory (§18.3)
 
@@ -50,10 +50,12 @@ Environment: production VPS (Windows Server 2022), Hermes 8545feeb, app branch `
 | MEM-05 | PASS | Idempotent outbox keys and dedupe tests. |
 | MEM-06, MEM-07, MEM-17, MEM-23 | PARTIAL | Lifecycle/supersede/conflict handled by Engram topic keys and bridge lifecycle table (tests); live owner flows pending the Dashboard user id. |
 | MEM-08 | PASS | Outbox leases and SQLite transactions; concurrency tests. |
-| MEM-09 | PASS | Denied domains return no previews/counts (router and service tests). |
+| MEM-09 | PARTIAL | Denied domains return no previews (router/service tests); bot status counts are scoped and missing vs forbidden ids get the same denial after the final audit fixes (A-014/B-013). |
 | MEM-10 | PARTIAL | Engram RTB loopback-only (unreachable from the tailnet, F8 T1); writes are not token-protected, so bots with terminal/execute_code on the VPS could reach 127.0.0.1:7447 — recorded as an accepted risk; restricted profiles must not hold those toolsets (runbook). |
-| MEM-11, MEM-24 | PASS | Publication filter rejects secrets/private markers; content treated as data (filter tests; F7 safety rule for routines). |
-| MEM-12, MEM-13 | PASS | Store timeout/5xx keep items queued and publish once; disk-full rejected without escaping (F8 T2 fixtures). |
+| MEM-11 | PASS | Publication filter rejects secrets/private markers (filter tests). |
+| MEM-24 | NOT VERIFIED | No outcome test of a document with embedded instructions (tool calls/publications observed); the routine safety rule is a prompt prefix, not proof. |
+| MEM-12 | PASS | Store timeout/5xx keep items queued and publish once (F8 T2 fixtures). |
+| MEM-13 | NOT VERIFIED | A remote commit followed by a lost acknowledgement and a bridge restart is not simulated yet. |
 | MEM-14 | PASS | Required pinned `store_id`; mismatch blocks everything; never falls back to the historical store. |
 | MEM-15 | PASS (disabled) | Historical Engram (7437) is never opened; capability marked disabled, not approved. |
 | MEM-16 | PARTIAL | Rename/archive preserve profile data (F3); bridge provenance by home key; live pending. |
@@ -66,19 +68,24 @@ Environment: production VPS (Windows Server 2022), Hermes 8545feeb, app branch `
 
 | Item | Status | Evidence |
 | --- | --- | --- |
-| Negative auth/ACL | PASS | 401 without session on all probed admin/bridge routes; 403 for non-owner users (tests). |
-| Host/data separation | PASS | Engram RTB 7447 and Dashboard 9120 loopback-only; historical Engram untouched. |
+| Negative auth/ACL | PARTIAL | 401 without session on all probed admin/bridge routes; 403 for non-owner users (tests). Engram RTB itself has no auth for reads/writes on loopback (accepted risk below). |
+| Host/data separation | PARTIAL | Engram RTB 7447 and Dashboard 9120 loopback-only; historical Engram untouched. A local process on the VPS can still reach 7447 (accepted risk). |
 | App data/backup | PASS | `allowBackup` disabled in the manifest. |
-| Secrets in repo/history | PASS | History scan (no Docker) in the gate; 75 historical hits reviewed as fixtures. |
+| Secrets in repo/history | PARTIAL | History scan in the gate (fails on git errors after the final audit); 75 historical hits reviewed as fixtures. Evidence logs and built APKs are not scanned. |
 | Supply chain | PASS | Locked deps from pub.dev; SBOM step in the gate. |
 | Signed update | BLOCKED | Signing key pending. |
-| Fault simulation | PASS | F8 T2 fixtures (two real defects found and fixed). |
-| Offline restore | PASS | Every backup runs a restore drill into a temporary folder (0 mismatches). |
+| Fault simulation | PARTIAL | F8 T2 fixtures found and fixed two real defects; the disk-full case mocks enqueue rather than a real SQLite failure. |
+| Offline restore | PARTIAL | Each backup re-hashes its copy in a temporary folder; this proves the copy is self-consistent, not identical to the live source, and no full restore procedure is exercised. |
 | Health/regression with Telegram and RTB services | PASS | See PROD-01. |
 
-## Known accepted risks
+## Known accepted risks (need the owner's explicit sign-off)
 
-- Engram RTB writes rely on loopback isolation (no write token in Engram).
+- Engram RTB has no authentication for reads and writes; it relies on loopback isolation. Any process on the VPS
+  (including a bot with terminal/execute_code) can reach 127.0.0.1:7447 and bypass the bridge's ACL (MEM-10
+  exception). Mitigation: restricted profiles must not hold those toolsets.
+- The delegation policy file and plugin live under the same Windows account the bots run as; a profile with
+  file-write/terminal tools could tamper with them. Same mitigation.
+- Quota checks read a snapshot: two simultaneous delegations for the last slot can both pass.
 - Notification timing on the phone depends on Android/vendor limits; results are always recoverable.
 - Delegation policy covers model tools; CLI reassignment stays an owner path.
 

@@ -31,7 +31,8 @@ python tool/rtb/f2_dashboard_serve.py --check
 
 It prints JSON with the gateway PID and whether it is alive, each platform's state (Telegram and
 Discord should be `connected`), the Dashboard listeners (`loopback` only), the HTTPS probe (`401`
-without a session is correct) and Engram health (`200`). RTB-Flow is healthy when port 8000 is
+without a session is correct) and Engram RTB health on 127.0.0.1:7447 (`200`; the historical store on
+7437 is never contacted). RTB-Flow is healthy when port 8000 is
 listening: `netstat -ano | grep ":8000 .*LISTEN"`.
 
 ## Start or stop only RTB components
@@ -62,8 +63,12 @@ listening: `netstat -ano | grep ":8000 .*LISTEN"`.
 - Create bots in the app (Bots → New): a fresh profile with no copied memory, credentials or skills.
 - Delegation permissions: `%LOCALAPPDATA%\rtb-engram\orchestration.json` (who may delegate to whom,
   `max_active` per profile, `global_max_active`; `null` = no limit, `0` = blocked). The plugin reloads
-  it on the next delegation call; reinstall or re-run the F6 installer for new profiles
-  (`tool/rtb/f6_install_policy.py`, plan mode by default).
+  it on the next delegation call.
+- **After creating a bot, run the policy sync** so the new profile is policed (it gets the plugin and a
+  default-deny entry: it may delegate to nobody until you allow it; Hermes General's `*` covers it):
+  take a backup, then `python tool/rtb/f6_install_policy.py --apply <backup dir>` with the Hermes venv
+  Python, and restart the gateway. The sync keeps your existing `orchestration.json` entries (a copy is
+  saved once as `orchestration.json.before` in the backup). Until the sync runs, a new bot is not policed.
 - Shared-memory permissions: `%LOCALAPPDATA%\rtb-engram\bridge.json` (profiles, read/write domains,
   publication mode, `owner.dashboard_users`). Restart the gateway and Dashboard after editing it.
 - Recover memory: the app's Shared memory screen searches the collective store; native memories stay
@@ -79,16 +84,19 @@ python tool/rtb/hermes_backup.py <label>
 
 Creates `%USERPROFILE%\.rtb-backups\hermes-<label>-<UTC>` (owner-only ACL): every Hermes profile, SQLite
 through the online backup API (WAL-safe), Engram RTB under `extra/rtb-engram`, SHA-256 manifest, tool
-and Hermes versions; credentials are excluded and listed by path only. It then runs an offline restore
+and Hermes versions. `.env`, `auth.json` and token files are excluded and listed by path only; each
+profile's `config.yaml` IS included (it can hold provider settings), so treat backups as secret. It then runs an offline restore
 drill into a temporary folder (never the live path) and keeps the newest 10 backups (`--keep N`).
 Restoring is a manual, owner-approved step: stop the affected component, copy back only the needed
 files from the backup, restart and run the health check. Never overwrite the whole installation with an
-old backup.
+old backup. Retention never deletes a backup that also holds an installer's rollback payload
+(`f6-configs`, `dashboard-service`, `plugin-before-*`).
 
 ## Rollback of RTB changes
 
-- F6 policy: `python tool/rtb/f6_install_policy.py --rollback <backup dir>` (restores the six profile
-  configs and removes the plugin copies; keeps `orchestration.json`), then restart the gateway.
+- F6 policy: `python tool/rtb/f6_install_policy.py --rollback <backup dir>` (removes only the F6 keys
+  from the current profile configs — later edits are kept, a pre-rollback copy is saved — and removes
+  the plugin copies; keeps `orchestration.json`), then restart the gateway.
 - F5 bridge: remove `rtb_memory_bridge` from `plugins.enabled` in the default profile, unregister the
   `RTB_Engram` task if wanted (its data stays), restart the gateway and Dashboard.
 - F2 exposure: `tailscale serve --bg --https=443 --set-path=/ off`, or

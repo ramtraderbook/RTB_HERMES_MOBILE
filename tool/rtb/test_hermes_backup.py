@@ -178,6 +178,32 @@ class BackupTest(unittest.TestCase):
             finally:
                 con.close()
 
+    def test_retention_never_prunes_a_backup_holding_a_rollback_payload(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home, con = make_home(root)
+            dest = root / "bk"
+            try:
+                kept = []
+                for index in range(2):
+                    bdir, _, _, _ = hb.backup(home, dest, str(index))
+                    meta_path = bdir / "META.json"
+                    meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                    meta["utc"] = f"2000010{index + 1}T000000Z"
+                    meta_path.write_text(json.dumps(meta), encoding="utf-8")
+                    kept.append(bdir)
+                (kept[0] / "f6-configs").mkdir()
+                (kept[0] / "f6-configs" / "default.yaml").write_text("x")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    rc = hb.main(["new", "--home", str(home), "--dest", str(dest), "--keep", "1"])
+                self.assertEqual(rc, 0)
+                self.assertTrue(kept[0].exists())   # holds f6-configs
+                self.assertFalse(kept[1].exists())  # plain backup, pruned
+            finally:
+                con.close()
+
     def test_tool_version_recorded(self):
         with tempfile.TemporaryDirectory() as tmp:
             home, con = make_home(Path(tmp))
