@@ -31,7 +31,7 @@ No migrations, no `hermes update`, no Tailscale change, no change to memory, Eng
 | `rtbanalysis` | nobody | 2 |
 | `rtbtrading` | nobody | 1 |
 
-`global_max_active`: 8. `max_hops`: 4, matching Hermes' own `message_agent` hop guard.
+`global_max_active`: 8. No hop limit in the policy: the hook cannot see chain depth, and Hermes' native 4-hop guard covers `message_agent` only (Kanban hand-offs are bounded by the quotas).
 Only Hermes General can hand work to `rtbtrading`. `max_active` is the cap on active cards
 **assigned to** that profile; `null` means no limit and `0` blocks it.
 

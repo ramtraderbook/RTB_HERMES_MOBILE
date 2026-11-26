@@ -10,15 +10,15 @@ class ConfigError(ValueError):
 class PolicyConfig:
     profiles: dict
     global_max_active: int | None
-    max_hops: int
 
 def load(raw):
-    if not isinstance(raw, dict) or not {"profiles", "max_hops"} <= set(raw) or set(raw) - {"profiles", "global_max_active", "max_hops"}:
+    # No hop limit here: the hook sees no chain depth. Hermes' native 4-hop
+    # guard covers message_agent; an unknown key such as max_hops is rejected.
+    if not isinstance(raw, dict) or "profiles" not in raw or set(raw) - {"profiles", "global_max_active"}:
         raise ConfigError("Invalid configuration shape")
-    for key, minimum in (("global_max_active", 0), ("max_hops", 1)):
-        value = raw.get(key)
-        if (key == "max_hops" or value is not None) and (type(value) is not int or value < minimum):
-            raise ConfigError("Invalid limit")
+    value = raw.get("global_max_active")
+    if value is not None and (type(value) is not int or value < 0):
+        raise ConfigError("Invalid limit")
     profiles = raw["profiles"]
     if not isinstance(profiles, dict) or not profiles:
         raise ConfigError("Invalid profiles")
@@ -40,7 +40,7 @@ def load(raw):
             raise ConfigError("Invalid delegates")
         if profile.get("max_active") is not None and (type(profile["max_active"]) is not int or profile["max_active"] < 0):
             raise ConfigError("Invalid profile limit")
-    return PolicyConfig({name.lower(): {**profile, "home_key": os.path.normcase(profile["home_key"]), "max_active": profile.get("max_active"), "delegates_to": [delegate.lower() for delegate in profile["delegates_to"]]} for name, profile in profiles.items()}, raw.get("global_max_active"), raw["max_hops"])
+    return PolicyConfig({name.lower(): {**profile, "home_key": os.path.normcase(profile["home_key"]), "max_active": profile.get("max_active"), "delegates_to": [delegate.lower() for delegate in profile["delegates_to"]]} for name, profile in profiles.items()}, raw.get("global_max_active"))
 
 def default_config_path(env):
     env = env or {}

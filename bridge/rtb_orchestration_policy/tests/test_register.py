@@ -17,7 +17,7 @@ class RegisterTests(unittest.TestCase):
         self.addCleanup(self.temp.cleanup)
         path = os.path.join(self.temp.name, 'policy.json')
         with open(path, 'w') as f:
-            json.dump({'profiles': {'a': {'home_key': 'home-a', 'delegates_to': ['b'], 'max_active': 3}, 'b': {'home_key': 'home-b', 'delegates_to': [], 'max_active': 3}, 'c': {'home_key': 'home-c', 'delegates_to': [], 'max_active': 3}}, 'global_max_active': 10, 'max_hops': 4}, f)
+            json.dump({'profiles': {'a': {'home_key': 'home-a', 'delegates_to': ['b'], 'max_active': 3}, 'b': {'home_key': 'home-b', 'delegates_to': [], 'max_active': 3}, 'c': {'home_key': 'home-c', 'delegates_to': [], 'max_active': 3}}, 'global_max_active': 10}, f)
         self.env = {'RTB_ORCH_POLICY_CONFIG': path}
 
     def hook(self, home='home-a', counter=lambda board=None: ({}, 0), resolver=None):

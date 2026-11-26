@@ -4,14 +4,14 @@ import unittest
 from config import load, ConfigError, default_config_path
 
 def sample():
-    return {"profiles": {"a": {"home_key": "ha", "delegates_to": ["b"], "max_active": 1}, "b": {"home_key": "hb", "delegates_to": [], "max_active": 2}}, "global_max_active": 3, "max_hops": 1}
+    return {"profiles": {"a": {"home_key": "ha", "delegates_to": ["b"], "max_active": 1}, "b": {"home_key": "hb", "delegates_to": [], "max_active": 2}}, "global_max_active": 3}
 
 class ConfigTests(unittest.TestCase):
     def test_valid(self):
         self.assertEqual(load(sample()).global_max_active, 3)
 
     def test_invalid(self):
-        for path, value in [(("extra",), 1), (("global_max_active",), -1), (("global_max_active",), True), (("max_hops",), 0), (("profiles",), {}), (("profiles","a","home_key"), ""), (("profiles","a","delegates_to"), [1]), (("profiles","a","max_active"), -1), (("profiles","a","extra"), 1)]:
+        for path, value in [(("extra",), 1), (("global_max_active",), -1), (("global_max_active",), True), (("max_hops",), 0), (("max_hops",), 4), (("profiles",), {}), (("profiles","a","home_key"), ""), (("profiles","a","delegates_to"), [1]), (("profiles","a","max_active"), -1), (("profiles","a","extra"), 1)]:
             raw = sample()
             node = raw
             for key in path[:-1]: node = node[key]

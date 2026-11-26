@@ -29,7 +29,7 @@ MAP = {
     "rtbanalysis": ([], 2),
     "rtbtrading": ([], 1),
 }
-GLOBAL_MAX, MAX_HOPS, PER_PROFILE_KANBAN = 8, 4, 4
+GLOBAL_MAX, PER_PROFILE_KANBAN = 8, 4
 
 
 def profile_home(hermes_root, name):
@@ -54,7 +54,7 @@ def build_policy(hermes_root, home_key):
         if not k:
             raise SystemExit(f"empty home key for {name}")
         profiles[name] = {"home_key": k, "delegates_to": to, "max_active": cap}
-    raw = {"profiles": profiles, "global_max_active": GLOBAL_MAX, "max_hops": MAX_HOPS}
+    raw = {"profiles": profiles, "global_max_active": GLOBAL_MAX}
     sys.path.insert(0, str(SRC.parent))
     from rtb_orchestration_policy.config import load  # validates, fail closed
     load(raw)
