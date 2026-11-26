@@ -40,6 +40,17 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(hook('message_agent', {'target': 'b'}), {'action': 'block', 'message': 'Delegation refused: quota'})
         self.assertIsNone(self.hook()('message_agent', {'target': 'b'}))
 
+    def test_fanout_projection_and_deduplication(self):
+        with open(self.env['RTB_ORCH_POLICY_CONFIG']) as f:
+            raw = json.load(f)
+        raw['profiles']['a']['delegates_to'] = ['b', 'c']
+        raw['global_max_active'] = 2
+        with open(self.env['RTB_ORCH_POLICY_CONFIG'], 'w') as f:
+            json.dump(raw, f)
+        hook = self.hook(counter=lambda: ({}, 1))
+        self.assertEqual(hook('message_agent', {'target': 'b,c'}), {'action': 'block', 'message': 'Delegation refused: quota'})
+        self.assertIsNone(hook('message_agent', {'target': 'b,B'}))
+
     def test_denied(self):
         self.assertEqual(self.hook()('message_agent', {'target': 'c'})['action'], 'block')
 

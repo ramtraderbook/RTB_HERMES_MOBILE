@@ -57,11 +57,17 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None):
                     raise ValueError('quota unavailable') from exc
             else:
                 counts, total = {}, 0
+            seen = set()
             for raw in targets:
                 target = resolve_target(raw, policy.config.profiles, {})
+                if target in seen:
+                    continue
                 decision = policy.authorize(caller, target, counts, total)
                 if not decision.allowed:
                     raise ValueError(decision.reason)
+                seen.add(target)
+                counts[target] = counts.get(target, 0) + 1
+                total += 1
         except Exception as exc:
             logger.warning('Delegation refused: %s', exc)
             return {'action': 'block', 'message': 'Delegation refused: ' + str(exc)}
