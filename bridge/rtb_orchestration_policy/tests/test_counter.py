@@ -10,6 +10,36 @@ from tests.test_config import sample
 
 
 class CounterTests(unittest.TestCase):
+    def test_multiboard_counts_and_existing_error(self):
+        import sys
+        import types
+        from pathlib import Path
+        from unittest.mock import patch
+        from kanban_counter import active_counts
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            boards = root / 'kanban' / 'boards'
+            (boards / 'team').mkdir(parents=True)
+            def dbpath(board):
+                return root / 'kanban.db' if not board or board == 'default' else boards / board / 'kanban.db'
+            for board, assignee, status in [('default', 'b', 'blocked'), ('team', 'c', 'triage')]:
+                with closing(sqlite3.connect(dbpath(board))) as conn:
+                    conn.execute('CREATE TABLE tasks (assignee TEXT, status TEXT)')
+                    conn.execute('INSERT INTO tasks VALUES (?, ?)', (assignee, status))
+                    conn.commit()
+            module = types.ModuleType('hermes_cli.kanban_db')
+            module.kanban_db_path = dbpath
+            module.boards_root = lambda: boards
+            package = types.ModuleType('hermes_cli'); package.__path__ = []
+            with patch.dict(sys.modules, {'hermes_cli': package, 'hermes_cli.kanban_db': module}):
+                self.assertEqual(active_counts('team'), ({'b': 1, 'c': 1}, 2))
+                self.assertEqual(active_counts('new'), ({'b': 1, 'c': 1}, 2))
+                self.assertFalse(dbpath('new').exists())
+                (boards / 'bad').mkdir()
+                dbpath('bad').write_text('invalid')
+                with self.assertRaises(sqlite3.DatabaseError):
+                    active_counts('team')
+
     def test_nullable_and_zero(self):
         raw = sample()
         del raw['global_max_active']
@@ -34,7 +64,6 @@ class CounterTests(unittest.TestCase):
                     conn.execute('INSERT INTO tasks VALUES (?, ?, ?, ?, ?)', (str(i), 'title', 'b', status, 1))
                 conn.execute("INSERT INTO tasks VALUES ('x', 'title', NULL, 'ready', 1)")
                 conn.commit()
-            self.assertEqual(count_path(path), ({'b': 4}, 5))
-            with self.assertRaises(sqlite3.OperationalError):
-                count_path(os.path.join(directory, 'missing.db'))
+            self.assertEqual(count_path(path), ({'b': 6}, 7))
+            self.assertEqual(count_path(os.path.join(directory, 'missing.db')), ({}, 0))
             self.assertFalse(os.path.exists(os.path.join(directory, 'missing.db')))

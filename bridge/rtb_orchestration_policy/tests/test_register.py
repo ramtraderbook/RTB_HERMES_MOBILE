@@ -20,7 +20,7 @@ class RegisterTests(unittest.TestCase):
             json.dump({'profiles': {'a': {'home_key': 'home-a', 'delegates_to': ['b'], 'max_active': 3}, 'b': {'home_key': 'home-b', 'delegates_to': [], 'max_active': 3}, 'c': {'home_key': 'home-c', 'delegates_to': [], 'max_active': 3}}, 'global_max_active': 10, 'max_hops': 4}, f)
         self.env = {'RTB_ORCH_POLICY_CONFIG': path}
 
-    def hook(self, home='home-a', counter=lambda: ({}, 0), resolver=None):
+    def hook(self, home='home-a', counter=lambda board=None: ({}, 0), resolver=None):
         ctx = Context()
         register(ctx, home_key_resolver=lambda: home, env=self.env, active_counter=counter, hermes_resolver=resolver)
         return ctx.hook
@@ -78,7 +78,7 @@ class RegisterTests(unittest.TestCase):
         self.assertIsNone(hook('delegate_task', {'tasks': [{'profile': 'b'}, {'goal': 'own'}]}))
 
     def test_delegate_route_quota(self):
-        hook = self.hook(counter=lambda: ({'b': 3}, 3))
+        hook = self.hook(counter=lambda board=None: ({'b': 3}, 3))
         self.assertEqual(hook('delegate_task', {'tasks': [{'profile': 'b'}]}),
                          {'action': 'block', 'message': 'Delegation refused: quota'})
 
@@ -86,20 +86,20 @@ class RegisterTests(unittest.TestCase):
         calls = []
         ctx = Context()
         register(ctx, home_key_resolver=lambda: 'home-a', env=self.env,
-                 active_counter=lambda: ({}, 0), task_assignee_lookup=lambda task, board: calls.append((task, board)) or 'B')
+                 active_counter=lambda board=None: ({}, 0), task_assignee_lookup=lambda task, board: calls.append((task, board)) or 'B')
         self.assertIsNone(ctx.hook('kanban_unblock', {'task_id': 't1', 'board': 'team'}))
         self.assertEqual(calls, [('t1', 'team')])
         self.assertIsNone(ctx.hook('kanban_request_review', {'reviewer': 'B'}))
         self.assertEqual(ctx.hook('kanban_request_review', {'reviewer': 'c'})['action'], 'block')
         ctx2 = Context()
         register(ctx2, home_key_resolver=lambda: 'home-a', env=self.env,
-                 active_counter=lambda: ({'b': 3}, 3), task_assignee_lookup=lambda task, board: 'b')
+                 active_counter=lambda board=None: ({'b': 3}, 3), task_assignee_lookup=lambda task, board: 'b')
         self.assertEqual(ctx2.hook('kanban_unblock', {'task_id': 't1'})['message'], 'Delegation refused: quota')
         self.assertEqual(ctx2.hook('kanban_request_review', {'reviewer': 'b'})['message'], 'Delegation refused: quota')
         ctx3 = Context()
         def broken(task, board):
             raise RuntimeError('lookup failure')
-        register(ctx3, home_key_resolver=lambda: 'home-a', env=self.env, active_counter=lambda: ({}, 0), task_assignee_lookup=broken)
+        register(ctx3, home_key_resolver=lambda: 'home-a', env=self.env, active_counter=lambda board=None: ({}, 0), task_assignee_lookup=broken)
         self.assertEqual(ctx3.hook('kanban_unblock', {'task_id': 't1'})['action'], 'block')
 
     def test_review_without_reviewer(self):
@@ -141,7 +141,7 @@ class RegisterTests(unittest.TestCase):
         raw['profiles']['A']['delegates_to'] = ['B']
         with open(self.env['RTB_ORCH_POLICY_CONFIG'], 'w') as f:
             json.dump(raw, f)
-        hook = self.hook(counter=lambda: ({'b': 3}, 3))
+        hook = self.hook(counter=lambda board=None: ({'b': 3}, 3))
         self.assertEqual(hook('message_agent', {'target': 'b'}), {'action': 'block', 'message': 'Delegation refused: quota'})
         self.assertIsNone(self.hook()('message_agent', {'target': 'b'}))
 
@@ -152,7 +152,7 @@ class RegisterTests(unittest.TestCase):
         raw['global_max_active'] = 2
         with open(self.env['RTB_ORCH_POLICY_CONFIG'], 'w') as f:
             json.dump(raw, f)
-        hook = self.hook(counter=lambda: ({}, 1), resolver=lambda raw: [('local', x.lower()) for x in raw.split(',')])
+        hook = self.hook(counter=lambda board=None: ({}, 1), resolver=lambda raw: [('local', x.lower()) for x in raw.split(',')])
         self.assertEqual(hook('message_agent', {'target': 'b,c'}), {'action': 'block', 'message': 'Delegation refused: quota'})
         self.assertIsNone(hook('message_agent', {'target': 'b,B'}))
 
@@ -169,7 +169,7 @@ class RegisterTests(unittest.TestCase):
         self.assertIsNone(self.hook()('read_file', {}))
 
     def test_counter_exception(self):
-        def broken():
+        def broken(board=None):
             raise RuntimeError('broken')
         hook = self.hook(counter=broken)
         self.assertEqual(hook('message_agent', {'target': 'b'}), {'action': 'block', 'message': 'Delegation refused: quota unavailable'})
@@ -183,6 +183,6 @@ class RegisterTests(unittest.TestCase):
             profile['max_active'] = None
         with open(self.env['RTB_ORCH_POLICY_CONFIG'], 'w') as f:
             json.dump(raw, f)
-        def broken():
+        def broken(board=None):
             raise RuntimeError('must not be called')
         self.assertIsNone(self.hook(counter=broken)('message_agent', {'target': 'b'}))

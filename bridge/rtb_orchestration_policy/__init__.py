@@ -68,7 +68,7 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
             limits_configured = policy.config.global_max_active is not None or any(p['max_active'] is not None for p in policy.config.profiles.values())
             if limits_configured:
                 try:
-                    counts, total = counter()
+                    counts, total = counter(args.get('board'))
                     normalized = {}
                     for name, count in counts.items():
                         key = name.lower()

@@ -1,7 +1,10 @@
-"""Read current-board queued and running cards without modifying Kanban.
+"""Count active Kanban cards read-only across every existing board.
 
-Only todo, scheduled, ready and running represent active commitments. Triage,
-blocked, review, done and archived are excluded.
+todo, scheduled, ready, running, blocked and triage occupy a profile's quota
+(blocked/triage cards can be unblocked later without a new create). review,
+done and archived do not. A board whose database does not exist yet counts as
+zero and is never created; an error on an existing database propagates so the
+hook denies with "quota unavailable".
 """
 import sqlite3
 from contextlib import closing
@@ -9,9 +12,12 @@ from pathlib import Path
 
 
 def count_path(path):
-    uri = Path(path).resolve().as_uri() + '?mode=ro'
+    path = Path(path)
+    if not path.exists():
+        return {}, 0
+    uri = path.resolve().as_uri() + '?mode=ro'
     with closing(sqlite3.connect(uri, uri=True)) as conn:
-        rows = conn.execute("SELECT assignee, COUNT(*) FROM tasks WHERE status IN ('ready', 'running', 'scheduled', 'todo') GROUP BY assignee").fetchall()
+        rows = conn.execute("SELECT assignee, COUNT(*) FROM tasks WHERE status IN ('ready', 'running', 'scheduled', 'todo', 'blocked', 'triage') GROUP BY assignee").fetchall()
     return {assignee: count for assignee, count in rows if assignee is not None}, sum(count for _, count in rows)
 
 
@@ -27,6 +33,17 @@ def task_assignee(task_id, board):
     return row[0]
 
 
-def active_counts():
-    from hermes_cli.kanban_db import kanban_db_path
-    return count_path(kanban_db_path())
+def active_counts(board=None):
+    """Per-profile and global counts summed over all boards (board is the write target)."""
+    from hermes_cli.kanban_db import boards_root, kanban_db_path
+    paths = {Path(kanban_db_path('default')), Path(kanban_db_path(board or 'default'))}
+    root = Path(boards_root())
+    if root.exists():
+        paths.update(child / 'kanban.db' for child in root.iterdir() if child.is_dir())
+    per_profile, total = {}, 0
+    for path in paths:
+        counts, subtotal = count_path(path)
+        total += subtotal
+        for name, n in counts.items():
+            per_profile[name] = per_profile.get(name, 0) + n
+    return per_profile, total
