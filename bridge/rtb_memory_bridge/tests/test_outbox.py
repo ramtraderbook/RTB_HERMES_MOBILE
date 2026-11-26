@@ -61,6 +61,21 @@ class OutboxTests(unittest.TestCase):
         finally:
             db.close()
 
+    def test_lifecycle_persistence_and_atomic_audit(self):
+        import sqlite3
+        self.box.set_lifecycle(42, 'archived', 'alice', 'note')
+        self.assertEqual({42: 'archived'}, Outbox(self.path).lifecycle([42]))
+        db = sqlite3.connect(self.path)
+        try:
+            self.assertEqual(db.execute('SELECT observation_id, action, actor, note FROM lifecycle_audit').fetchall(), [(42, 'archived', 'alice', 'note')])
+            db.execute("CREATE TRIGGER fail_audit BEFORE INSERT ON lifecycle_audit BEGIN SELECT RAISE(ABORT, 'failure'); END")
+            db.commit()
+        finally:
+            db.close()
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.box.set_lifecycle(42, 'disputed', 'alice', 'note')
+        self.assertEqual({42: 'archived'}, self.box.lifecycle([42]))
+
     def test_limits(self):
         box = Outbox(str(Path(self.tmp.name) / 'limits.db'), max_items=1, max_item_bytes=200)
         box.enqueue('a', 'p', 'd', 't', 'c', {})

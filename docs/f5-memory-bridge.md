@@ -33,6 +33,14 @@ Status: design for review. No production change. Spec: RTB-HERMES-MOBILE-MASTER-
 
 All bridge tests run against a **temporary Engram**: a fresh temp data directory, a free loopback port and a random token, started and stopped by the test harness. No real or private data in fixtures. The historical store and port 7437 are never touched by tests.
 
+## State after Judgment Day F5 round 1 (K1-K12)
+
+- One shared operational database `bridge-state.sqlite` next to `bridge.json` (WAL, busy timeout): outbox for all profiles (atomic 60 s leases, quota excludes published rows), lifecycle state of observations (archived, disputed, corrected, deletion_requested) and an audit table written in the same transaction.
+- `store_id` is required; the bridge never accepts an unpinned store. Store URL only `http://127.0.0.1:<port>`; the token comes from an owner-only file (`token_file`) or an environment variable.
+- Provenance is one JSON line (`rtb-provenance:`); the model's source is a filtered `claimed_source` (secret filter, 256 bytes).
+- Dashboard routes require the session user to be listed in `owner.dashboard_users` (403 otherwise); the service cache retries failures and reloads a changed config.
+- Status and search reconcile pending items after the store comes back.
+
 ## Production (separate, owner-approved batch: `docs/f5-change-batch.md`)
 
 - Choose the Engram RTB data directory, port and token location; create the service the same way as existing services; §19 backup first; rollback = stop the RTB Engram service and disable the plugin on the profiles (historical store untouched).

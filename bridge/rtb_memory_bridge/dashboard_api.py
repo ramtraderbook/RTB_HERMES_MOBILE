@@ -1,11 +1,22 @@
 """Framework-independent dashboard operations for the owner profile."""
 import json
-from pathlib import Path
 
 try:
     from .service import UNAVAILABLE
+    from .publication_filter import check
 except ImportError:
     from service import UNAVAILABLE
+    from publication_filter import check
+
+
+def _id(value):
+    if isinstance(value, bool) or not (isinstance(value, int) or isinstance(value, str) and value.isascii() and value.isdigit()):
+        return None
+    try:
+        number = int(value)
+        return number if 0 < number <= 9223372036854775807 else None
+    except ValueError:
+        return None
 
 
 def _owner(service):
@@ -26,14 +37,18 @@ def owner_status(service):
     return result
 
 
-def owner_search(service, query, domain, limit):
+def owner_search(service, query, domain, limit, include_archived=False):
     if not _owner(service):
         return _denied()
     result = dict(service.search('owner', {'query': query, 'domain': domain, 'limit': limit}))
     if 'results' in result:
         hits = []
+        states = service.outbox.lifecycle([value for hit in result['results'] if (value := _id(hit.get('id'))) is not None])
         for hit in result['results']:
             hit = dict(hit)
+            hit['lifecycle'] = states.get(_id(hit.get('id')))
+            if hit['lifecycle'] == 'archived' and not include_archived:
+                continue
             parts = str(hit.get('topic_key') or '').split('/')
             hit['domain'] = parts[1] if len(parts) == 3 and parts[0] == 'rtb' else None
             hits.append(hit)
@@ -46,7 +61,11 @@ def owner_get(service, id):
         return _denied()
     result = dict(service.get('owner', {'id': id}))
     if result.get('status') == 'ok':
-        content = result.get('observation', {}).get('content') or ''
+        observation = dict(result.get('observation', {}))
+        observation_id = _id(observation.get('id'))
+        observation['lifecycle'] = service.outbox.lifecycle([observation_id]).get(observation_id) if observation_id is not None else None
+        result['observation'] = observation
+        content = observation.get('content') or ''
         provenance = {}
         lines = [line for line in content.splitlines() if line.startswith('rtb-provenance: ')]
         if lines:
@@ -66,8 +85,17 @@ def owner_request(service, config, id, action, actor, confirm, note):
             or action not in ('archive', 'dispute', 'correct', 'request_deletion')
             or (action in ('archive', 'request_deletion') and confirm is not True)):
         return _denied()
-    entry = {'time': service.clock(), 'actor': actor, 'action': action, 'id': id, 'note': note}
-    path = Path(service.outbox.db_path).with_suffix('.audit.jsonl')
-    with path.open('a', encoding='utf-8') as file:
-        file.write(json.dumps(entry, ensure_ascii=False) + '\n')
+    observation_id = _id(id)
+    if observation_id is None:
+        return {'status': 'denied', 'reasons': ['invalid id']}
+    if not isinstance(note, str):
+        return {'status': 'denied', 'reasons': ['invalid note']}
+    try:
+        result = check('', note, max_bytes=1000)
+    except UnicodeEncodeError:
+        return {'status': 'denied', 'reasons': ['invalid note']}
+    if not result.ok:
+        return {'status': 'denied', 'reasons': result.reasons}
+    state = {'archive': 'archived', 'dispute': 'disputed', 'correct': 'corrected', 'request_deletion': 'deletion_requested'}[action]
+    service.outbox.set_lifecycle(observation_id, state, actor, note)
     return {'status': 'queued'}

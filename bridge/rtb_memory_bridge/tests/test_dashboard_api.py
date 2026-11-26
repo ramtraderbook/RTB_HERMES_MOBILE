@@ -39,13 +39,25 @@ class DashboardTests(unittest.TestCase):
     def test_requests_are_authorized_confirmed_and_audited(self):
         for action, actor, confirm in [('archive', 'alice', False), ('request_deletion', 'alice', False), ('archive', '', True), ('correct', 'mallory', True), ('unknown', 'alice', True)]:
             self.assertEqual(api.owner_request(self.service, self.config, '42', action, actor, confirm, 'note')['status'], 'denied')
-        self.assertEqual(list(Path(self.tmp.name).iterdir()), [])
-        self.assertEqual(api.owner_request(self.service, SimpleNamespace(dashboard_users=[]), '42', 'correct', 'alice', True, 'note')['status'], 'denied')
-        self.assertEqual(api.owner_request(self.service, self.config, '42', 'archive', 'alice', True, 'note')['status'], 'queued')
-        files = list(Path(self.tmp.name).glob('*.jsonl'))
-        self.assertEqual(len(files), 1)
-        record = json.loads(files[0].read_text(encoding='utf-8'))
-        self.assertEqual(record, {'time': 123, 'actor': 'alice', 'action': 'archive', 'id': '42', 'note': 'note'})
+        note = 'A sufficiently detailed safe note.'
+        for value in (0, -1, True, 'x', '١', 1.5):
+            self.assertEqual(api.owner_request(self.service, self.config, value, 'correct', 'alice', True, note)['status'], 'denied')
+        for bad in ('é' * 501, 'token=secretvalue and sufficient text', '', None):
+            result = api.owner_request(self.service, self.config, 42, 'correct', 'alice', True, bad)
+            self.assertEqual(result['status'], 'denied')
+            self.assertNotIn('secretvalue', str(result))
+        self.assertEqual(self.service.outbox.lifecycle([42]), {})
+        for action, state in [('archive', 'archived'), ('dispute', 'disputed'), ('correct', 'corrected'), ('request_deletion', 'deletion_requested')]:
+            self.assertEqual(api.owner_request(self.service, self.config, '42', action, 'alice', True, note)['status'], 'queued')
+            self.assertEqual(self.service.outbox.lifecycle([42]), {42: state})
+        self.assertFalse(list(Path(self.tmp.name).glob('*.jsonl')))
+
+    def test_archived_search_and_get(self):
+        self.service.outbox.set_lifecycle(42, 'archived', 'alice', 'note')
+        self.assertEqual(api.owner_search(self.service, 'hello', 'shared', 5)['results'], [])
+        hit = api.owner_search(self.service, 'hello', 'shared', 5, include_archived=True)['results'][0]
+        self.assertEqual(hit['lifecycle'], 'archived')
+        self.assertEqual(api.owner_get(self.service, '42')['observation']['lifecycle'], 'archived')
 
 
 class DashboardRoundTripTests(unittest.TestCase):
@@ -71,7 +83,7 @@ class DashboardRoundTripTests(unittest.TestCase):
 class Stub:
     def __init__(self, path):
         self.config = SimpleNamespace(profiles={'owner': {'read_domains': ['*']}})
-        self.outbox = SimpleNamespace(db_path=str(path))
+        self.outbox = Outbox(str(path), clock=lambda: 123)
         self.clock = lambda: 123
 
     def status(self, principal):
@@ -80,7 +92,7 @@ class Stub:
 
     def search(self, principal, args):
         assert principal == 'owner' and args == {'query': 'hello', 'domain': 'shared', 'limit': 5}
-        return {'status': 'ok', 'results': [{'topic_key': 'rtb/shared/key'}]}
+        return {'status': 'ok', 'results': [{'id': '42', 'topic_key': 'rtb/shared/key'}]}
 
     def get(self, principal, args):
         assert principal == 'owner' and args == {'id': '42'}

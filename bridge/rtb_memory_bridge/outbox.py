@@ -31,6 +31,11 @@ class Outbox:
                 idempotency_key TEXT PRIMARY KEY, profile TEXT, domain TEXT,
                 title TEXT, content TEXT, provenance TEXT, state TEXT,
                 attempts INTEGER, next_attempt REAL, remote_id TEXT, error TEXT)''')
+            db.execute('''CREATE TABLE IF NOT EXISTS lifecycle (
+                observation_id INTEGER PRIMARY KEY, state TEXT NOT NULL CHECK(state IN ('archived','disputed','corrected','deletion_requested')),
+                note TEXT, actor TEXT, updated REAL)''')
+            db.execute('''CREATE TABLE IF NOT EXISTS lifecycle_audit (
+                id INTEGER PRIMARY KEY, observation_id INTEGER, action TEXT, actor TEXT, note TEXT, time REAL)''')
             db.execute('BEGIN IMMEDIATE')
             columns = {row['name'] for row in db.execute('PRAGMA table_info(outbox)')}
             for name, kind in [('lease_owner', 'TEXT'), ('lease_until', 'REAL')]:
@@ -55,6 +60,20 @@ class Outbox:
                 yield db
         finally:
             db.close()
+
+    def set_lifecycle(self, id, state, actor, note):
+        with self._connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            now = self.clock()
+            db.execute('INSERT INTO lifecycle VALUES (?, ?, ?, ?, ?) ON CONFLICT(observation_id) DO UPDATE SET state=excluded.state, note=excluded.note, actor=excluded.actor, updated=excluded.updated', (id, state, note, actor, now))
+            db.execute('INSERT INTO lifecycle_audit (observation_id, action, actor, note, time) VALUES (?, ?, ?, ?, ?)', (id, state, actor, note, now))
+
+    def lifecycle(self, ids):
+        ids = list(ids)
+        if not ids:
+            return {}
+        with self._connect() as db:
+            return {row['observation_id']: row['state'] for row in db.execute('SELECT observation_id, state FROM lifecycle WHERE observation_id IN (' + ','.join('?' for _ in ids) + ')', ids)}
 
     def enqueue(self, idempotency_key, profile, domain, title, content, provenance, *, review=False):
         payload = json.dumps([idempotency_key, profile, domain, title, content, provenance], ensure_ascii=False)
