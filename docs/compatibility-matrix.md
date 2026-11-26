@@ -39,10 +39,10 @@ The table above supplies `desktop/cli`, `native_api`, `console` and limitations;
 | Sessions/history/stream/resume; cancel/interrupt/receipt; approvals | F3: `test/f3/chat/s12_chat_authority_test.dart` | Individual cancellation and approval paths still need live checks. |
 | Bot-to-bot / mentions; rooms; large teams >6; Kanban | F6: `1b3a275`, `5b47317`, `test/f6/logical_teams_test.dart` | Large teams are not native rooms; live relay and Kanban pending. |
 | Model selection; tools/toolsets/MCP/skills admin | F3: `test/f3/bots/capability_editor_test.dart` | Provider and effective authorization need live checks. |
-| Cron/routines | F7: `bb50344`, `c13bc24`, `test/f7/cron_timezone_test.dart`, `test/f7/cron_create_dedupe_test.dart` | Live runs and recovery pending. |
-| Files/attachments; voice | F7 planned parity checks | No F7 completion evidence asserted; live checks pending. |
+| Cron/routines | F7: `bb50344` timezone, `c13bc24` create dedupe, `a5f9f32`/`6a2071c` Recent results, `71d027e` safety note; `test/f7/cron_timezone_test.dart`, `test/f7/cron_create_dedupe_test.dart`, `test/f7/recent_results_test.dart`, `test/f7/cron_safety_note_test.dart`, `test/cron_owner_profile_test.dart` | Live runs on the device pending the owner's phone test. |
+| Files/attachments; voice | F7 T4: existing behaviour verified in code and tests (see the F7 section below) | Voice and live device checks pending the owner's phone test. |
 | Native memory; Engram collective memory; historical Engram technical recall | F5: `3024751`, `test/f5/memory_bridge_client_test.dart` | Historical recall remains disabled; bridge permissions and live behavior need verification. |
-| Notifications | F7 planned background recovery check | No instant delivery guarantee; results inbox recovery unverified. |
+| Notifications | F7: `9e22475` per-bot silence and quiet hours, Recent results inbox for recovery on reopen | No instant delivery guarantee after force-stop or vendor battery limits; live device check pending. |
 | SSH terminal (optional admin); API server 8642 | F0–F2 baseline, no row-specific RTB test identified | Optional SSH and separate API server are not established as live-verified. |
 | Server update/apply | F1: `e759a59` | Apply remains disabled by decision. |
 

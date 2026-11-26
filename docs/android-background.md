@@ -2,7 +2,7 @@
 
 Routines and agent runs execute on the VPS, not on Android, so backgrounding, closing or force-stopping the app does not itself stop server work. Results depend on the VPS and its persistence remaining available. Reconnect to retrieve server-side results; live-device recovery is pending the owner's phone test.
 
-The minimum guarantee is that results persist on the VPS and are visible on reopening: every routine run is stored by Hermes cron (run history read through `GET /api/cron/jobs/{id}/runs`, `lib/core/services/cron_runs_client.dart`) and delivered to its session or channel; the **Recent results** inbox (F7 T7) lists the latest runs of every routine across profiles, newest first. `lib/core/screens/activity_screen.dart` is the Dashboard log viewer, not this inbox.
+The minimum guarantee is that results persist on the VPS and are visible on reopening: every routine run is stored by Hermes cron (run history read by `CronRepository.listRuns` and the cross-profile job list by `CronRepository.listJobsForScope`, `lib/core/services/cron_repository.dart`) and delivered to its session or channel; the **Recent results** inbox (`lib/core/screens/recent_results_screen.dart`, F7 T7) lists the latest runs of every routine across profiles, newest first. `lib/core/screens/activity_screen.dart` is the Dashboard log viewer, not this inbox.
 
 ## Notifications
 

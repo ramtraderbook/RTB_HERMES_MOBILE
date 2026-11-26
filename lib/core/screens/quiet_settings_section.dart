@@ -42,6 +42,7 @@ class _QuietSettingsSectionState extends State<QuietSettingsSection> {
       startMinute: start ? m : _policy.quietStartMinute,
       endMinute: start ? _policy.quietEndMinute : m,
     );
+    if (!mounted) return;
     setState(() {});
   }
 
@@ -49,6 +50,7 @@ class _QuietSettingsSectionState extends State<QuietSettingsSection> {
     final name = _bot.text.trim();
     if (name.isEmpty) return;
     await _policy.setProfileMuted(name, true);
+    if (!mounted) return;
     _bot.clear();
     setState(() {});
   }
@@ -74,6 +76,7 @@ class _QuietSettingsSectionState extends State<QuietSettingsSection> {
               startMinute: _policy.quietStartMinute,
               endMinute: _policy.quietEndMinute,
             );
+            if (!mounted) return;
             setState(() {});
           },
         ),
@@ -102,6 +105,7 @@ class _QuietSettingsSectionState extends State<QuietSettingsSection> {
               icon: const Icon(Icons.notifications_active_outlined),
               onPressed: () async {
                 await _policy.setProfileMuted(name, false);
+                if (!mounted) return;
                 setState(() {});
               },
             ),
