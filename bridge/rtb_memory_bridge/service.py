@@ -6,8 +6,12 @@ Hermes registration context; tool arguments can never change it.
 import hashlib
 import time
 
-import publication_filter
-from engram_client import StoreIdentityError
+try:  # package import (Hermes)
+    from . import publication_filter
+    from .engram_client import StoreIdentityError
+except ImportError:  # plugin directory on sys.path (unit tests)
+    import publication_filter
+    from engram_client import StoreIdentityError
 
 UNAVAILABLE = "memoria compartida temporalmente no disponible"
 PROJECT = "rtb"
