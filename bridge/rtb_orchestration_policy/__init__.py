@@ -6,18 +6,18 @@ import os
 try:
     from .config import default_config_path, load
     from .policy import Policy, resolve_target
-    from .kanban_counter import active_counts
+    from .kanban_counter import active_counts, task_assignee
     from .targets import resolve_message_targets
 except ImportError:
     from config import default_config_path, load
     from policy import Policy, resolve_target
-    from kanban_counter import active_counts
+    from kanban_counter import active_counts, task_assignee
     from targets import resolve_message_targets
 
 logger = logging.getLogger(__name__)
 
 
-def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, hermes_resolver=None):
+def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, hermes_resolver=None, task_assignee_lookup=None):
     caller = None
     policy = None
     try:
@@ -35,7 +35,7 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
     counter = active_counter if active_counter is not None else active_counts
 
     def hook(tool_name, args, **kwargs):
-        if tool_name not in ('message_agent', 'kanban_create', 'delegate_task'):
+        if tool_name not in ('message_agent', 'kanban_create', 'delegate_task', 'kanban_unblock', 'kanban_request_review'):
             return None
         try:
             if policy is None or caller is None:
@@ -46,6 +46,13 @@ def register(ctx, *, home_key_resolver=None, env=None, active_counter=None, herm
                     return None
             elif tool_name == 'kanban_create':
                 targets = [args.get('assignee')]
+            elif tool_name == 'kanban_request_review':
+                if not args.get('reviewer'):
+                    return None
+                targets = [args.get('reviewer')]
+            elif tool_name == 'kanban_unblock':
+                lookup = task_assignee_lookup if task_assignee_lookup is not None else task_assignee
+                targets = [lookup(args.get('task_id'), args.get('board'))]
             else:
                 action = args.get('action', 'spawn')
                 if action in ('list', 'steer', 'stop'):

@@ -82,6 +82,54 @@ class RegisterTests(unittest.TestCase):
         self.assertEqual(hook('delegate_task', {'tasks': [{'profile': 'b'}]}),
                          {'action': 'block', 'message': 'Delegation refused: quota'})
 
+    def test_kanban_review_and_unblock_policy(self):
+        calls = []
+        ctx = Context()
+        register(ctx, home_key_resolver=lambda: 'home-a', env=self.env,
+                 active_counter=lambda: ({}, 0), task_assignee_lookup=lambda task, board: calls.append((task, board)) or 'B')
+        self.assertIsNone(ctx.hook('kanban_unblock', {'task_id': 't1', 'board': 'team'}))
+        self.assertEqual(calls, [('t1', 'team')])
+        self.assertIsNone(ctx.hook('kanban_request_review', {'reviewer': 'B'}))
+        self.assertEqual(ctx.hook('kanban_request_review', {'reviewer': 'c'})['action'], 'block')
+        ctx2 = Context()
+        register(ctx2, home_key_resolver=lambda: 'home-a', env=self.env,
+                 active_counter=lambda: ({'b': 3}, 3), task_assignee_lookup=lambda task, board: 'b')
+        self.assertEqual(ctx2.hook('kanban_unblock', {'task_id': 't1'})['message'], 'Delegation refused: quota')
+        self.assertEqual(ctx2.hook('kanban_request_review', {'reviewer': 'b'})['message'], 'Delegation refused: quota')
+        ctx3 = Context()
+        def broken(task, board):
+            raise RuntimeError('lookup failure')
+        register(ctx3, home_key_resolver=lambda: 'home-a', env=self.env, active_counter=lambda: ({}, 0), task_assignee_lookup=broken)
+        self.assertEqual(ctx3.hook('kanban_unblock', {'task_id': 't1'})['action'], 'block')
+
+    def test_review_without_reviewer(self):
+        hook = self.hook()
+        self.assertIsNone(hook('kanban_request_review', {}))
+        self.assertIsNone(hook('kanban_request_review', {'reviewer': ''}))
+
+    def test_default_unblock_lookup_readonly(self):
+        import sqlite3
+        import sys
+        import types
+        from unittest.mock import patch
+        db = os.path.join(self.temp.name, 'board.db')
+        missing = os.path.join(self.temp.name, 'missing.db')
+        from contextlib import closing
+        with closing(sqlite3.connect(db)) as conn:
+            conn.execute('CREATE TABLE tasks (id TEXT, assignee TEXT)')
+            conn.execute('INSERT INTO tasks VALUES (?, ?)', ('t1', 'b'))
+            conn.commit()
+        module = types.ModuleType('hermes_cli.kanban_db')
+        module.kanban_db_path = lambda board: missing if board == 'missing' else db
+        package = types.ModuleType('hermes_cli')
+        package.__path__ = []
+        with patch.dict(sys.modules, {'hermes_cli': package, 'hermes_cli.kanban_db': module}):
+            hook = self.hook()
+            self.assertIsNone(hook('kanban_unblock', {'task_id': 't1'}))
+            self.assertEqual(hook('kanban_unblock', {'task_id': 'absent'})['action'], 'block')
+            self.assertEqual(hook('kanban_unblock', {'task_id': 't1', 'board': 'missing'})['action'], 'block')
+            self.assertFalse(os.path.exists(missing))
+
     def test_allowed(self):
         self.assertIsNone(self.hook()('message_agent', {'target': 'b'}))
 
