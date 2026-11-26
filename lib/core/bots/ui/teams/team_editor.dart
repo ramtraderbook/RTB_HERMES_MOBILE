@@ -21,7 +21,8 @@ class _TeamEditorPageState extends State<TeamEditorPage> {
   late final TextEditingController _coordinator = TextEditingController(text: widget.initial?.coordinator ?? 'default');
   late final Set<String> _selected = {...?widget.initial?.members};
   String _query = '';
-  bool _error = false;
+  bool _nameError = false;
+  bool _coordinatorError = false;
 
   /// Roster names plus any saved member no longer in the roster, so editing
   /// never silently drops a member.
@@ -42,7 +43,10 @@ class _TeamEditorPageState extends State<TeamEditorPage> {
     final name = _name.text.trim();
     final coordinator = _coordinator.text.trim();
     if (name.isEmpty || coordinator.isEmpty) {
-      setState(() => _error = true);
+      setState(() {
+        _nameError = name.isEmpty;
+        _coordinatorError = coordinator.isEmpty;
+      });
       return;
     }
     Navigator.of(context).pop(LogicalTeam(
@@ -70,16 +74,16 @@ class _TeamEditorPageState extends State<TeamEditorPage> {
             child: TextField(
               key: const ValueKey('team-editor-name'),
               controller: _name,
-              decoration: InputDecoration(labelText: s.rtbTeamsName, errorText: _error ? s.rtbTeamsNameRequired : null),
+              decoration: InputDecoration(labelText: s.rtbTeamsName, errorText: _nameError ? s.rtbTeamsNameRequired : null),
             ),
           ),
-          if (_error) SizedBox.shrink(key: const ValueKey('team-editor-error')),
+          if (_nameError || _coordinatorError) SizedBox.shrink(key: const ValueKey('team-editor-error')),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
             child: TextField(
               key: const ValueKey('team-editor-coordinator'),
               controller: _coordinator,
-              decoration: InputDecoration(labelText: s.rtbTeamsCoordinatorLabel),
+              decoration: InputDecoration(labelText: s.rtbTeamsCoordinatorLabel, errorText: _coordinatorError ? s.rtbTeamsCoordinatorRequired : null),
             ),
           ),
           Padding(

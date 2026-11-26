@@ -105,4 +105,20 @@ void main() {
     expect(store.teams, isEmpty);
     expect(find.byKey(const ValueKey('team-editor-error')), findsOneWidget);
   });
+
+  testWidgets('a blank coordinator is reported on the coordinator field, not the name', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final store = LogicalTeams();
+    await tester.pumpWidget(_app(store, roster));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('teams-new')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('team-editor-name')), 'Ops');
+    await tester.enterText(find.byKey(const ValueKey('team-editor-coordinator')), '');
+    await tester.tap(find.byKey(const ValueKey('team-editor-save')));
+    await tester.pumpAndSettle();
+    expect(store.teams, isEmpty);
+    expect(find.text('Enter the coordinator profile'), findsOneWidget);
+    expect(find.text('Enter a name'), findsNothing);
+  });
 }
