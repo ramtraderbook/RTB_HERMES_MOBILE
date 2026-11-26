@@ -1,5 +1,22 @@
 {
   "@@locale": "de",
+  "rtbMemoryTitle": "Gemeinsamer Speicher",
+  "rtbMemoryPending": "Ausstehend",
+  "rtbMemoryFailed": "Fehlgeschlagen",
+  "rtbMemoryReview": "Überprüfung",
+  "rtbMemoryUnavailable": "Gemeinsamer Speicher vorübergehend nicht verfügbar",
+  "rtbMemoryProfile": "Profil",
+  "rtbMemoryDomain": "Domäne",
+  "rtbMemorySession": "Sitzung",
+  "rtbMemoryConversation": "Unterhaltung",
+  "rtbMemoryClaimedSource": "Angegebene Quelle",
+  "rtbMemoryConfirmAction": "Aktion bestätigen",
+  "rtbMemoryCancel": "Abbrechen",
+  "rtbMemoryConfirm": "Bestätigen",
+  "rtbMemoryDispute": "Anfechten",
+  "rtbMemoryCorrect": "Korrigieren",
+  "rtbMemoryArchive": "Archivieren",
+  "rtbMemoryRequestDeletion": "Löschung beantragen",
   "mpnFirstChat": "Mit {name} sprechen",
   "@mpnFirstChat": {
     "placeholders": {

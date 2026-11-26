@@ -1,5 +1,22 @@
 {
   "@@locale": "en",
+  "rtbMemoryTitle": "Unified memory",
+  "rtbMemoryPending": "Pending",
+  "rtbMemoryFailed": "Failed",
+  "rtbMemoryReview": "Review",
+  "rtbMemoryUnavailable": "Shared memory temporarily unavailable",
+  "rtbMemoryProfile": "Profile",
+  "rtbMemoryDomain": "Domain",
+  "rtbMemorySession": "Session",
+  "rtbMemoryConversation": "Conversation",
+  "rtbMemoryClaimedSource": "Claimed source",
+  "rtbMemoryConfirmAction": "Confirm action",
+  "rtbMemoryCancel": "Cancel",
+  "rtbMemoryConfirm": "Confirm",
+  "rtbMemoryDispute": "Dispute",
+  "rtbMemoryCorrect": "Correct",
+  "rtbMemoryArchive": "Archive",
+  "rtbMemoryRequestDeletion": "Request deletion",
   "mpnFirstChat": "Talk to {name}",
   "@mpnFirstChat": {
     "placeholders": {

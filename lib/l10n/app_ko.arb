@@ -1,5 +1,22 @@
 {
   "@@locale": "ko",
+  "rtbMemoryTitle": "통합 메모리",
+  "rtbMemoryPending": "대기 중",
+  "rtbMemoryFailed": "실패",
+  "rtbMemoryReview": "검토",
+  "rtbMemoryUnavailable": "공유 메모리를 일시적으로 사용할 수 없습니다",
+  "rtbMemoryProfile": "프로필",
+  "rtbMemoryDomain": "도메인",
+  "rtbMemorySession": "세션",
+  "rtbMemoryConversation": "대화",
+  "rtbMemoryClaimedSource": "주장된 출처",
+  "rtbMemoryConfirmAction": "작업 확인",
+  "rtbMemoryCancel": "취소",
+  "rtbMemoryConfirm": "확인",
+  "rtbMemoryDispute": "이의 제기",
+  "rtbMemoryCorrect": "수정",
+  "rtbMemoryArchive": "보관",
+  "rtbMemoryRequestDeletion": "삭제 요청",
   "mpnFirstChat": "{name}와 대화하기",
   "@mpnFirstChat": {
     "placeholders": {

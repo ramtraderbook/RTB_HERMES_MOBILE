@@ -1,5 +1,22 @@
 {
   "@@locale": "ja",
+  "rtbMemoryTitle": "統合メモリ",
+  "rtbMemoryPending": "保留中",
+  "rtbMemoryFailed": "失敗",
+  "rtbMemoryReview": "確認待ち",
+  "rtbMemoryUnavailable": "共有メモリは一時的に利用できません",
+  "rtbMemoryProfile": "プロフィール",
+  "rtbMemoryDomain": "ドメイン",
+  "rtbMemorySession": "セッション",
+  "rtbMemoryConversation": "会話",
+  "rtbMemoryClaimedSource": "申告されたソース",
+  "rtbMemoryConfirmAction": "操作の確認",
+  "rtbMemoryCancel": "キャンセル",
+  "rtbMemoryConfirm": "確認",
+  "rtbMemoryDispute": "異議を申し立てる",
+  "rtbMemoryCorrect": "修正",
+  "rtbMemoryArchive": "アーカイブ",
+  "rtbMemoryRequestDeletion": "削除を依頼",
   "mpnFirstChat": "{name}と話す",
   "@mpnFirstChat": {
     "placeholders": {

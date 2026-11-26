@@ -1,5 +1,22 @@
 {
   "@@locale": "zh",
+  "rtbMemoryTitle": "统一记忆",
+  "rtbMemoryPending": "待处理",
+  "rtbMemoryFailed": "失败",
+  "rtbMemoryReview": "待审核",
+  "rtbMemoryUnavailable": "共享记忆暂时不可用",
+  "rtbMemoryProfile": "配置",
+  "rtbMemoryDomain": "领域",
+  "rtbMemorySession": "会话",
+  "rtbMemoryConversation": "对话",
+  "rtbMemoryClaimedSource": "声明的来源",
+  "rtbMemoryConfirmAction": "确认操作",
+  "rtbMemoryCancel": "取消",
+  "rtbMemoryConfirm": "确认",
+  "rtbMemoryDispute": "提出异议",
+  "rtbMemoryCorrect": "更正",
+  "rtbMemoryArchive": "归档",
+  "rtbMemoryRequestDeletion": "请求删除",
   "mpnFirstChat": "与 {name} 聊天",
   "@mpnFirstChat": {
     "placeholders": {

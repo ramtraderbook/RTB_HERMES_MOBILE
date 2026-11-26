@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/memory_bridge_client.dart';
+import '../../l10n/app_localizations.dart';
 
 class UnifiedMemoryScreen extends StatefulWidget {
   final MemoryBridgeClient client;
@@ -49,8 +50,8 @@ class _UnifiedMemoryScreenState extends State<UnifiedMemoryScreen> {
   Future<void> action(String action, {bool destructive = false}) async {
     if (destructive) {
       final confirmed = await showDialog<bool>(context: context, builder: (context) => AlertDialog(
-        title: const Text('Confirm action'),
-        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancel')), TextButton(onPressed: () => Navigator.pop(context, true), child: const Text('Confirm'))],
+        title: Text(Strings.of(context).rtbMemoryConfirmAction),
+        actions: [TextButton(onPressed: () => Navigator.pop(context, false), child: Text(Strings.of(context).rtbMemoryCancel)), TextButton(onPressed: () => Navigator.pop(context, true), child: Text(Strings.of(context).rtbMemoryConfirm))],
       ));
       if (confirmed != true || !mounted) return;
     }
@@ -63,10 +64,10 @@ class _UnifiedMemoryScreenState extends State<UnifiedMemoryScreen> {
   }
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Memoria unificada')),
+    appBar: AppBar(title: Text(Strings.of(context).rtbMemoryTitle)),
     body: ListView(children: [
-      if (status != null) Text('Pending: ${status!.pending} / Failed: ${status!.failed} / Review: ${status!.review}'),
-      if (status?.store == 'unavailable') Text(status?.message ?? 'memoria compartida temporalmente no disponible'),
+      if (status != null) Text('${Strings.of(context).rtbMemoryPending}: ${status!.pending} / ${Strings.of(context).rtbMemoryFailed}: ${status!.failed} / ${Strings.of(context).rtbMemoryReview}: ${status!.review}'),
+      if (status?.store == 'unavailable') Text(status?.message ?? Strings.of(context).rtbMemoryUnavailable),
       if (error != null) Text(error!),
       TextField(controller: query, textInputAction: TextInputAction.search, onSubmitted: (_) => search()),
       TextField(controller: domain),
@@ -74,16 +75,16 @@ class _UnifiedMemoryScreenState extends State<UnifiedMemoryScreen> {
       for (final item in results?.results ?? <MemoryObservation>[])
         ListTile(title: Text(item.title), subtitle: Text('${item.topicKey} · ${item.createdAt}'), onTap: () => open(item.id)),
       if (detail?.observation != null) Text(detail!.observation!.content),
-      if (detail?.provenance?.profile != null) Text('Profile: ${detail!.provenance!.profile}'),
-      if (detail?.provenance?.domain != null) Text('Domain: ${detail!.provenance!.domain}'),
-      if (detail?.provenance?.session != null) Text('Session: ${detail!.provenance!.session}'),
-      if (detail?.provenance?.conversation != null) Text('Conversation: ${detail!.provenance!.conversation}'),
-      if (detail?.provenance?.claimedSource != null) Text('Claimed source: ${detail!.provenance!.claimedSource}'),
+      if (detail?.provenance?.profile != null) Text('${Strings.of(context).rtbMemoryProfile}: ${detail!.provenance!.profile}'),
+      if (detail?.provenance?.domain != null) Text('${Strings.of(context).rtbMemoryDomain}: ${detail!.provenance!.domain}'),
+      if (detail?.provenance?.session != null) Text('${Strings.of(context).rtbMemorySession}: ${detail!.provenance!.session}'),
+      if (detail?.provenance?.conversation != null) Text('${Strings.of(context).rtbMemoryConversation}: ${detail!.provenance!.conversation}'),
+      if (detail?.provenance?.claimedSource != null) Text('${Strings.of(context).rtbMemoryClaimedSource}: ${detail!.provenance!.claimedSource}'),
       if (detail?.observation != null) ...[
-        TextButton(onPressed: () => action('dispute'), child: const Text('Dispute')),
-        TextButton(onPressed: () => action('correct'), child: const Text('Correct')),
-        TextButton(onPressed: () => action('archive', destructive: true), child: const Text('Archive')),
-        TextButton(onPressed: () => action('request_deletion', destructive: true), child: const Text('Request deletion')),
+        TextButton(onPressed: () => action('dispute'), child: Text(Strings.of(context).rtbMemoryDispute)),
+        TextButton(onPressed: () => action('correct'), child: Text(Strings.of(context).rtbMemoryCorrect)),
+        TextButton(onPressed: () => action('archive', destructive: true), child: Text(Strings.of(context).rtbMemoryArchive)),
+        TextButton(onPressed: () => action('request_deletion', destructive: true), child: Text(Strings.of(context).rtbMemoryRequestDeletion)),
       ],
     ]),
   );
