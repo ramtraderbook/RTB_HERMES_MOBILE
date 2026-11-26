@@ -23,6 +23,7 @@ import '../widgets/hermes_ui.dart';
 import '../feedback/feedback_policy.dart';
 import '../design/modal.dart' show showHermesDialogRoute;
 import '../theme/hermes_tokens.dart';
+import 'quiet_settings_section.dart';
 
 class NotificationSettingsScreen extends StatefulWidget {
   const NotificationSettingsScreen({super.key});
@@ -182,6 +183,10 @@ class _NotificationSettingsScreenState
                       ),
                   ],
                 ),
+                if (_prefs != null) ...[
+                  HermesSectionHeader(s.rtbQuietTitle),
+                  QuietSettingsSection(prefs: _prefs!),
+                ],
                 const SizedBox(height: 16),
                 _testButton(colors, notif, s),
               ],

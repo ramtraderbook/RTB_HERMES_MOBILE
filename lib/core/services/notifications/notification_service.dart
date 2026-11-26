@@ -12,6 +12,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'quiet_policy.dart';
 
 import '../../utils/markdown_clipboard.dart';
 import '../../widgets/bot_face_identity.dart';
@@ -3784,10 +3785,22 @@ class NotificationService
         ? subText.trim()
         : t.brand;
 
+    // Owner silence (phone-only): a muted bot or quiet hours post the card
+    // without sound or vibration; it is never dropped. Approvals and
+    // failures / needs-you states keep alerting.
+    final mustAlert = isApproval ||
+        rich?.state == BotFaceBitmapState.failed ||
+        rich?.state == BotFaceBitmapState.needsYou;
+    final silenced = !mustAlert &&
+        QuietPolicy(_prefs).isQuiet(
+          profile: rich?.muteProfile ?? rich?.retryProfile,
+          now: DateTime.now(),
+        );
     final details = AndroidNotificationDetails(
       ch.id,
       ch.name,
       channelDescription: ch.desc,
+      silent: silenced,
       importance: ongoingFeel ? Importance.max : ch.importance,
       priority: ongoingFeel ? Priority.max : ch.priority,
       icon: 'ic_stat_hermes',
