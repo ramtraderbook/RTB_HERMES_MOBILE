@@ -23,6 +23,12 @@ Status: design for review. No production change. Spec: RTB-HERMES-MOBILE-MASTER-
 - **Provenance (873, 677):** each observation records profile, session, time, domain and a reference to the original Hermes conversation; the original history stays in Hermes. Corrections, disputes, archive and deletion requests are recorded as audited operations with an authorized actor; destructive actions need confirmation (557).
 - **Unavailable store (673):** tools return "memoria compartida temporalmente no disponible"; writes go to the outbox.
 
+## Engram 3.7.2 HTTP contract (probed on a temporary instance)
+
+`GET /health` (returns `instance_id`, used as the store identity), `POST /sessions`, `POST /observations` (upsert by `topic_key`), `GET /observations/{id}`, `GET /search?q=&project=`, `GET /observations/recent?project=`, `GET /context?project=`.
+
+**Risk:** `ENGRAM_HTTP_TOKEN` protects only deletes, export and import; writes (`POST /observations`) are accepted without the token. Engram RTB therefore listens on loopback only, and the bridge is its only writer by convention and configuration; local processes run under the single owner account (spec §5.3 isolation limit). Bots never get raw Engram tools (511).
+
 ## Testing (827)
 
 All bridge tests run against a **temporary Engram**: a fresh temp data directory, a free loopback port and a random token, started and stopped by the test harness. No real or private data in fixtures. The historical store and port 7437 are never touched by tests.

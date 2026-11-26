@@ -1,0 +1,64 @@
+"""HTTP client for an isolated local Engram instance."""
+import ipaddress
+import json
+import urllib.parse
+import urllib.request
+import uuid
+
+
+class StoreIdentityError(RuntimeError):
+    """The connected store is not the expected store."""
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class EngramClient:
+    def __init__(self, url, token, timeout):
+        parsed = urllib.parse.urlsplit(url)
+        try:
+            address = ipaddress.ip_address(parsed.hostname or '')
+            port = parsed.port or (443 if parsed.scheme == 'https' else 80)
+        except ValueError as exc:
+            raise ValueError('A loopback IP address is required') from exc
+        if (parsed.scheme not in ('http', 'https') or not address.is_loopback or
+                port == 7437 or parsed.username is not None or parsed.password is not None or
+                parsed.path not in ('', '/') or parsed.query or parsed.fragment):
+            raise ValueError('Unsafe Engram URL')
+        self.url = url.rstrip('/')
+        self.token = token
+        self.timeout = timeout
+        self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
+
+    def _request(self, path, data=None):
+        body = None if data is None else json.dumps(data).encode('utf-8')
+        request = urllib.request.Request(self.url + path, data=body, headers={
+            'Authorization': 'Bearer ' + self.token, 'Content-Type': 'application/json'})
+        with self.opener.open(request, timeout=self.timeout) as response:
+            return json.load(response)
+
+    def health(self):
+        return self._request('/health')
+
+    def ensure_store_identity(self, expected_id):
+        identity = self.health().get('instance_id')
+        if not isinstance(identity, str) or not identity or (expected_id is not None and identity != expected_id):
+            raise StoreIdentityError('Store identity missing or mismatched')
+        return identity
+
+    def save(self, title, content, *, project, type, topic_key):
+        session = str(uuid.uuid4())
+        self._request('/sessions', {'id': session, 'project': project, 'directory': ''})
+        return self._request('/observations', {'session_id': session, 'title': title,
+            'content': content, 'project': project, 'type': type, 'topic_key': topic_key})['id']
+
+    def search(self, query, *, project, limit):
+        params = urllib.parse.urlencode({'q': query, 'project': project, 'limit': limit})
+        return self._request('/search?' + params)
+
+    def get(self, id):
+        if not isinstance(id, int) or isinstance(id, bool) or id < 1:
+            raise ValueError('Observation ID must be a positive integer')
+        return self._request('/observations/' + str(id))
