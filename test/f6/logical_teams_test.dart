@@ -34,6 +34,18 @@ void main() {
     store.dispose();
   });
 
+  test('rejects non-list storage and non-object team entries', () async {
+    for (final raw in ['{}', 'null', '[1]', '[null]']) {
+      SharedPreferences.setMockInitialValues({LogicalTeams.storageKey: raw});
+      final store = LogicalTeams();
+      await expectLater(store.ensureLoaded(), throwsFormatException);
+      expect(store.teams, isEmpty);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(LogicalTeams.storageKey), raw);
+      store.dispose();
+    }
+  });
+
   test('persists all 30 members across instances', () async {
     SharedPreferences.setMockInitialValues({});
     final store = LogicalTeams();

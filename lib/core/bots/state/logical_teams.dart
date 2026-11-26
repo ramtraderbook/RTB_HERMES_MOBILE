@@ -67,11 +67,13 @@ final class LogicalTeams extends ChangeNotifier {
   Future<void> _load() async {
     final prefs = await SharedPreferences.getInstance();
     final raw = prefs.getString(storageKey);
-    final loaded = raw == null
-        ? <LogicalTeam>[]
-        : (jsonDecode(raw) as List)
-              .map((item) => LogicalTeam.fromJson(item as Map<String, dynamic>))
-              .toList();
+    final decoded = raw == null ? <dynamic>[] : jsonDecode(raw);
+    if (decoded is! List || decoded.any((item) => item is! Map<String, dynamic>)) {
+      throw const FormatException('Malformed teams');
+    }
+    final loaded = decoded
+        .map((item) => LogicalTeam.fromJson(item as Map<String, dynamic>))
+        .toList();
     final ids = <String>{};
     for (final team in loaded) {
       _validate(team);
