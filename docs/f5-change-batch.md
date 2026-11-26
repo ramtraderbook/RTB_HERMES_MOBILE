@@ -10,6 +10,7 @@ Status: **executed 2026-11-26 (~10:30 UTC)** after one owner approval ("Aprobar 
 - Default profile `config.yaml`: `plugins.enabled` += `rtb_memory_bridge` (orca-status kept; memory.provider unchanged, native memories on).
 - Gateway restarted (task Hermes_Gateway): new PID, Telegram and Discord connected after 10 s. Dashboard restarted with the F2 routine: loopback, HTTPS 401, plugin route `/api/plugins/rtb_memory_bridge/status` 401 without auth (mounted per log).
 - Smoke test of the installed plugin against Engram RTB: publish queued -> delivered once -> found by search; secret rejected; domain `mercados` denied for `general`; status available, outbox empty.
+- 2026-11-26 redeploy after Judgment Day F5 round 1 (commits 84acd34..1892a52): previous plugin copied to the F5 backup (`plugin-before-jd-r1`), files replaced, gateway restarted (Telegram/Discord back in 10 s), Dashboard restarted (loopback, HTTPS 401). Smoke 2: publish delivered once, search hit, get by string id ok, forged source stored only as claimed_source, status reconciled (2 published, 0 pending). Operational state now in `bridge-state.sqlite`.
 - Pending: owner's Dashboard session user id for `owner.dashboard_users`; other profiles not enabled (owner decision).
 
 ## What changes on this host
