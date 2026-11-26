@@ -130,6 +130,30 @@ class RegisterTests(unittest.TestCase):
             self.assertEqual(hook('kanban_unblock', {'task_id': 't1', 'board': 'missing'})['action'], 'block')
             self.assertFalse(os.path.exists(missing))
 
+    def test_counter_receives_board(self):
+        calls = []
+        hook = self.hook(counter=lambda board: (calls.append(board) or {}, 0))
+        self.assertIsNone(hook('kanban_create', {'assignee': 'b', 'board': 'team'}))
+        self.assertEqual(calls, ['team'])
+
+    def test_corrupt_board_denies_quota(self):
+        import sys
+        import types
+        from pathlib import Path
+        from unittest.mock import patch
+        root = Path(self.temp.name)
+        db = root / 'kanban.db'
+        db.write_text('corrupt')
+        module = types.ModuleType('hermes_cli.kanban_db')
+        module.kanban_db_path = lambda board: db
+        module.boards_root = lambda: root / 'boards'
+        package = types.ModuleType('hermes_cli'); package.__path__ = []
+        ctx = Context()
+        with patch.dict(sys.modules, {'hermes_cli': package, 'hermes_cli.kanban_db': module}):
+            register(ctx, home_key_resolver=lambda: 'home-a', env=self.env)
+            self.assertEqual(ctx.hook('kanban_create', {'assignee': 'b', 'board': 'team'}),
+                             {'action': 'block', 'message': 'Delegation refused: quota unavailable'})
+
     def test_allowed(self):
         self.assertIsNone(self.hook()('message_agent', {'target': 'b'}))
 
