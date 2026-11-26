@@ -13412,5 +13412,10 @@
   "rtbTeamsEmpty": "No teams yet. Create one with the button below.",
   "rtbTeamsDelete": "Delete",
   "rtbTeamsDeleteTitle": "Delete {name}?",
-  "rtbTeamsDeleteMessage": "Only the grouping saved on this phone is removed. The bots, their chats and their tasks do not change."
+  "rtbTeamsDeleteMessage": "Only the grouping saved on this phone is removed. The bots, their chats and their tasks do not change.",
+  "rtbRecentTitle": "Recent results",
+  "rtbRecentEmpty": "No recent results",
+  "rtbRecentLoadError": "Could not load recent results",
+  "rtbRecentOk": "Succeeded",
+  "rtbRecentFailed": "Failed"
 }

@@ -15238,5 +15238,10 @@
   "rtbTeamsEmpty": "Ainda não há equipes. Crie uma com o botão abaixo.",
   "rtbTeamsDelete": "Excluir",
   "rtbTeamsDeleteTitle": "Excluir {name}?",
-  "rtbTeamsDeleteMessage": "Só o agrupamento salvo neste telefone é removido. Os bots, seus chats e tarefas não mudam."
+  "rtbTeamsDeleteMessage": "Só o agrupamento salvo neste telefone é removido. Os bots, seus chats e tarefas não mudam.",
+  "rtbRecentTitle": "Resultados recentes",
+  "rtbRecentEmpty": "Nenhum resultado recente",
+  "rtbRecentLoadError": "Não foi possível carregar os resultados recentes",
+  "rtbRecentOk": "Concluído",
+  "rtbRecentFailed": "Falhou"
 }

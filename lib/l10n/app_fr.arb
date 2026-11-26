@@ -10325,5 +10325,10 @@
   "rtbTeamsEmpty": "Aucune équipe pour l’instant. Créez-en une avec le bouton ci-dessous.",
   "rtbTeamsDelete": "Supprimer",
   "rtbTeamsDeleteTitle": "Supprimer {name} ?",
-  "rtbTeamsDeleteMessage": "Seul le regroupement enregistré sur ce téléphone est supprimé. Les bots, leurs chats et leurs tâches ne changent pas."
+  "rtbTeamsDeleteMessage": "Seul le regroupement enregistré sur ce téléphone est supprimé. Les bots, leurs chats et leurs tâches ne changent pas.",
+  "rtbRecentTitle": "Résultats récents",
+  "rtbRecentEmpty": "Aucun résultat récent",
+  "rtbRecentLoadError": "Impossible de charger les résultats récents",
+  "rtbRecentOk": "Réussi",
+  "rtbRecentFailed": "Échec"
 }

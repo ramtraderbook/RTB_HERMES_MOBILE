@@ -16654,5 +16654,10 @@
   "rtbTeamsDeleteTitle": "¿Eliminar {name}?",
   "rtbTeamsDeleteMessage": "Solo se borra la agrupación guardada en este teléfono. Los bots, sus chats y sus tareas no cambian.",
   "@rtbTeamsSelected": {"placeholders": {"count": {"type": "int"}}},
-  "@rtbTeamsDeleteTitle": {"placeholders": {"name": {"type": "String"}}}
+  "@rtbTeamsDeleteTitle": {"placeholders": {"name": {"type": "String"}}},
+  "rtbRecentTitle": "Resultados recientes",
+  "rtbRecentEmpty": "Todavía no hay resultados de rutinas",
+  "rtbRecentLoadError": "No se pudieron cargar los resultados recientes",
+  "rtbRecentOk": "Correcta",
+  "rtbRecentFailed": "Falló"
 }

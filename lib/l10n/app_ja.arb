@@ -10325,5 +10325,10 @@
   "rtbTeamsEmpty": "チームはまだありません。下のボタンで作成できます。",
   "rtbTeamsDelete": "削除",
   "rtbTeamsDeleteTitle": "{name} を削除しますか？",
-  "rtbTeamsDeleteMessage": "この端末に保存されたグループだけが削除されます。ボット、チャット、タスクは変わりません。"
+  "rtbTeamsDeleteMessage": "この端末に保存されたグループだけが削除されます。ボット、チャット、タスクは変わりません。",
+  "rtbRecentTitle": "最近の結果",
+  "rtbRecentEmpty": "最近の結果はありません",
+  "rtbRecentLoadError": "最近の結果を読み込めません",
+  "rtbRecentOk": "成功",
+  "rtbRecentFailed": "失敗"
 }

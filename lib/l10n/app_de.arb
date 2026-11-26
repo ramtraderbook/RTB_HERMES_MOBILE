@@ -10325,5 +10325,10 @@
   "rtbTeamsEmpty": "Noch keine Teams. Erstelle eines mit der Schaltfläche unten.",
   "rtbTeamsDelete": "Löschen",
   "rtbTeamsDeleteTitle": "{name} löschen?",
-  "rtbTeamsDeleteMessage": "Nur die auf diesem Telefon gespeicherte Gruppierung wird entfernt. Bots, Chats und Aufgaben bleiben unverändert."
+  "rtbTeamsDeleteMessage": "Nur die auf diesem Telefon gespeicherte Gruppierung wird entfernt. Bots, Chats und Aufgaben bleiben unverändert.",
+  "rtbRecentTitle": "Neueste Ergebnisse",
+  "rtbRecentEmpty": "Noch keine Ergebnisse",
+  "rtbRecentLoadError": "Neueste Ergebnisse konnten nicht geladen werden",
+  "rtbRecentOk": "Erfolgreich",
+  "rtbRecentFailed": "Fehlgeschlagen"
 }

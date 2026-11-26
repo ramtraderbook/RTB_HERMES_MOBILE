@@ -10325,5 +10325,10 @@
   "rtbTeamsEmpty": "还没有团队。用下方按钮创建一个。",
   "rtbTeamsDelete": "删除",
   "rtbTeamsDeleteTitle": "删除 {name}？",
-  "rtbTeamsDeleteMessage": "只会删除保存在本手机上的分组。机器人、聊天和任务不会改变。"
+  "rtbTeamsDeleteMessage": "只会删除保存在本手机上的分组。机器人、聊天和任务不会改变。",
+  "rtbRecentTitle": "最近结果",
+  "rtbRecentEmpty": "暂无最近结果",
+  "rtbRecentLoadError": "无法加载最近结果",
+  "rtbRecentOk": "成功",
+  "rtbRecentFailed": "失败"
 }
