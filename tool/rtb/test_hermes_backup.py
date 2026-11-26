@@ -34,6 +34,11 @@ def make_home(root):
 
 
 class BackupTest(unittest.TestCase):
+    def setUp(self):
+        env = patch.dict("os.environ", {"LOCALAPPDATA": ""})
+        env.start()
+        self.addCleanup(env.stop)
+
     def test_backup_and_drill(self):
         with tempfile.TemporaryDirectory() as tmp:
             home, con = make_home(Path(tmp))
@@ -67,6 +72,76 @@ class BackupTest(unittest.TestCase):
             for p, h in before.items():
                 if not p.name.endswith(("-wal", "-shm")):
                     self.assertEqual(after[p], h, f"live file changed: {p.name}")
+
+    def test_extra_wal_and_credentials(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home, home_con = make_home(root)
+            extra = root / "extra-source"
+            extra.mkdir()
+            (extra / "private.token").write_text("secret", encoding="utf-8")
+            con = sqlite3.connect(extra / "data.db")
+            con.execute("PRAGMA journal_mode=WAL")
+            con.execute("create table t(x)")
+            con.execute("insert into t values (42)")
+            con.commit()
+            try:
+                with patch.dict("os.environ", {"LOCALAPPDATA": str(root)}):
+                    rc = hb.main(["extra", "--home", str(home), "--dest", str(root / "bk"),
+                                  "--extra", "data=" + str(extra)])
+                self.assertEqual(rc, 0)
+                bdir = next((root / "bk").glob("hermes-extra-*"))
+                manifest = json.loads((bdir / "SHA256SUMS.json").read_text(encoding="utf-8"))
+                meta = json.loads((bdir / "META.json").read_text(encoding="utf-8"))
+                self.assertIn("extra/data/data.db", manifest)
+                self.assertIn("extra/data/private.token", meta["excluded_credential_files"])
+                self.assertFalse((bdir / "extra/data/private.token").exists())
+                copy = sqlite3.connect(bdir / "extra/data/data.db")
+                try:
+                    self.assertEqual(copy.execute("select x from t").fetchall(), [(42,)])
+                finally:
+                    copy.close()
+                self.assertEqual(hb.restore_drill(bdir, manifest, ["extra/data/data.db"]), ([], []))
+            finally:
+                con.close()
+                home_con.close()
+
+    def test_default_and_repeatable_extras(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home, con = make_home(root)
+            try:
+                for name in ("rtb-engram", "one", "two"):
+                    (root / name).mkdir()
+                    (root / name / "data.txt").write_text(name, encoding="utf-8")
+                with patch.dict("os.environ", {"LOCALAPPDATA": str(root)}):
+                    rc = hb.main(["multiple", "--home", str(home), "--dest", str(root / "bk"),
+                                  "--extra", "first=" + str(root / "one"),
+                                  "--extra", "second=" + str(root / "two")])
+                self.assertEqual(rc, 0)
+                bdir = next((root / "bk").glob("hermes-multiple-*"))
+                manifest = json.loads((bdir / "SHA256SUMS.json").read_text(encoding="utf-8"))
+                for name in ("rtb-engram", "first", "second"):
+                    self.assertIn("extra/" + name + "/data.txt", manifest)
+            finally:
+                con.close()
+
+    def test_tool_version_recorded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, con = make_home(Path(tmp))
+            try:
+                bdir, _, _, _ = hb.backup(home, Path(tmp) / "bk", "version")
+                meta = json.loads((bdir / "META.json").read_text(encoding="utf-8"))
+                import subprocess
+                expected = subprocess.run(
+                    ["git", "-C", str(Path(hb.__file__).resolve().parents[2]),
+                     "rev-parse", "--short", "HEAD"],
+                    capture_output=True, text=True, check=True).stdout.strip()
+                self.assertEqual(meta["tool_version"], expected)
+                self.assertEqual(meta["hermes_commit"], "unknown")
+                self.assertTrue(meta["utc"].endswith("Z"))
+            finally:
+                con.close()
 
     def test_drill_detects_tampering(self):
         with tempfile.TemporaryDirectory() as tmp:

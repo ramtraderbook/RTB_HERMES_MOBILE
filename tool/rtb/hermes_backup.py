@@ -1,6 +1,6 @@
 """Consistent Hermes backup with an off-path restore drill (spec §19.2).
 
-Usage: python tool/rtb/hermes_backup.py <label> [--home DIR] [--dest DIR]
+Usage: python tool/rtb/hermes_backup.py <label> [--home DIR] [--dest DIR] [--extra NAME=PATH ...]
 
 Copies, for HERMES_HOME and every profile: config.yaml, SOUL.md, the
 memories/, sessions/, cron/ and kanban/ trees and every SQLite database.
@@ -133,7 +133,7 @@ def protect_owner_only(path):
         raise RuntimeError("backup root ACL could not be made owner-only")
 
 
-def backup(home, dest_root, label):
+def backup(home, dest_root, label, extras=()):
     if not (home / "config.yaml").is_file():
         raise RuntimeError("home has no config.yaml")
     stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -166,15 +166,36 @@ def backup(home, dest_root, label):
         else:
             shutil.copy2(src, dst)
         manifest[rel] = sha(dst)
+    for name, root in extras:
+        for src in sorted(root.rglob("*")):
+            if src.is_symlink() or not src.is_file():
+                continue
+            rel = (Path("extra") / name / src.relative_to(root)).as_posix()
+            if SENSITIVE.search(src.name):
+                note(rel)
+                continue
+            if SKIP_SUFFIX.search(src.name):
+                continue
+            dst = bdir / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if is_sqlite(src):
+                sqlite_copy(src, dst)
+                dbs.append(rel)
+            else:
+                shutil.copy2(src, dst)
+            manifest[rel] = sha(dst)
     excluded.sort()
     if not manifest:
         shutil.rmtree(bdir)
         raise RuntimeError("backup manifest is empty")
     commit = subprocess.run(["git", "-C", str(home / "hermes-agent"), "rev-parse", "--short", "HEAD"],
                             capture_output=True, text=True).stdout.strip() or "unknown"
+    tool_version = subprocess.run(["git", "-C", str(Path(__file__).resolve().parents[2]),
+                                   "rev-parse", "--short", "HEAD"],
+                                  capture_output=True, text=True).stdout.strip() or "unknown"
     (bdir / "SHA256SUMS.json").write_text(json.dumps(manifest, indent=1, sort_keys=True), encoding="utf-8")
     (bdir / "META.json").write_text(json.dumps({
-        "hermes_commit": commit, "utc": stamp, "label": label, "files": len(manifest),
+        "hermes_commit": commit, "tool_version": tool_version, "utc": stamp, "label": label, "files": len(manifest),
         "sqlite_databases": len(dbs), "excluded_credential_files": excluded,
         "credentials_not_included": True,
         "sqlite_source_sidecars": "opening a source read-only may create -wal/-shm beside it; those files are not copied",
@@ -215,13 +236,30 @@ def main(argv=None):
     ap.add_argument("label")
     ap.add_argument("--home", default=os.path.join(os.environ.get("LOCALAPPDATA", ""), "hermes"))
     ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), ".rtb-backups"))
+    ap.add_argument("--extra", action="append", default=[], metavar="NAME=PATH",
+                    help="include an additional data root (repeatable)")
     a = ap.parse_args(argv)
+    extras = []
+    local = os.environ.get("LOCALAPPDATA")
+    default_extra = Path(local) / "rtb-engram" if local else None
+    if default_extra and default_extra.is_dir():
+        extras.append(("rtb-engram", default_extra))
+    for item in a.extra:
+        name, sep, path = item.partition("=")
+        if not sep or not re.fullmatch(r"[A-Za-z0-9_-]+", name) or not path:
+            ap.error("--extra must be NAME=PATH with a safe name")
+        if any(existing == name for existing, _ in extras):
+            ap.error("duplicate extra name: " + name)
+        root = Path(path)
+        if not root.is_dir():
+            ap.error("extra path must be a directory")
+        extras.append((name, root))
     home = Path(a.home)
     if not (home / "config.yaml").is_file():
         print(json.dumps({"error": "home has no config.yaml", "credentials_not_included": True}))
         return 1
     try:
-        bdir, manifest, dbs, excluded = backup(home, Path(a.dest), a.label)
+        bdir, manifest, dbs, excluded = backup(home, Path(a.dest), a.label, extras)
         bad_hash, bad_db = restore_drill(bdir, manifest, dbs)
     except RuntimeError as exc:
         print(json.dumps({"error": str(exc), "credentials_not_included": True}))
