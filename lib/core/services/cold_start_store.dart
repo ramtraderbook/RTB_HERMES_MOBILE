@@ -74,6 +74,28 @@ final class SecureColdStartStorage implements ColdStartStorage {
 
   static final int _writer = Random().nextInt(1 << 32);
   static int _writes = 0;
+  static final _windowsRenames = <String, Future<void>>{};
+
+  /// Serializes publication to the same path within this isolate on Windows.
+  static Future<void> _publish(File partial, String path) async {
+    if (!Platform.isWindows) {
+      await partial.rename(path);
+      return;
+    }
+    final key = File(path).absolute.path.toLowerCase();
+    final previous = _windowsRenames[key];
+    final done = Completer<void>();
+    _windowsRenames[key] = done.future;
+    try {
+      if (previous != null) await previous;
+      await partial.rename(path);
+    } finally {
+      if (identical(_windowsRenames[key], done.future)) {
+        _windowsRenames.remove(key);
+      }
+      done.complete();
+    }
+  }
 
   /// The temporary file of ONE write of [file]: `<file>.<writer>.part`.
   /// Each write has its own, so two writers of the same file (the app and
@@ -176,7 +198,7 @@ final class SecureColdStartStorage implements ColdStartStorage {
     final partial = File(await _path(partialName(name)));
     try {
       await partial.writeAsBytes(bytes, flush: true);
-      await partial.rename(path);
+      await _publish(partial, path);
       await _sweepPartials(name);
     } catch (_) {
       // Not left behind by a write that failed (a full disk): a process
