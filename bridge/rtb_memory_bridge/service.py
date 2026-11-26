@@ -10,9 +10,11 @@ import time
 try:  # package import (Hermes)
     from . import publication_filter
     from .engram_client import StoreIdentityError
+    from .outbox import ItemTooLarge, OutboxFull
 except ImportError:  # plugin directory on sys.path (unit tests)
     import publication_filter
     from engram_client import StoreIdentityError
+    from outbox import ItemTooLarge, OutboxFull
 
 UNAVAILABLE = "memoria compartida temporalmente no disponible"
 PROJECT = "rtb"
@@ -67,7 +69,12 @@ class BridgeService:
             "time": self.clock(),
         }
         key = _key(principal, domain, title, content)
-        self.outbox.enqueue(key, principal, domain, title, content, provenance, review=decision.review)
+        try:
+            self.outbox.enqueue(key, principal, domain, title, content, provenance, review=decision.review)
+        except ItemTooLarge:
+            return {"status": "rejected", "reasons": ["too large"]}
+        except OutboxFull:
+            return {"status": "rejected", "reasons": ["outbox full"]}
         return {"status": "review" if decision.review else "queued", "reasons": []}
 
     def _available(self):

@@ -48,6 +48,16 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(result["status"], "rejected")
         self.assertNotIn(secret, str(result))
 
+    def test_outbox_limits_return_rejections(self):
+        service, outbox = self.service()
+        args = {'title': 'Oro', 'content': 'a' * 16300, 'domain': 'markets'}
+        self.assertEqual(service.publish('analyst', args, KW), {'status': 'rejected', 'reasons': ['too large']})
+        self.assertEqual(outbox.status()['pending'], 0)
+        outbox.max_items = 0
+        args['content'] = TEXT
+        self.assertEqual(service.publish('analyst', args, KW), {'status': 'rejected', 'reasons': ['outbox full']})
+        self.assertEqual(outbox.status()['pending'], 0)
+
     def test_source_filter_and_size(self):
         service, outbox = self.service()
         for source in ('sk-' + 'A' * 40, 'é' * 129):

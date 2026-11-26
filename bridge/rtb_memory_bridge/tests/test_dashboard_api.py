@@ -42,7 +42,7 @@ class DashboardTests(unittest.TestCase):
         note = 'A sufficiently detailed safe note.'
         for value in (0, -1, True, 'x', '١', 1.5):
             self.assertEqual(api.owner_request(self.service, self.config, value, 'correct', 'alice', True, note)['status'], 'denied')
-        for bad in ('é' * 501, 'token=secretvalue and sufficient text', '', None):
+        for bad in ('é' * 501, 'token=secretvalue and sufficient text', None):
             result = api.owner_request(self.service, self.config, 42, 'correct', 'alice', True, bad)
             self.assertEqual(result['status'], 'denied')
             self.assertNotIn('secretvalue', str(result))
@@ -51,6 +51,12 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(api.owner_request(self.service, self.config, '42', action, 'alice', True, note)['status'], 'queued')
             self.assertEqual(self.service.outbox.lifecycle([42]), {42: state})
         self.assertFalse(list(Path(self.tmp.name).glob('*.jsonl')))
+
+    def test_empty_and_short_notes_and_denial_reason(self):
+        for action, note in [('archive', ''), ('request_deletion', ''), ('dispute', 'short'), ('correct', 'fix')]:
+            self.assertEqual(api.owner_request(self.service, self.config, 42, action, 'alice', True, note), {'status': 'queued'})
+        result = api.owner_request(self.service, self.config, 42, 'correct', 'alice', True, 'token=secretvalue')
+        self.assertEqual(result['reason'], 'Possible secret')
 
     def test_archived_search_and_get(self):
         self.service.outbox.set_lifecycle(42, 'archived', 'alice', 'note')

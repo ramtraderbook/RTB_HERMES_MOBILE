@@ -24,8 +24,8 @@ def _owner(service):
     return isinstance(profile, dict) and '*' in profile.get('read_domains', [])
 
 
-def _denied():
-    return {'status': 'denied'}
+def _denied(reason='not authorized'):
+    return {'status': 'denied', 'reason': reason}
 
 
 def owner_status(service):
@@ -87,15 +87,16 @@ def owner_request(service, config, id, action, actor, confirm, note):
         return _denied()
     observation_id = _id(id)
     if observation_id is None:
-        return {'status': 'denied', 'reasons': ['invalid id']}
+        return _denied('invalid id')
     if not isinstance(note, str):
-        return {'status': 'denied', 'reasons': ['invalid note']}
+        return _denied('invalid note')
     try:
         result = check('', note, max_bytes=1000)
     except UnicodeEncodeError:
-        return {'status': 'denied', 'reasons': ['invalid note']}
-    if not result.ok:
-        return {'status': 'denied', 'reasons': result.reasons}
+        return _denied('invalid note')
+    reasons = [reason for reason in result.reasons if reason not in ('Empty content', 'Trivial content')]
+    if reasons:
+        return _denied(reasons[0])
     state = {'archive': 'archived', 'dispute': 'disputed', 'correct': 'corrected', 'request_deletion': 'deletion_requested'}[action]
     service.outbox.set_lifecycle(observation_id, state, actor, note)
     return {'status': 'queued'}

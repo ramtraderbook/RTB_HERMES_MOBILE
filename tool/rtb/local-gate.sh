@@ -73,8 +73,10 @@ else
   grep -vxF -f <(grep -v "^#" tool/rtb/known-windows-failures.txt) "$OUT/failing-tests.txt" > "$OUT/new-failures.txt" || true
   if [ -s "$OUT/new-failures.txt" ]; then
     echo "FAIL flutter-tests new_failures=$(wc -l < "$OUT/new-failures.txt") known=$(($(wc -l < "$OUT/failing-tests.txt") - $(wc -l < "$OUT/new-failures.txt")))" | tee -a "$OUT/summary.txt"; FAIL=1
-  elif ! grep -qE "^[0-9:]+ \+[0-9]+" "$OUT/flutter-tests-raw.log"; then
-    echo "FAIL flutter-tests (no test summary)" | tee -a "$OUT/summary.txt"; FAIL=1
+  elif ! tail -c 4000 "$OUT/flutter-tests-raw.log" | tr '' '
+' | grep -qE "(All tests passed!|Some tests failed\.)$"; then
+    # A run that was cut short (killed, crashed) has progress lines but no final verdict.
+    echo "FAIL flutter-tests (run did not finish: no final summary line)" | tee -a "$OUT/summary.txt"; FAIL=1
   else
     echo "PASS flutter-tests known_windows_failures=$(wc -l < "$OUT/failing-tests.txt")" | tee -a "$OUT/summary.txt"
   fi

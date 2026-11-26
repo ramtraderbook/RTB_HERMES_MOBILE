@@ -1,5 +1,6 @@
 """Authenticated dashboard routes for the collective memory bridge."""
 import json
+import hashlib
 import os
 import sys
 from threading import Lock
@@ -36,11 +37,22 @@ def _get_service():
         try:
             path = default_config_path(dict(os.environ))
             stat = path.stat()
-            key = (path, stat.st_mtime_ns, stat.st_size)
+            with path.open(encoding='utf-8') as file:
+                raw = json.load(file)
+            env = dict(os.environ)
+            store = raw.get('store', {})
+            if 'token_file' in store:
+                token_stat = Path(store['token_file']).stat()
+                source = ('file', store['token_file'], token_stat.st_mtime_ns, token_stat.st_size)
+            elif 'token_env' in store:
+                token = env.get(store['token_env'], '')
+                source = ('env', store['token_env'], hashlib.sha256(token.encode('utf-8')).digest())
+            else:
+                source = None
+            key = (path, stat.st_mtime_ns, stat.st_size, source)
             if key == _cache_key:
                 return _cache_value
-            with path.open(encoding='utf-8') as file:
-                config = load(json.load(file), dict(os.environ))
+            config = load(raw, env)
             profile = config.profiles.get('owner')
             if not isinstance(profile, dict) or '*' not in profile.get('read_domains', []):
                 raise ValueError('Owner profile unavailable')
@@ -100,6 +112,8 @@ def get(request: Request, id: str):
     _, service, _, denial = _authorized(request)
     if denial:
         return denial
+    if dashboard_api._id(id) is None:
+        return JSONResponse(status_code=400, content={'status': 'denied', 'reason': 'invalid id'})
     return dashboard_api.owner_get(service, id)
 
 
@@ -108,4 +122,6 @@ def mutate(request: Request, id: str, action: str, body: RequestBody):
     actor, service, config, denial = _authorized(request)
     if denial:
         return denial
+    if dashboard_api._id(id) is None:
+        return JSONResponse(status_code=400, content={'status': 'denied', 'reason': 'invalid id'})
     return dashboard_api.owner_request(service, config, id, action, actor, body.confirm, body.note)

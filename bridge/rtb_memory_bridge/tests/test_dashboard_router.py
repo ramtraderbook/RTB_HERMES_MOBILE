@@ -42,6 +42,51 @@ class DashboardRouterTests(unittest.TestCase):
             self.assertEqual(client.post('/observations/42/archive', headers=headers, json={'confirm': True, 'note': 'why', 'actor': 'mallory'}).status_code, 200)
             mutate.assert_called_once_with('service', config, '42', 'archive', 'alice', True, 'why')
 
+    def test_invalid_ids_return_400(self):
+        from fastapi import FastAPI, Request
+        from fastapi.testclient import TestClient
+        from dashboard import plugin_api
+        app = FastAPI()
+        @app.middleware('http')
+        async def session(request: Request, call_next):
+            request.state.session = {'user_id': 'alice'}
+            return await call_next(request)
+        app.include_router(plugin_api.router)
+        client = TestClient(app)
+        service = SimpleNamespace(config=SimpleNamespace(profiles={'owner': {'read_domains': ['*']}}), get=lambda principal, args: {'status': 'denied', 'reasons': ['invalid id']})
+        with patch.object(plugin_api, '_get_service', return_value=(service, SimpleNamespace(dashboard_users=['alice']))):
+            for value in ('0', '-1', 'abc', '١'):
+                for response in (client.get('/observations/' + value), client.post('/observations/' + value + '/archive', json={'confirm': True})):
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(response.json(), {'status': 'denied', 'reason': 'invalid id'})
+
+    def test_token_env_rotation_reloads_service(self):
+        import os
+        from dashboard import plugin_api
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'config.json'
+            path.write_text(json.dumps({'store': {'token_env': 'ROTATING_TEST_TOKEN'}}), encoding='utf-8')
+            def load(raw, env):
+                return SimpleNamespace(profiles={'owner': {'read_domains': ['*']}}, url='url', token=env['ROTATING_TEST_TOKEN'])
+            with patch.dict(os.environ, {'ROTATING_TEST_TOKEN': 'first'}), patch.object(plugin_api, 'default_config_path', return_value=path), patch.object(plugin_api, 'load', side_effect=load), patch.object(plugin_api, 'Router'), patch.object(plugin_api, 'Outbox'), patch.object(plugin_api, 'EngramClient'), patch.object(plugin_api, 'BridgeService'):
+                self.assertEqual(plugin_api._get_service()[1].token, 'first')
+                os.environ['ROTATING_TEST_TOKEN'] = 'second'
+                self.assertEqual(plugin_api._get_service()[1].token, 'second')
+
+    def test_token_file_rotation_reloads_service(self):
+        from dashboard import plugin_api
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'config.json'
+            token_path = Path(directory) / 'token'
+            token_path.write_text('first', encoding='utf-8')
+            path.write_text(json.dumps({'store': {'token_file': str(token_path)}}), encoding='utf-8')
+            def load(raw, env):
+                return SimpleNamespace(profiles={'owner': {'read_domains': ['*']}}, url='url', token=token_path.read_text(encoding='utf-8'))
+            with patch.object(plugin_api, 'default_config_path', return_value=path), patch.object(plugin_api, 'load', side_effect=load), patch.object(plugin_api, 'Router'), patch.object(plugin_api, 'Outbox'), patch.object(plugin_api, 'EngramClient'), patch.object(plugin_api, 'BridgeService'):
+                self.assertEqual(plugin_api._get_service()[1].token, 'first')
+                token_path.write_text('second-token', encoding='utf-8')
+                self.assertEqual(plugin_api._get_service()[1].token, 'second-token')
+
     def test_service_retries_failure_and_reloads_changed_config(self):
         from dashboard import plugin_api
         with tempfile.TemporaryDirectory() as directory:
