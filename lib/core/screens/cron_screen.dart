@@ -540,6 +540,11 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
       return;
     }
     final index = _jobs.indexWhere((job) => job.id == updated.id);
+    // A job of another profile (opened from Recent results) is not added to
+    // this profile's list.
+    final foreign = _profileScope == CronProfileScope.active &&
+        (updated.targetProfile ?? _profileOrDefault) != _profileOrDefault;
+    if (index < 0 && foreign) return;
     setState(() {
       if (index < 0) {
         _jobs = [..._jobs, updated];
@@ -552,10 +557,18 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
   }
 
   Future<void> _pauseOrResume(CronJob job) async {
-    if (!await confirmPauseResume(context, job) || !mounted) return;
     if (_mutationsDisabled) return _showMutationsDisabledNotice();
+    final repository = _repository;
+    final connection = widget.connection;
+    if (!await confirmPauseResume(context, job) || !mounted) return;
+    // The screen may have switched connection or profile while the dialog was open.
+    if (_mutationsDisabled ||
+        !identical(repository, _repository) ||
+        !identical(connection, widget.connection)) {
+      return;
+    }
     try {
-      final updated = await _repository.pauseOrResume(job);
+      final updated = await repository.pauseOrResume(job);
       if (!mounted) return;
       _replaceJob(updated);
       AppFeedback.of(context).notify(
@@ -691,20 +704,23 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
 
   /// Create/edit is a full page (spec 080): a long form never lives in a
   /// floating card; its pickers are floating surfaces.
-  Future<CronJob?> _showEditor({CronJob? job}) async {
+  Future<CronJob?> _showEditor({CronJob? job, CronRepository? ownerRepository}) async {
     if (_mutationsDisabled) {
       _showMutationsDisabledNotice();
       return null;
     }
     final notif = _notifications;
+    // The screen's repository guards the save; the editor's catalogs
+    // (delivery targets, models) come from the job owner's profile.
     final repository = _repository;
+    final editorRepository = ownerRepository ?? repository;
     final connection = widget.connection;
     final revokedMessage = Strings.of(context).statusReadOnly;
     return Navigator.of(context).push<CronJob>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => _CronEditorPage(
-          repository: repository,
+          repository: editorRepository,
           onSave: (result) {
             if (!mounted ||
                 _mutationsDisabled ||
@@ -848,9 +864,9 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
           readOnly: _mutationsDisabled,
           eventStream: _eventStream,
           connectionId: widget.connection.id,
-          profile: _profile,
+          profile: owner ?? _profile,
           notifications: _notifications,
-          onEdit: (current) => _showEditor(job: current),
+          onEdit: (current) => _showEditor(job: current, ownerRepository: detailRepository),
           onDelete: _delete,
           onChanged: _replaceJob,
           onOpenRun: _openRun,
@@ -1456,7 +1472,11 @@ class _CronEditorPageState extends State<_CronEditorPage> {
     _nameController = TextEditingController(
       text: job == null ? '' : CronJob.displayName(job.name),
     );
-    _promptController = TextEditingController(text: job?.prompt ?? '');
+    // The stored prompt carries the app's safety rule; the editor shows only
+    // the user's task (the rule is prefixed again on save).
+    _promptController = TextEditingController(
+      text: job == null ? '' : CronRepository.withoutSafetyRule(job.prompt),
+    );
     _timezoneController = TextEditingController(text: job?.timezone ?? '');
     _timezoneController.addListener(_onTextChanged);
     _schedule = job?.scheduleExpression.isNotEmpty == true

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
+import 'package:hermes_android/core/models/cron_job.dart';
 import 'package:hermes_android/core/services/cron_repository.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -117,5 +118,49 @@ void main() {
       ..listFails = true
       ..failAfterApply = TimeoutException('lost');
     await expectLater(create(server.repo()), throwsA(isA<TimeoutException>()));
+  });
+
+  test('bot routine without a name is named from the task, not the safety rule', () async {
+    final bodies = <Map<String, dynamic>>[];
+    final repo = CronRepository(
+      DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
+        if (request.method == 'POST') {
+          final body = jsonDecode(request.body) as Map<String, dynamic>;
+          bodies.add(body);
+          return http.Response(jsonEncode({'id': 'b1', ...body}), 200);
+        }
+        return http.Response('[]', 200);
+      })),
+      profile: 'builder',
+      botRoutines: true,
+    );
+    await repo.create(name: '', prompt: 'Check the prices', schedule: '0 9 * * *', deliver: 'bot-chat', model: '', provider: '');
+    expect(bodies.single['name'], '[bot:builder] Check the prices');
+    expect((bodies.single['prompt'] as String).startsWith(CronRepository.safetyRule), isTrue);
+    expect(CronRepository.withoutSafetyRule(bodies.single['prompt'] as String), 'Check the prices');
+  });
+
+  test('a blueprint job gets the safety rule by a follow-up edit; identical taps post once', () async {
+    final requests = <String>[];
+    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
+      requests.add('${request.method} ${request.url.path}');
+      if (request.url.path.endsWith('/blueprints/instantiate')) {
+        return http.Response(jsonEncode({'id': 'bp1', 'name': 'Digest', 'prompt': 'Summarize mail', 'schedule': '0 8 * * *', 'deliver': 'local'}), 200);
+      }
+      if (request.method == 'PUT') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        final updates = body['updates'] as Map<String, dynamic>;
+        return http.Response(jsonEncode({'id': 'bp1', 'name': 'Digest', 'prompt': updates['prompt'], 'schedule': '0 8 * * *', 'deliver': 'local'}), 200);
+      }
+      return http.Response('[]', 200);
+    })));
+    const blueprint = AutomationBlueprint(key: 'mail-digest', title: 'Mail digest', description: '', category: '', tags: [], fields: []);
+    final first = repo.instantiateBlueprint(blueprint, const {'when': '8'});
+    final second = repo.instantiateBlueprint(blueprint, const {'when': '8'});
+    expect(identical(first, second), isTrue);
+    final job = await first;
+    expect(job.prompt, CronRepository.withSafetyRule('Summarize mail'));
+    expect(requests.where((r) => r.endsWith('/blueprints/instantiate')), hasLength(1));
+    expect(requests.where((r) => r.startsWith('PUT ')), hasLength(1));
   });
 }

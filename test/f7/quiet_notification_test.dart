@@ -95,4 +95,31 @@ void main() {
     expect((await run(ok: true, id: 'r1'))['silent'], isTrue);
     expect((await run(ok: false, id: 'r2'))['silent'], isFalse);
   });
+
+  test('native rich path: a failed run alerts during quiet hours, a finished one does not', () async {
+    const rich = MethodChannel('hermes/rich_notifications');
+    final posts = <Map<Object?, Object?>>[];
+    messenger.setMockMethodCallHandler(rich, (call) async {
+      if (call.method == 'postConversation' || call.method == 'postRow') {
+        posts.add(Map<Object?, Object?>.from(call.arguments as Map));
+        return true;
+      }
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(rich, null));
+    final prefs = await SharedPreferences.getInstance();
+    await QuietPolicy(prefs).setQuietHours(enabled: true, startMinute: 600, endMinute: 600);
+    Future<Object?> run({required bool ok, required String id}) async {
+      final service = NotificationService(
+        prefs,
+        deliveryStore: NotificationDeliveryStore(databaseFactory: databaseFactoryFfi, databasePath: deliveryPath),
+      )..appInForeground = false;
+      posts.clear();
+      await service.runFinished(title: 'run', ok: ok, connId: 'node', sessionId: 's-$id', runId: id, profile: 'research');
+      expect(posts, hasLength(1), reason: 'posted through the native rich renderer');
+      return posts.single['alert'];
+    }
+    expect(await run(ok: true, id: 'n1'), isFalse);
+    expect(await run(ok: false, id: 'n2'), isTrue);
+  });
 }

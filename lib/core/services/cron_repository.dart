@@ -350,7 +350,7 @@ class CronRepository {
     // safety-rule prefix never becomes the routine's name.
     if (!botRoutines && name.trim().isEmpty) name = _serverDefaultName(withoutSafetyRule(prompt));
     prompt = withSafetyRule(prompt);
-    final effectiveName = botRoutines ? botRoutineName(profile, name, prompt) : name;
+    final effectiveName = botRoutines ? botRoutineName(profile, name, withoutSafetyRule(prompt)) : name;
     // Only an identical create still in flight is shared (a double tap);
     // once it settles the key is dropped, so a later create — after a delete,
     // or with other settings — always posts.
@@ -408,7 +408,7 @@ class CronRepository {
         'prompt': prompt,
         'schedule': schedule,
         if (timezone != null && timezone.isNotEmpty) 'timezone': timezone,
-        if (botRoutines) 'name': botRoutineName(profile, name, prompt)
+        if (botRoutines) 'name': botRoutineName(profile, name, withoutSafetyRule(prompt))
         else if (name.isNotEmpty) 'name': name,
         'deliver': deliver.isEmpty ? 'local' : deliver,
         if (model.isNotEmpty) 'model': model,
@@ -436,7 +436,9 @@ class CronRepository {
                   job.scheduleExpression == schedule &&
                   job.prompt == prompt &&
                   (job.timezone ?? '').trim() == wantedZone &&
-                  (job.deliver.isEmpty || job.deliver == wantedDeliver))
+                  (job.deliver.isEmpty || job.deliver == wantedDeliver) &&
+                  // An empty model may be pinned by the server; a chosen one must match.
+                  (model.isEmpty || job.model == model))
               .toList();
         } catch (_) {
           // Preserve the original create failure if reconciliation fails.
@@ -544,7 +546,27 @@ class CronRepository {
     }
   }
 
+  /// Blueprints are prompt templates built by Hermes itself
+  /// (POST /api/cron/blueprints/instantiate accepts only {blueprint, values}),
+  /// so the app cannot prefix its safety rule or set a timezone here; the
+  /// editor shows the safety note. An identical instantiate still in flight
+  /// is shared (a double tap posts once).
   Future<CronJob> instantiateBlueprint(
+    AutomationBlueprint blueprint,
+    Map<String, String> values,
+  ) {
+    final key = ('blueprint', _ownProfile, blueprint.key, (values.entries.toList()..sort((x, y) => x.key.compareTo(y.key))).map((e) => '${e.key}=${e.value}').join('&'));
+    final creates = _creates[client] ??= {};
+    final existing = creates[key];
+    if (existing != null) return existing;
+    final future = _instantiateOnce(blueprint, values).whenComplete(() {
+      creates.remove(key);
+    });
+    creates[key] = future;
+    return future;
+  }
+
+  Future<CronJob> _instantiateOnce(
     AutomationBlueprint blueprint,
     Map<String, String> values,
   ) async {
@@ -553,7 +575,26 @@ class CronRepository {
       'cron/blueprints/instantiate?profile=${Uri.encodeQueryComponent(targetProfile)}',
       body: {'blueprint': blueprint.key, 'values': values},
     );
-    return CronJob.fromJson(data).withSourceProfile(targetProfile);
+    final created = CronJob.fromJson(data).withSourceProfile(targetProfile);
+    // Hermes builds a blueprint's prompt server-side, so the safety rule is
+    // added by a follow-up edit of the new job. If that edit fails the
+    // routine still exists as Hermes made it (the editor showed the note).
+    if (created.id.isEmpty || created.prompt.isEmpty || created.prompt.startsWith(safetyRule)) {
+      return created;
+    }
+    try {
+      return await update(
+        created,
+        name: created.name,
+        prompt: created.prompt,
+        schedule: created.scheduleExpression,
+        deliver: created.deliver,
+        model: created.model,
+        provider: created.provider,
+      );
+    } catch (_) {
+      return created;
+    }
   }
 }
 

@@ -2622,6 +2622,7 @@ class NotificationService
     final t = NotifL10n.of(_prefs);
     return _show(
       kind: NotificationKind.localAgent,
+      failure: phase == 'failed',
       id: eventNotificationId(
         base: 7000,
         span: 512,
@@ -2655,6 +2656,7 @@ class NotificationService
     final t = NotifL10n.of(_prefs);
     return _show(
       kind: NotificationKind.localAgent,
+      failure: isError,
       id: eventNotificationId(
         base: 7600,
         span: 512,
@@ -3446,8 +3448,9 @@ class NotificationService
   static RichCardSpec _defaultRichSpec(
     NotificationKind kind,
     String title,
-    String body,
-  ) {
+    String body, {
+    bool failure = false,
+  }) {
     final line = body.trim().isEmpty || body.length > 80
         ? title
         : '$title · ${body.trim()}';
@@ -3455,6 +3458,8 @@ class NotificationService
       line: line,
       state: kind == NotificationKind.approval
           ? BotFaceBitmapState.needsYou
+          : failure
+          ? BotFaceBitmapState.failed
           : BotFaceBitmapState.idle,
     );
   }
@@ -3776,7 +3781,7 @@ class NotificationService
         body: displayBody,
         redact: redact,
         payload: payload,
-        spec: rich ?? _defaultRichSpec(kind, title, body),
+        spec: rich ?? _defaultRichSpec(kind, title, body, failure: failure),
       );
       if (posted) {
         _log('${kind.name} MOSTRADA rica (id=$id, fg=$appInForeground)');
