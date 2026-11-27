@@ -2271,6 +2271,7 @@ void main() {
           var connections = 0;
           final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
           final sockets = <WebSocket>[];
+          final closingSockets = <WebSocket>{};
           addTearDown(() async {
             for (final socket in sockets) {
               await socket.close();
@@ -2319,12 +2320,16 @@ void main() {
                   });
                 }
                 if (submits == 1) {
+                  closingSockets.add(socket);
                   await socket.close();
                   continue;
                 }
                 result = {'status': 'streaming'};
               }
-              if (frame['id'] != null && socket.readyState == WebSocket.open) {
+              // readyState can still be open after the sink stops taking writes.
+              if (frame['id'] != null &&
+                  !closingSockets.contains(socket) &&
+                  socket.readyState == WebSocket.open) {
                 socket.add(
                   jsonEncode({
                     'jsonrpc': '2.0',
@@ -2359,7 +2364,11 @@ void main() {
             storedMessageLoader: (_, _) async =>
                 durable.map(Map<String, dynamic>.of).toList(),
           );
-          addTearDown(chat.dispose);
+          addTearDown(() {
+            // Disposal closes the redialed socket too, with RPCs still queued.
+            closingSockets.addAll(sockets);
+            chat.dispose();
+          });
           await chat.loadMessages(passiveOnly: true);
           final now = DateTime.now().millisecondsSinceEpoch;
           final delivery = ActiveTurnDelivery(
@@ -2386,6 +2395,7 @@ void main() {
           expect(await send(), isFalse);
           expect(delivery.current.state, PreparedTurnState.ambiguous);
           await gateway.connectForeground();
+          closingSockets.add(sockets.last);
           await gateway.disconnectIdle();
           expect(gateway.linkParked, isTrue);
           await gateway.redialParked();
