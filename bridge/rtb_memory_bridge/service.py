@@ -108,10 +108,14 @@ class BridgeService:
                           "session": p.get("session_id"), "conversation": p.get("conversation_id"),
                           "claimed_source": p.get("claimed_source")}
             footer = "\n\n---\nrtb-provenance: " + json.dumps(provenance, separators=(",", ":"))
+            content = entry["content"] + footer
+            identity = json.dumps(["rtb-publication-v1", entry["idempotency_key"], content],
+                                  ensure_ascii=True, separators=(",", ":"))
+            operation_id = hashlib.sha256(identity.encode("utf-8")).hexdigest()
             try:
-                saved = self.client.save(entry["title"], entry["content"] + footer, project=PROJECT,
+                saved = self.client.save(entry["title"], content, project=PROJECT,
                                          type="discovery", topic_key=_topic(entry["domain"], entry["idempotency_key"]),
-                                         operation_id=entry["idempotency_key"])
+                                         operation_id=operation_id)
                 self.outbox.mark_published(entry["idempotency_key"], str(saved.get("id") if isinstance(saved, dict) else saved))
                 published += 1
             except (OSError, ValueError) as exc:

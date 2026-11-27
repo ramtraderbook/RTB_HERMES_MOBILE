@@ -1,3 +1,5 @@
+import hashlib
+import json
 import socket
 import tempfile
 import unittest
@@ -13,6 +15,50 @@ from tests.engram_harness import EngramHarness
 
 
 class Mem13RecoveryTests(unittest.TestCase):
+    def test_fresh_outbox_different_provenance_updates_same_topic(self):
+        real_socket = socket.socket
+
+        class CheckedSocket(real_socket):
+            def getsockname(self):
+                address = super().getsockname()
+                if address[1] in (7437, 7447):
+                    raise RuntimeError('Reserved port selected for fixture')
+                return address
+
+        with patch('tests.engram_harness.socket.socket', CheckedSocket):
+            harness = EngramHarness().__enter__()
+        self.addCleanup(harness.__exit__, None, None, None)
+        client = EngramClient(harness.url, harness.token, 5)
+        profiles = {'analyst': {'read_domains': ['markets'], 'write_domains': ['markets'],
+                                'publication': 'explicit'}}
+        config = BridgeConfig(harness.url, harness.token, client.discover_store_identity(), profiles)
+        args = {'title': 'Gold', 'content': 'Gold broke weekly resistance with strong trading volume.',
+                'domain': 'markets'}
+        operations = []
+        original_save = client.save
+
+        def record(*args, **kwargs):
+            operations.append(kwargs['operation_id'])
+            return original_save(*args, **kwargs)
+
+        client.save = record
+        with tempfile.TemporaryDirectory() as directory:
+            def service(name):
+                return BridgeService(config, Router(profiles), Outbox(str(Path(directory) / name)), client)
+
+            first = service('first.db')
+            self.assertEqual(first.publish('analyst', args, {'session_id': 'first'})['status'], 'queued')
+            self.assertEqual(first.deliver_pending()['published'], 1)
+            before = first.search('analyst', {'query': 'weekly resistance', 'domain': 'markets'})['results'][0]
+            second = service('second.db')
+            self.assertEqual(second.publish('analyst', args, {'session_id': 'second'})['status'], 'queued')
+            self.assertEqual(second.deliver_pending(), {'status': 'ok', 'published': 1, 'failed': 0})
+            after = second.search('analyst', {'query': 'weekly resistance', 'domain': 'markets'})['results']
+            self.assertEqual(len(after), 1)
+            self.assertEqual(after[0]['id'], before['id'])
+            self.assertIn('"session":"second"', client.get(before['id'])['content'])
+            self.assertNotEqual(operations[0], operations[1])
+
     def test_lost_acknowledgement_survives_service_recreation(self):
         real_socket = socket.socket
 
@@ -84,6 +130,10 @@ class Mem13RecoveryTests(unittest.TestCase):
             self.assertEqual(sessions[0], sessions[1])
             self.assertEqual(observations[0], observations[1])
             self.assertEqual(observations[0]['operation_id'], operations[0])
+            key = observations[0]['topic_key'].rsplit('/', 1)[-1]
+            identity = json.dumps(['rtb-publication-v1', key, observations[0]['content']],
+                                  ensure_ascii=True, separators=(',', ':'))
+            self.assertEqual(operations[0], hashlib.sha256(identity.encode('utf-8')).hexdigest())
             self.assertEqual(observations[0]['session_id'], sessions[0]['id'])
             self.assertEqual(delivery_ids[0], delivery_ids[1])
             result = service.search('analyst', {'query': 'weekly resistance', 'domain': 'markets'})
