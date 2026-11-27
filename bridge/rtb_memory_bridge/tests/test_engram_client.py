@@ -1,6 +1,8 @@
+import io
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
+from urllib.error import HTTPError
 from unittest.mock import patch
 
 from engram_client import EngramClient, StoreIdentityError
@@ -25,6 +27,38 @@ class EngramClientTests(unittest.TestCase):
             second = client.save('Unique zebra', 'updated content', project='test', type='discovery', topic_key='test-key')
             self.assertEqual(first, second)
             self.assertEqual(client.get(first)['content'], 'updated content')
+
+    def test_only_a_typed_observation_conflict_allows_a_new_operation(self):
+        conflict = b'{"error":"observation operation id conflicts with a different payload"}'
+        for route, body in (('/sessions', conflict), ('/observations', b'[]'),
+                            ('/observations', b'null'), ('/observations', b'not JSON'),
+                            ('/observations', conflict)):
+            with self.subTest(route=route, body=body):
+                client = EngramClient('http://127.0.0.1:19876', 'fixture', 1)
+                calls = []
+                failure = HTTPError(route, 409, 'Conflict', {}, io.BytesIO(body))
+
+                def request(path, data=None):
+                    calls.append(path)
+                    if path == route and calls.count(route) == 1:
+                        raise failure
+                    return {'id': 73}
+
+                with patch.object(client, '_request', side_effect=request):
+                    def save():
+                        return client.save('Title', 'Content', project='rtb', type='discovery',
+                                           topic_key='topic', operation_id='new', previous_operation_id='old')
+
+                    if route == '/observations' and body == conflict:
+                        self.assertEqual(save(), 73)
+                        expected = ['/sessions', '/observations'] * 2
+                    else:
+                        with self.assertRaises(HTTPError) as caught:
+                            save()
+                        self.assertIs(caught.exception, failure)
+                        expected = ['/sessions'] if route == '/sessions' else ['/sessions', '/observations']
+                self.assertEqual(calls, ['/observations/save-result?operation_id=old'] + expected)
+                failure.close()
 
     def test_rejects_unsafe_urls_before_request(self):
         with patch('urllib.request.urlopen') as request:

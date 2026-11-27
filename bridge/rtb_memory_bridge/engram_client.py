@@ -58,29 +58,45 @@ class EngramClient:
             raise StoreIdentityError('Store identity missing or mismatched')
         return identity
 
-    def save(self, title, content, *, project, type, topic_key, operation_id=None, previous_operation_id=None):
-        if previous_operation_id:
-            probing = True
+    @staticmethod
+    def _matches_error(exc, status, field, expected):
+        with exc:
+            if exc.code != status:
+                return False
             try:
-                self._request('/observations/save-result?operation_id=' + urllib.parse.quote(previous_operation_id, safe=''))
-                probing = False
-                return self._save(title, content, project, type, topic_key, previous_operation_id)
-            except urllib.error.HTTPError as exc:
-                with exc:
-                    expected = ((404, 'code', 'observation_save_result_not_found') if probing
-                                else (409, 'error', 'observation operation id conflicts with a different payload'))
-                    if exc.code != expected[0] or json.load(exc).get(expected[1]) != expected[2]:
-                        raise
-        return self._save(title, content, project, type, topic_key, operation_id)
+                body = json.load(exc)
+            except ValueError:
+                return False
+            return isinstance(body, dict) and body.get(field) == expected
 
-    def _save(self, title, content, project, type, topic_key, operation_id):
+    def save(self, title, content, *, project, type, topic_key, operation_id=None, previous_operation_id=None):
+        args = (title, content, project, type, topic_key)
+        if previous_operation_id:
+            query = urllib.parse.urlencode({'operation_id': previous_operation_id})
+            try:
+                self._request('/observations/save-result?' + query)
+            except urllib.error.HTTPError as exc:
+                if not self._matches_error(exc, 404, 'code', 'observation_save_result_not_found'):
+                    raise
+            else:
+                payload = self._prepare_observation(*args, previous_operation_id)
+                try:
+                    return self._request('/observations', payload)['id']
+                except urllib.error.HTTPError as exc:
+                    if not self._matches_error(exc, 409, 'error',
+                                               'observation operation id conflicts with a different payload'):
+                        raise
+        payload = self._prepare_observation(*args, operation_id)
+        return self._request('/observations', payload)['id']
+
+    def _prepare_observation(self, title, content, project, type, topic_key, operation_id):
         session = str(uuid.uuid4()) if operation_id is None else str(uuid.uuid5(uuid.NAMESPACE_URL, 'rtb-bridge:' + operation_id))
         self._request('/sessions', {'id': session, 'project': project, 'directory': ''})
         payload = {'session_id': session, 'title': title, 'content': content,
                    'project': project, 'type': type, 'topic_key': topic_key}
         if operation_id is not None:
             payload['operation_id'] = operation_id
-        return self._request('/observations', payload)['id']
+        return payload
 
     def search(self, query, *, project, limit):
         params = urllib.parse.urlencode({'q': query, 'project': project, 'limit': limit})
