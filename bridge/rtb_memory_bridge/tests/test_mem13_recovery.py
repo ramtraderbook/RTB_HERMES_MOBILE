@@ -59,7 +59,10 @@ class Mem13RecoveryTests(unittest.TestCase):
             self.assertIn('"session":"second"', client.get(before['id'])['content'])
             self.assertNotEqual(operations[0], operations[1])
 
-    def test_lost_acknowledgement_survives_service_recreation(self):
+    def test_keyed_upgrade_keeps_the_original_receipt(self):
+        self.test_lost_acknowledgement_survives_service_recreation(legacy=True)
+
+    def test_lost_acknowledgement_survives_service_recreation(self, legacy=False):
         real_socket = socket.socket
 
         class CheckedSocket(real_socket):
@@ -92,6 +95,8 @@ class Mem13RecoveryTests(unittest.TestCase):
         client._request = record_request
 
         def lose_first_ack(*args, **kwargs):
+            if legacy and not delivery_ids:
+                kwargs.update(previous_operation_id=None, operation_id=kwargs['topic_key'].rsplit('/', 1)[-1])
             operations.append(kwargs.get('operation_id'))
             result = original_save(*args, **kwargs)
             delivery_ids.append(result)
@@ -123,7 +128,6 @@ class Mem13RecoveryTests(unittest.TestCase):
             self.assertEqual(status['outbox']['failed'], 0)
             self.assertEqual(len(delivery_ids), 2)
             self.assertTrue(operations[0])
-            self.assertEqual(operations[0], operations[1])
             sessions = [data for path, data in requests if path == '/sessions']
             observations = [data for path, data in requests if path == '/observations']
             self.assertEqual(len(sessions), 2)
@@ -133,7 +137,7 @@ class Mem13RecoveryTests(unittest.TestCase):
             key = observations[0]['topic_key'].rsplit('/', 1)[-1]
             identity = json.dumps(['rtb-publication-v1', key, observations[0]['content']],
                                   ensure_ascii=True, separators=(',', ':'))
-            self.assertEqual(operations[0], hashlib.sha256(identity.encode('utf-8')).hexdigest())
+            self.assertEqual(operations[0], key if legacy else hashlib.sha256(identity.encode('utf-8')).hexdigest())
             self.assertEqual(observations[0]['session_id'], sessions[0]['id'])
             self.assertEqual(delivery_ids[0], delivery_ids[1])
             result = service.search('analyst', {'query': 'weekly resistance', 'domain': 'markets'})

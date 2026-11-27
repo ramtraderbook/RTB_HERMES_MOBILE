@@ -1,6 +1,7 @@
 """HTTP client for an isolated local Engram instance."""
 import ipaddress
 import json
+import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
@@ -57,7 +58,22 @@ class EngramClient:
             raise StoreIdentityError('Store identity missing or mismatched')
         return identity
 
-    def save(self, title, content, *, project, type, topic_key, operation_id=None):
+    def save(self, title, content, *, project, type, topic_key, operation_id=None, previous_operation_id=None):
+        if previous_operation_id:
+            probing = True
+            try:
+                self._request('/observations/save-result?operation_id=' + urllib.parse.quote(previous_operation_id, safe=''))
+                probing = False
+                return self._save(title, content, project, type, topic_key, previous_operation_id)
+            except urllib.error.HTTPError as exc:
+                with exc:
+                    expected = ((404, 'code', 'observation_save_result_not_found') if probing
+                                else (409, 'error', 'observation operation id conflicts with a different payload'))
+                    if exc.code != expected[0] or json.load(exc).get(expected[1]) != expected[2]:
+                        raise
+        return self._save(title, content, project, type, topic_key, operation_id)
+
+    def _save(self, title, content, project, type, topic_key, operation_id):
         session = str(uuid.uuid4()) if operation_id is None else str(uuid.uuid5(uuid.NAMESPACE_URL, 'rtb-bridge:' + operation_id))
         self._request('/sessions', {'id': session, 'project': project, 'directory': ''})
         payload = {'session_id': session, 'title': title, 'content': content,

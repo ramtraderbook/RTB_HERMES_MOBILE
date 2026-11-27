@@ -115,7 +115,7 @@ class BridgeService:
             try:
                 saved = self.client.save(entry["title"], content, project=PROJECT,
                                          type="discovery", topic_key=_topic(entry["domain"], entry["idempotency_key"]),
-                                         operation_id=operation_id)
+                                         operation_id=operation_id, previous_operation_id=entry["idempotency_key"])
                 self.outbox.mark_published(entry["idempotency_key"], str(saved.get("id") if isinstance(saved, dict) else saved))
                 published += 1
             except (OSError, ValueError) as exc:
