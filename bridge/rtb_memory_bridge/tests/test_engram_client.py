@@ -57,7 +57,7 @@ class EngramClientTests(unittest.TestCase):
                             save()
                         self.assertIs(caught.exception, failure)
                         expected = ['/sessions'] if route == '/sessions' else ['/sessions', '/observations']
-                self.assertEqual(calls, ['/observations/save-result?operation_id=old'] + expected)
+                self.assertEqual(calls, expected)
                 failure.close()
 
     def test_rejects_unsafe_urls_before_request(self):

@@ -72,20 +72,13 @@ class EngramClient:
     def save(self, title, content, *, project, type, topic_key, operation_id=None, previous_operation_id=None):
         args = (title, content, project, type, topic_key)
         if previous_operation_id:
-            query = urllib.parse.urlencode({'operation_id': previous_operation_id})
+            payload = self._prepare_observation(*args, previous_operation_id)
             try:
-                self._request('/observations/save-result?' + query)
+                return self._request('/observations', payload)['id']
             except urllib.error.HTTPError as exc:
-                if not self._matches_error(exc, 404, 'code', 'observation_save_result_not_found'):
+                if not self._matches_error(exc, 409, 'error',
+                                           'observation operation id conflicts with a different payload'):
                     raise
-            else:
-                payload = self._prepare_observation(*args, previous_operation_id)
-                try:
-                    return self._request('/observations', payload)['id']
-                except urllib.error.HTTPError as exc:
-                    if not self._matches_error(exc, 409, 'error',
-                                               'observation operation id conflicts with a different payload'):
-                        raise
         payload = self._prepare_observation(*args, operation_id)
         return self._request('/observations', payload)['id']
 

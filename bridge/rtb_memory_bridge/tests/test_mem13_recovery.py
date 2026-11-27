@@ -3,6 +3,7 @@ import json
 import socket
 import tempfile
 import unittest
+from urllib.error import HTTPError
 from pathlib import Path
 from unittest.mock import patch
 
@@ -58,6 +59,39 @@ class Mem13RecoveryTests(unittest.TestCase):
             self.assertEqual(after[0]['id'], before['id'])
             self.assertIn('"session":"second"', client.get(before['id'])['content'])
             self.assertNotEqual(operations[0], operations[1])
+            key = after[0]['topic_key'].rsplit('/', 1)[-1]
+            with self.assertRaises(HTTPError) as conflict:
+                client.save('Gold', client.get(before['id'])['content'], project='rtb',
+                            type='discovery', topic_key=after[0]['topic_key'], operation_id=key)
+            self.assertEqual(conflict.exception.code, 409)
+            conflict.exception.close()
+
+    def test_old_write_commit_at_upgrade_boundary(self):
+        class CheckedSocket(socket.socket):
+            def getsockname(self):
+                address = super().getsockname()
+                if address[1] in (7437, 7447):
+                    raise RuntimeError('Reserved port selected for fixture')
+                return address
+
+        with patch('tests.engram_harness.socket.socket', CheckedSocket):
+            harness = self.enterContext(EngramHarness())
+        old = EngramClient(harness.url, harness.token, 5)
+        new = EngramClient(harness.url, harness.token, 5)
+        args = ('Copper', 'Copper inventories increased last quarter.')
+        fields = dict(project='rtb', type='discovery', topic_key='copper-topic')
+        request = new._request
+        committed = []
+
+        def interleave(path, data=None):
+            if path == '/observations' and not committed:
+                committed.append(old.save(*args, **fields, operation_id='queued'))
+            return request(path, data)
+
+        with patch.object(new, '_request', side_effect=interleave):
+            observation_id = new.save(*args, **fields, operation_id='new', previous_operation_id='queued')
+        self.assertEqual(committed, [observation_id])
+        self.assertEqual(new.get(observation_id)['revision_count'], 1)
 
     def test_keyed_upgrade_keeps_the_original_receipt(self):
         self.test_lost_acknowledgement_survives_service_recreation(legacy=True)
@@ -133,10 +167,10 @@ class Mem13RecoveryTests(unittest.TestCase):
             self.assertEqual(len(sessions), 2)
             self.assertEqual(sessions[0], sessions[1])
             self.assertEqual(observations[0], observations[1])
-            self.assertEqual(observations[0]['operation_id'], operations[0])
             key = observations[0]['topic_key'].rsplit('/', 1)[-1]
             identity = json.dumps(['rtb-publication-v1', key, observations[0]['content']],
                                   ensure_ascii=True, separators=(',', ':'))
+            self.assertEqual(observations[0]['operation_id'], key)
             self.assertEqual(operations[0], key if legacy else hashlib.sha256(identity.encode('utf-8')).hexdigest())
             self.assertEqual(observations[0]['session_id'], sessions[0]['id'])
             self.assertEqual(delivery_ids[0], delivery_ids[1])
@@ -147,6 +181,11 @@ class Mem13RecoveryTests(unittest.TestCase):
             recovered = client.get(delivery_ids[0])
             self.assertEqual(recovered['content'], first['content'])
             self.assertEqual(recovered['revision_count'], first['revision_count'])
+            observation = observations[0]
+            self.assertEqual(client.save(observation['title'], observation['content'], project=observation['project'],
+                                         type=observation['type'], topic_key=observation['topic_key'],
+                                         operation_id=key), delivery_ids[0])
+            self.assertEqual(client.get(delivery_ids[0])['revision_count'], first['revision_count'])
             self.assertEqual(len(client.search('weekly resistance', project='rtb', limit=20)), 1)
 
 
