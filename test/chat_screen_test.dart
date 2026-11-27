@@ -53684,6 +53684,9 @@ void main() {
         });
         final realClock = Stopwatch()..start();
         var fakeElapsed = Duration.zero;
+        var traceFollowTiming = false;
+        var longestFollowWaitMs = 0;
+        var longestFollowPumpMs = 0;
         Future<bool> waitReal(
           bool Function() done, {
           required Duration timeout,
@@ -53695,13 +53698,23 @@ void main() {
               lastBroadcast = realClock.elapsed;
               gateway.broadcast('sessions.changed');
             }
+            final waitStarted =
+                traceFollowTiming ? realClock.elapsedMilliseconds : 0;
             await tester.runAsync(
               () => Future<void>.delayed(const Duration(milliseconds: 20)),
             );
             final lag = realClock.elapsed - fakeElapsed;
             if (lag > Duration.zero) {
               fakeElapsed += lag;
+              final pumpStarted =
+                  traceFollowTiming ? realClock.elapsedMilliseconds : 0;
               await tester.pump(lag);
+              if (traceFollowTiming) {
+                final waitMs = pumpStarted - waitStarted;
+                final pumpMs = realClock.elapsedMilliseconds - pumpStarted;
+                if (waitMs > longestFollowWaitMs) longestFollowWaitMs = waitMs;
+                if (pumpMs > longestFollowPumpMs) longestFollowPumpMs = pumpMs;
+              }
             }
           }
           return done();
@@ -54445,6 +54458,8 @@ void main() {
           }
           final aidleSamples = <int>[];
           final aidleModelSamples = <int>[];
+          final followStartedMs = realClock.elapsedMilliseconds;
+          traceFollowTiming = true;
           final followed = await waitReal(() {
             sampleWaitingEmpty();
             sampleIdleWhileServerRuns();
@@ -54456,6 +54471,14 @@ void main() {
                 liveToolIds(chat).contains('n1') &&
                 ((liveRow(chat)?['content'] as String?) ?? '').contains('N1');
           }, timeout: const Duration(seconds: 60));
+          traceFollowTiming = false;
+          final followElapsedMs = realClock.elapsedMilliseconds - followStartedMs;
+          // ignore: avoid_print
+          print('[FID20B-TIMING] variant=$variant followed=$followed '
+              'followElapsedMs=$followElapsedMs '
+              'longestWaitMs=$longestFollowWaitMs '
+              'longestPumpMs=$longestFollowPumpMs '
+              'maxSampledHiddenMs=$maxIdleWhileServerRunsMs');
           // aidle: viewport proven apart (inModel=true,
           // builtBeforeScroll=0, reachedByScroll=true); the scroll proof is not
           // repeated here because it moves the viewport for later counts.
