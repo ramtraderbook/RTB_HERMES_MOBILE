@@ -57,11 +57,14 @@ class EngramClient:
             raise StoreIdentityError('Store identity missing or mismatched')
         return identity
 
-    def save(self, title, content, *, project, type, topic_key):
-        session = str(uuid.uuid4())
+    def save(self, title, content, *, project, type, topic_key, operation_id=None):
+        session = str(uuid.uuid4()) if operation_id is None else str(uuid.uuid5(uuid.NAMESPACE_URL, 'rtb-bridge:' + operation_id))
         self._request('/sessions', {'id': session, 'project': project, 'directory': ''})
-        return self._request('/observations', {'session_id': session, 'title': title,
-            'content': content, 'project': project, 'type': type, 'topic_key': topic_key})['id']
+        payload = {'session_id': session, 'title': title, 'content': content,
+                   'project': project, 'type': type, 'topic_key': topic_key}
+        if operation_id is not None:
+            payload['operation_id'] = operation_id
+        return self._request('/observations', payload)['id']
 
     def search(self, query, *, project, limit):
         params = urllib.parse.urlencode({'q': query, 'project': project, 'limit': limit})
