@@ -89,8 +89,17 @@ class _UnifiedMemoryScreenState extends State<UnifiedMemoryScreen> {
       if (status != null) Text('${Strings.of(context).rtbMemoryPending}: ${status!.pending} / ${Strings.of(context).rtbMemoryFailed}: ${status!.failed} / ${Strings.of(context).rtbMemoryReview}: ${status!.review}'),
       if (status?.store == 'unavailable') Text(status?.message ?? Strings.of(context).rtbMemoryUnavailable),
       if (error != null) Text(error!),
-      TextField(controller: query, textInputAction: TextInputAction.search, onSubmitted: (_) => search()),
-      TextField(controller: domain),
+      TextField(
+        controller: query,
+        decoration: InputDecoration(labelText: Strings.of(context).rosterSearch),
+        textInputAction: TextInputAction.search,
+        onSubmitted: (_) => search(),
+      ),
+      TextField(
+        controller: domain,
+        decoration: InputDecoration(labelText: Strings.of(context).rtbMemoryDomain),
+      ),
+      TextButton(onPressed: search, child: Text(Strings.of(context).rosterSearch)),
       if (results?.message != null) Text(results!.message!),
       for (final item in results?.results ?? <MemoryObservation>[])
         ListTile(title: Text(item.title), subtitle: Text('${item.topicKey} · ${item.createdAt}'), onTap: () => open(item.id)),

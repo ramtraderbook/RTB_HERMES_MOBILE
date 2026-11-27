@@ -56,9 +56,11 @@ where to store it.
 
 ## Shared memory
 
-Bots publish what they learn to the collective memory according to their profile settings. The Shared
-memory screen searches it, shows where each memory came from, and lets the owner archive or request
-deletion (with confirmation). Native per-bot memories stay with each bot.
+Bots publish to collective memory according to their profile settings. In the bot profile, open
+**Advanced → Bot card → Shared memory**. Enter the search text and domain (for example, `general`),
+then tap **Search** or submit from the search field using the keyboard. Open a result to see where it
+came from. The owner can archive a note or request deletion with confirmation. Native per-bot
+memories stay with each bot.
 
 ## When something fails
 
