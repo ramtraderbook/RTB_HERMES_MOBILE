@@ -10,7 +10,7 @@ import 'package:http/testing.dart';
 void main() {
   test('bot routine create and rename retain owning profile and canonical delivery', () async {
     final requests = <http.Request>[];
-    final client = DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
+    final client = DashboardClient(host: 'hermes.local', useHttps: true, manualToken: 'token', httpClientOverride: MockClient((request) async {
       requests.add(request);
       return http.Response(jsonEncode({'id': 'routine', 'name': 'ok'}), 200);
     }));
@@ -55,6 +55,7 @@ void main() {
       final requests = <Uri>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((request) async {
           requests.add(request.url);
@@ -124,6 +125,7 @@ void main() {
     () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((request) async {
           switch (request.url.path) {
@@ -214,6 +216,7 @@ void main() {
       final requests = <Uri>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((request) async {
           requests.add(request.url);
@@ -267,6 +270,7 @@ void main() {
       final requestedProfiles = <String?>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((request) async {
           if (request.method != 'GET' || request.url.path != '/api/cron/jobs') {
@@ -300,6 +304,7 @@ void main() {
       final requested = <String?>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((request) async {
           if (request.method != 'GET' || request.url.path != '/api/cron/jobs') {
@@ -338,6 +343,7 @@ void main() {
       final requested = <String?>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((request) async {
           if (request.method != 'GET' || request.url.path != '/api/cron/jobs') {
