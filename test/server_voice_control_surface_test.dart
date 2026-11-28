@@ -20,6 +20,7 @@ void main() {
       final requests = <http.Request>[];
       final dashboard = DashboardClient(
         host: 'demo.local',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           requests.add(request);
@@ -218,6 +219,7 @@ void main() {
       final requests = <http.Request>[];
       final dashboard = DashboardClient(
         host: 'hermes-node.local',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           requests.add(request);
@@ -313,6 +315,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final dashboard = DashboardClient(
       host: 'demo.local',
+      useHttps: true,
       manualToken: 'test-token',
       httpClientOverride: MockClient((request) async {
         if (request.url.path == '/api/config') {
@@ -1016,6 +1019,7 @@ DashboardClient _schemaDashboard({
   required Map<String, dynamic> fields,
 }) => DashboardClient(
   host: 'demo.local',
+  useHttps: true,
   manualToken: 'test-token',
   httpClientOverride: MockClient((request) async {
     requests.add(request);

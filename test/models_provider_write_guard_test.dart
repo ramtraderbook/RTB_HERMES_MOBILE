@@ -37,6 +37,7 @@ class _Transport {
 
   late final client = DashboardClient(
     host: 'guard.example.test',
+    useHttps: true,
     manualToken: 'synthetic-guard-identity',
     httpClientOverride: MockClient((request) async {
       requests.add(request);
@@ -212,6 +213,7 @@ void main() {
             label: 'Synthetic guard',
             host: 'guard.example.test',
             port: 8642,
+            useHttps: true,
             apiKey: 'synth...rd',
             kind: InstanceKind.vps,
           ),
