@@ -35,6 +35,7 @@ final _connection = SavedConnection(
   label: 'Hermes QA',
   host: 'hermes.local',
   port: 8642,
+  useHttps: true,
   apiKey: 'test-only',
 );
 
