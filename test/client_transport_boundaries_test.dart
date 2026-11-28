@@ -68,12 +68,32 @@ void main() {
       );
     });
 
-    test('mantiene LAN/Tailscale y HTTPS compatibles', () {
+    test('independent provider clients reject private non-loopback cleartext', () {
+      for (final build in <Object Function()>[
+        () => normalizeExternalProviderUrl('http://192.168.1.8:11434/'),
+        () => OlliteRtClient(baseUrl: 'http://192.168.1.8:8000'),
+        () => ServerSttEngine(baseUrl: 'ws://100.100.20.30:9123'),
+        () => CustomHttpTtsEngine(
+          url: 'http://tts.local/speech',
+          bodyTemplate: '{"text":"{{text}}"}',
+        ),
+        () => OpenAiStreamingTtsEngine.buildRequest(
+          baseUrl: 'http://tts.local/v1',
+          voice: 'voice',
+          model: 'model',
+          text: 'synthetic text',
+        ),
+      ]) {
+        expect(build, throwsArgumentError);
+      }
+    });
+
+    test('independent provider clients retain HTTPS and device loopback', () {
       expect(
-        normalizeExternalProviderUrl('http://192.168.1.8:11434/'),
-        'http://192.168.1.8:11434',
+        normalizeExternalProviderUrl('http://127.0.0.1:11434/'),
+        'http://127.0.0.1:11434',
       );
-      final stt = ServerSttEngine(baseUrl: 'ws://100.100.20.30:9123');
+      final stt = ServerSttEngine(baseUrl: 'ws://localhost:9123');
       final ttsRequest = OpenAiStreamingTtsEngine.buildRequest(
         baseUrl: 'https://tts.example.com/v1',
         voice: 'voice',

@@ -2,11 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
-
-import '../utils/transport_privacy.dart';
 import 'connection_manager.dart';
 import 'hermes_update_monitor.dart';
+import 'origin_bound_http_client.dart';
 
 /// Data sources that follow a server update of [connection]. They use their
 /// own Dashboard client (closed with the session), because the session
@@ -18,19 +16,22 @@ HermesUpdateProbes hermesUpdateProbesFor(
   final client = DashboardClient.lazy(connection);
   session.result.whenComplete(client.close);
   Future<Map<String, dynamic>?> publicStatus() async {
+    final statusClient = OriginBoundHttpClient();
     try {
       final base = connection.effectiveDashboardUrl.replaceAll(
         RegExp(r'/+$'),
         '',
       );
-      final res = await http
-          .get(Uri.parse(TransportPrivacy.requireAllowed('$base/api/status')))
+      final res = await statusClient
+          .get(Uri.parse('$base/api/status'))
           .timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
       final data = jsonDecode(res.body);
       return data is Map<String, dynamic> ? data : null;
     } catch (_) {
       return null;
+    } finally {
+      statusClient.close();
     }
   }
 

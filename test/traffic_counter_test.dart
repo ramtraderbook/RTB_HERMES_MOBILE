@@ -58,14 +58,14 @@ void main() {
     );
     counter.foreground = true;
     await client.get(
-      Uri.parse('http://10.0.0.5:9119/api/sessions/abc123/messages?limit=5'),
+      Uri.parse('https://10.0.0.5:9119/api/sessions/abc123/messages?limit=5'),
     );
     await client.get(
-      Uri.parse('http://10.0.0.5:9119/api/sessions/zzz999/messages'),
+      Uri.parse('https://10.0.0.5:9119/api/sessions/zzz999/messages'),
     );
     counter.foreground = false;
     await client.post(
-      Uri.parse('http://10.0.0.5:9119/api/sessions/abc123/messages'),
+      Uri.parse('https://10.0.0.5:9119/api/sessions/abc123/messages'),
       body: 'y' * 40,
     );
 

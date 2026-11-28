@@ -35,7 +35,7 @@ SavedConnection _connection({bool readOnly = false}) => SavedConnection(
   host: 'hermes-demo.local',
   port: 8642,
   apiKey: '',
-  dashboardUrl: 'http://hermes-demo.local:9119',
+  dashboardUrl: 'https://hermes-demo.local:9119',
 );
 
 void main() {
@@ -72,10 +72,10 @@ void main() {
     SharedPreferences.setMockInitialValues({
       ...initial,
       if (serverRoute)
-        'native_voice_consent::http://hermes-demo.local:9119::profile=ops':
+        'native_voice_consent::https://hermes-demo.local:9119::profile=ops':
             'accepted',
       if (serverRoute)
-        'native_voice_mode_v1::http://hermes-demo.local:9119::profile=ops':
+        'native_voice_mode_v1::https://hermes-demo.local:9119::profile=ops':
             'server',
     });
     FlutterSecureStorage.setMockInitialValues({});
@@ -91,6 +91,7 @@ void main() {
     envWriteFails = false;
     final dashboard = DashboardClient(
       host: 'hermes-demo.local',
+      useHttps: true,
       manualToken: 'test-token',
       httpClientOverride: MockClient((request) async {
         if (request.url.path == '/api/audio/voice-live/status') {

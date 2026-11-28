@@ -242,13 +242,13 @@ void main() {
   group('OpenAiStreamingTtsEngine.buildRequest', () {
     test('endpoint, body OpenAI y SIN auth para Kokoro local', () {
       final r = OpenAiStreamingTtsEngine.buildRequest(
-        baseUrl: 'http://192.168.1.20:8880/v1',
+        baseUrl: 'http://127.0.0.1:8880/v1',
         voice: 'em_santa',
         model: 'kokoro',
         text: 'hola',
         speed: 0.9,
       );
-      expect(r.uri.toString(), 'http://192.168.1.20:8880/v1/audio/speech');
+      expect(r.uri.toString(), 'http://127.0.0.1:8880/v1/audio/speech');
       // Kokoro local sin token: no debe enviarse cabecera Authorization.
       expect(r.headers.containsKey('Authorization'), isFalse);
       final body = jsonDecode(r.body) as Map<String, dynamic>;
@@ -276,8 +276,8 @@ void main() {
   group('Asistente Kokoro', () {
     test('convierte dirección + puerto en la base /v1', () {
       expect(
-        KokoroTtsSetup.normalizeBaseUrl(address: '192.168.1.20', port: '8880'),
-        'http://192.168.1.20:8880/v1',
+        KokoroTtsSetup.normalizeBaseUrl(address: '127.0.0.1', port: '8880'),
+        'http://127.0.0.1:8880/v1',
       );
       expect(
         KokoroTtsSetup.normalizeBaseUrl(
@@ -308,7 +308,7 @@ void main() {
       final client = MockClient((request) async {
         expect(
           request.url.toString(),
-          'http://192.168.1.20:8880/v1/audio/voices',
+          'http://127.0.0.1:8880/v1/audio/voices',
         );
         return http.Response(
           jsonEncode({
@@ -321,10 +321,10 @@ void main() {
         );
       });
       final result = await KokoroTtsSetup.discover(
-        address: '192.168.1.20',
+        address: '127.0.0.1',
         client: client,
       );
-      expect(result.baseUrl, 'http://192.168.1.20:8880/v1');
+      expect(result.baseUrl, 'http://127.0.0.1:8880/v1');
       expect(result.voices, ['em_santa', 'ef_dora']);
     });
   });

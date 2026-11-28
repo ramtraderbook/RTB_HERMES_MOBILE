@@ -1360,7 +1360,7 @@ class ApiClient {
   }) : _apiKey = apiKey,
        _connectionId = connectionId,
        _profileDashboard = profileDashboard,
-       baseUrl = TransportPrivacy.requireAllowed(
+       baseUrl = TransportPrivacy.requireNotPublicCleartext(
          baseUrl.endsWith('/')
              ? baseUrl.substring(0, baseUrl.length - 1)
              : baseUrl,
@@ -2293,7 +2293,7 @@ class DashboardClient {
     http.Client? httpClientOverride,
     @visibleForTesting DateTime Function()? nowOverride,
     @visibleForTesting bool? simpleConnectOverride,
-  }) : _baseUrl = TransportPrivacy.requireAllowed(
+  }) : _baseUrl = TransportPrivacy.requireNotPublicCleartext(
          _baseWithPrefix(
            useHttps: useHttps,
            host: host,
@@ -2364,6 +2364,7 @@ class DashboardClient {
       _authModes[connectionId] = mode;
 
   Future<void> _ensureSecrets() async {
+    TransportPrivacy.requireAllowed(_baseUrl);
     final epoch = credentialEpoch;
     if (_secretsLoaded && _secretsLoader != null && _secretsEpoch != epoch) {
       _forgetLoadedSecrets();
@@ -3166,10 +3167,13 @@ class DashboardClient {
     required Duration timeout,
     int maxBytes = 512 * 1024,
   }) async {
-    // Nobody is looking at the phone: it may be on a rogue Wi-Fi. Credentials
-    // only go over TLS, loopback or a Tailscale tunnel that is really up.
-    if (!TransportPrivacy.isEncryptedPath(_baseUrl,
-        overlayActive: await _vpnActive())) {
+    // Background access must satisfy RTB transport policy as well as the
+    // encrypted-path check. An active tunnel does not authorize HTTP.
+    if (!TransportPrivacy.isRtbAllowed(_baseUrl) ||
+        !TransportPrivacy.isEncryptedPath(
+          _baseUrl,
+          overlayActive: await _vpnActive(),
+        )) {
       throw const BackgroundTransportRefused();
     }
     await _ensureSecrets();

@@ -52,6 +52,8 @@ SavedConnection _conn({String id = 'conn-1'}) => SavedConnection(
   label: 'Test',
   host: 'hermes.local',
   port: 8642,
+  useHttps: true,
+  dashboardUrl: 'https://hermes.local:9119',
   apiKey: 'test-key',
 );
 
@@ -183,7 +185,7 @@ http.Client _gateway({
 
 ApiClient _socketApi({List<Map<String, dynamic>> messages = const []}) =>
     testApiClient(
-      baseUrl: 'http://hermes.local:8642',
+      baseUrl: 'https://hermes.local:8642',
       httpClient: _gateway(finalMessages: messages),
     );
 
@@ -3014,7 +3016,7 @@ void main() {
       notifications: null,
       onTerminal: () {},
       api: testApiClient(
-        baseUrl: 'http://hermes.local:8642',
+        baseUrl: 'https://hermes.local:8642',
         httpClient: _gateway(finalMessages: const []),
       ),
     );
@@ -3039,7 +3041,7 @@ void main() {
     addTearDown(service.dispose);
     final connection = _conn(id: 'conn-repin');
     ApiClient api() => testApiClient(
-      baseUrl: 'http://hermes.local:8642',
+      baseUrl: 'https://hermes.local:8642',
       httpClient: _gateway(finalMessages: const []),
     );
 
@@ -3120,7 +3122,7 @@ void main() {
         sessionProfile: 'default',
         initialStoredSessionId: 'stored-desktop-route',
         api: testApiClient(
-          baseUrl: 'http://hermes.local:8642',
+          baseUrl: 'https://hermes.local:8642',
           httpClient: _gateway(finalMessages: const []),
         ),
         storedMessageLoader: (_, _) async => const [
@@ -3445,7 +3447,7 @@ void main() {
       sessionId: 'sess-activity',
       sessionTitle: 'Actividad',
       api: testApiClient(
-        baseUrl: 'http://hermes.local:8642',
+        baseUrl: 'https://hermes.local:8642',
         httpClient: _gateway(finalMessages: const []),
       ),
     );
@@ -3491,7 +3493,7 @@ void main() {
         sessionSnapshot: _widgetSession(),
         selectedProvider: 'openai-codex',
         api: testApiClient(
-          baseUrl: 'http://hermes.local:8642',
+          baseUrl: 'https://hermes.local:8642',
           httpClient: _gateway(finalMessages: const []),
         ),
       );
@@ -3538,7 +3540,7 @@ void main() {
           sessionId: 'mob-empty-draft',
           sessionTitle: 'Nueva conversación',
           api: testApiClient(
-            baseUrl: 'http://hermes.local:8642',
+            baseUrl: 'https://hermes.local:8642',
             httpClient: _gateway(finalMessages: const []),
           ),
         );
@@ -3649,7 +3651,7 @@ void main() {
           sessionTitle: 'Vieja',
           sessionSnapshot: _widgetSession(),
           api: testApiClient(
-            baseUrl: 'http://hermes.local:8642',
+            baseUrl: 'https://hermes.local:8642',
             httpClient: _gateway(finalMessages: const []),
           ),
         );
@@ -4740,7 +4742,7 @@ void main() {
   group('ActiveChat.reconcileAfterResume', () {
     ActiveChat chatWith(List<Map<String, dynamic>> serverMessages) {
       final api = testApiClient(
-        baseUrl: 'http://hermes.local:8642',
+        baseUrl: 'https://hermes.local:8642',
         httpClient: _gateway(finalMessages: serverMessages),
       );
       return ActiveChat(
@@ -4756,7 +4758,7 @@ void main() {
 
     ActiveChat chatWithLoader(StoredSessionMessageLoader loader) {
       final api = testApiClient(
-        baseUrl: 'http://hermes.local:8642',
+        baseUrl: 'https://hermes.local:8642',
         httpClient: MockClient((_) async => http.Response('not found', 404)),
       );
       return ActiveChat(
@@ -4866,7 +4868,7 @@ void main() {
           sessionTitle: 'Resume cache',
           sessionProfile: 'default',
           api: testApiClient(
-            baseUrl: 'http://hermes.local:8642',
+            baseUrl: 'https://hermes.local:8642',
             httpClient: MockClient(
               (_) async => http.Response('not found', 404),
             ),
@@ -5117,7 +5119,7 @@ void main() {
       final socket = DesktopChatSocket();
       addTearDown(socket.close);
       final api = testApiClient(
-        baseUrl: 'http://hermes.local:8642',
+        baseUrl: 'https://hermes.local:8642',
         httpClient: HostCounter(
           handler: (request) async {
             if (request.method == 'GET' &&
@@ -5223,7 +5225,7 @@ void main() {
             sessionTitle: key,
             sessionProfile: profile,
             api: testApiClient(
-              baseUrl: 'http://hermes.local:8642',
+              baseUrl: 'https://hermes.local:8642',
               httpClient: MockClient(
                 (_) async => http.Response('not found', 404),
               ),
@@ -5364,7 +5366,7 @@ void main() {
           sessionTitle: 'Old binding',
           sessionProfile: 'default',
           api: testApiClient(
-            baseUrl: 'http://hermes.local:8642',
+            baseUrl: 'https://hermes.local:8642',
             httpClient: MockClient(
               (_) async => http.Response('not found', 404),
             ),
@@ -5404,7 +5406,7 @@ void main() {
           sessionTitle: 'Replacement binding',
           sessionProfile: 'default',
           api: testApiClient(
-            baseUrl: 'http://hermes.local:8642',
+            baseUrl: 'https://hermes.local:8642',
             httpClient: MockClient(
               (_) async => http.Response('not found', 404),
             ),
@@ -5460,7 +5462,7 @@ void main() {
         sessionTitle: 'Compacting',
         sessionProfile: 'default',
         api: testApiClient(
-          baseUrl: 'http://hermes.local:8642',
+          baseUrl: 'https://hermes.local:8642',
           httpClient: MockClient((_) async => http.Response('not found', 404)),
         ),
         storedMessageLoader: (_, _) async => <Map<String, dynamic>>[],

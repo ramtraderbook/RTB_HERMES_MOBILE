@@ -14,6 +14,7 @@ import 'package:flutter/foundation.dart';
 import '../models/agent_profile.dart';
 import '../models/kanban.dart';
 import '../models/kanban_orchestration.dart';
+import '../utils/transport_privacy.dart';
 import 'connection_manager.dart';
 import 'traffic_counter.dart';
 
@@ -776,7 +777,7 @@ class KanbanClient {
       board: board,
     );
     final ws = await WebSocket.connect(
-      wsUri.toString(),
+      TransportPrivacy.requireAllowed(wsUri.toString()),
     ).timeout(const Duration(seconds: 10));
     // Sin ping, un socket muerto (cambio wifi→datos, NAT caducado) queda
     // zombi: el board deja de actualizarse SIN error y la reconexión de la

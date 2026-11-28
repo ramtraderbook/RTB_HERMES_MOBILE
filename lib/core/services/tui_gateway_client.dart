@@ -2518,6 +2518,7 @@ class TuiGatewayClient
   }
 
   Future<void> _connectOnceUnmetered({bool ticketRetried = false}) async {
+    TransportPrivacy.requireAllowed(_connection.effectiveDashboardUrl);
     final generation = ++_socketGeneration;
     _parked = false;
     _stopHeartbeat();

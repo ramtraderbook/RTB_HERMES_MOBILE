@@ -55,6 +55,10 @@ listening: `netstat -ano | grep ":8000 .*LISTEN"`.
   Updating keeps the app data; the signing key must be the same one.
 - Register the server: in the app, Connect → Dashboard address = the `dashboard.public_url`
   (`https://<host>.<tailnet>.ts.net`), sign in with the Dashboard owner account.
+- If a previously saved remote address uses HTTP, edit it to use the approved HTTPS endpoint. This
+  also applies to separately configured provider URLs. A LAN or tailnet IP is not a cleartext
+  exception; only `localhost` and `127.0.0.1` on the phone are. If certificate validation fails,
+  repair the certificate or hostname; do not switch to HTTP.
 - Revoke a phone: remove the device in the Tailscale admin console (it loses network access at once)
   and sign out its Dashboard session; change the Dashboard password if the phone was lost.
 

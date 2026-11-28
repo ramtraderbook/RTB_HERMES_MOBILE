@@ -190,14 +190,18 @@ void main() {
       );
     });
 
-    test('permite HTTPS y HTTP privado/Tailscale', () {
+    test('preserves HTTPS and allows cleartext only on approved loopback', () {
       expect(
         TransportPrivacy.requireAllowed('https://hermes.example.com'),
         'https://hermes.example.com',
       );
       expect(
-        TransportPrivacy.requireAllowed('http://100.100.50.7:8642'),
-        'http://100.100.50.7:8642',
+        TransportPrivacy.requireAllowed('http://127.0.0.1:8642'),
+        'http://127.0.0.1:8642',
+      );
+      expect(
+        () => TransportPrivacy.requireAllowed('http://100.100.50.7:8642'),
+        throwsArgumentError,
       );
     });
   });

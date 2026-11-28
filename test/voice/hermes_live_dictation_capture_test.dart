@@ -120,7 +120,7 @@ class _Opener {
     if (hold != null) await hold.future;
     if (refuse) return null;
     return HermesDictationStreamClient(
-      dashboardBaseUrl: 'http://192.168.1.20:9119',
+      dashboardBaseUrl: 'https://hermes.example.test:9119',
       auth: () async =>
           const DashboardWebSocketAuth(queryName: 'ticket', credential: 't'),
       connector: (_, _) => socket,

@@ -12051,7 +12051,7 @@ void main() {
       final semantics = tester.ensureSemantics();
       final requests = <http.Request>[];
       final api = testApiClient(
-        baseUrl: 'http://192.168.255.254:8642',
+        baseUrl: 'https://192.168.255.254:8642',
         connectionId: 'conn-core-read-partial-ui',
         httpClient: MockClient((request) async {
           requests.add(request);
@@ -12131,7 +12131,7 @@ void main() {
       tester,
     ) async {
       final api = testApiClient(
-        baseUrl: 'http://192.168.255.254:8642',
+        baseUrl: 'https://192.168.255.254:8642',
         httpClient: MockClient(
           (_) async => http.Response(
             jsonEncode({
@@ -12204,7 +12204,7 @@ void main() {
     (tester) async {
       final semantics = tester.ensureSemantics();
       final api = testApiClient(
-        baseUrl: 'http://192.168.255.254:8642',
+        baseUrl: 'https://192.168.255.254:8642',
         connectionId: 'conn-core-read-full-ui',
         httpClient: MockClient(
           (request) async => http.Response(
@@ -19599,7 +19599,7 @@ void main() {
         },
       });
       final api = testApiClient(
-        baseUrl: 'http://192.168.255.254:8642',
+        baseUrl: 'https://192.168.255.254:8642',
         connectionId: 'conn-long-compacted',
         httpClient: MockClient(
           (_) async => http.Response(

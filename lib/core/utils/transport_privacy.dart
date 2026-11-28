@@ -4,12 +4,9 @@ import '../../rtb/rtb_policy.dart';
 /// Hermes (gateway o dashboard), usada para avisar al usuario cuando una
 /// conexión viajaría en claro (sin TLS) fuera de una red que controla.
 ///
-/// La app permite cleartext (http/ws) porque el destino siempre lo elige el
-/// propio usuario (self-hosted) y `network_security_config.xml` no puede
-/// acotar el permiso por rango de IP. Esta clasificación es la mitigación de
-/// UX: distingue "cleartext en red privada" (razonable: LAN, Tailscale,
-/// localhost) de "cleartext hacia un host público" (el token y los mensajes
-/// viajarían en claro por Internet).
+/// Classification is not permission to connect. RTB applies the stricter
+/// policy through [TransportPrivacy.requireAllowed] and the Android release
+/// network security configuration.
 enum TransportPrivacyClass {
   /// https:// o wss://: el transporte está cifrado, sin más que avisar.
   secure,
@@ -62,13 +59,21 @@ class TransportPrivacy {
         : TransportPrivacyClass.publicCleartext;
   }
 
-  /// Límite efectivo de release: HTTP/WS solo se acepta para loopback, LAN o
-  /// Tailscale. La network security config de Android no entiende CIDR, así que
-  /// esta comprobación debe ejecutarse antes de construir cualquier cliente.
+  /// Applies the same RTB policy at the network boundary as at address
+  /// entry. Existing saved addresses and independently configured providers
+  /// must not rely on setup or on Android to reject cleartext.
   static String requireAllowed(String url) {
-    // Upstream boundary (public cleartext). RTB's stricter rule is enforced
-    // where an address is entered (isRtbAllowed) and, in release, by the
-    // Android network security config (cleartext only to loopback).
+    requireNotPublicCleartext(url);
+    if (!isRtbAllowed(url)) {
+      throw ArgumentError('RTB requires HTTPS/WSS outside device loopback.');
+    }
+    return url;
+  }
+
+  /// Keep the historical constructor error for public cleartext while allowing
+  /// a client to hold saved LAN metadata for display and repair. This is not
+  /// a network authorization; sends must use [requireAllowed].
+  static String requireNotPublicCleartext(String url) {
     if (classify(url) == TransportPrivacyClass.publicCleartext) {
       throw ArgumentError(
         'HTTP/WS público bloqueado: configura HTTPS/WSS o usa una dirección privada/Tailscale.',

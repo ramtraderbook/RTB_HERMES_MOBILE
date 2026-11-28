@@ -87,7 +87,8 @@ Future<HermesServerStatus?> defaultStatusProbe(
   Duration connect = const Duration(milliseconds: 700),
   Duration read = const Duration(milliseconds: 2500),
 }) async {
-  if (await tcpConnect(t.host, t.port, connect) != TcpOutcome.open) {
+  if (!TransportPrivacy.isRtbAllowed(t.url) ||
+      await tcpConnect(t.host, t.port, connect) != TcpOutcome.open) {
     return null;
   }
   final client = http.Client();

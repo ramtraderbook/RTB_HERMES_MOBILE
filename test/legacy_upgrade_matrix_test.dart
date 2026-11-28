@@ -123,7 +123,7 @@ void main() {
       'say the bridge can go', () async {
     bridgeEra('c1', dashboardLogin: true);
     final manager = await phone([
-      saved('c1', dashboardUrl: 'http://192.168.1.40:9119'),
+      saved('c1', dashboardUrl: 'https://192.168.1.40:9119'),
     ], active: 'c1');
     final before = ownSecrets();
     final requests = <String>[];
@@ -169,16 +169,18 @@ void main() {
     final connection = manager.getConnections().single;
     expect(connection.apiKey, 'gateway-key-c1');
     expect(connection.gatewayUrl, 'http://192.168.1.40:8642');
-    expect(connection.effectiveDashboardUrl, 'http://192.168.1.40:9119');
+    expect(connection.effectiveDashboardUrl, 'https://192.168.1.40:9119');
     expect(manager.prefs.getString(ConnectionManager.lastConnKey), 'c1');
     expect(work.signInCandidate(manager.getConnections(), 'c1'), isNull);
     expect(work.shouldOfferRemoval(manager.getConnections()), isTrue);
   });
 
-  test('paired but never had a Dashboard sign-in: still connected to the '
+  test('paired but never had a Dashboard sign-in: keeps the saved '
       'Gateway, told the one step that is left', () async {
     bridgeEra('c1');
-    final manager = await phone([saved('c1')], active: 'c1');
+    final manager = await phone([
+      saved('c1', dashboardUrl: 'https://192.168.1.40:9119'),
+    ], active: 'c1');
     final before = ownSecrets();
     final work = LegacyBridgeRetirement(
       prefs: manager.prefs,

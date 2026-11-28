@@ -172,7 +172,7 @@ void main() {
       return http.Response.bytes([1, 2, 3], 200);
     });
     final engine = OpenAiStreamingTtsEngine(
-      baseUrl: 'http://192.168.1.20:8880/v1',
+      baseUrl: 'http://127.0.0.1:8880/v1',
       voice: 'voice',
       model: 'model',
       client: client,

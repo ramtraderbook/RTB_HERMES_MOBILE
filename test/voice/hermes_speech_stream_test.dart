@@ -226,6 +226,26 @@ Future<void> _waitFor(bool Function() predicate) async {
 }
 
 void main() {
+  test('refuses private HTTP before obtaining speech credentials or dialing', () async {
+    var authCalls = 0;
+    var socketCalls = 0;
+    final client = HermesSpeechStreamClient(
+      dashboardBaseUrl: 'http://192.168.1.20:9119',
+      auth: () async {
+        authCalls++;
+        return const DashboardWebSocketAuth(queryName: 'ticket', credential: 'fixture');
+      },
+      sinkFactory: _FakePcmSink.new,
+      connector: (_, _) {
+        socketCalls++;
+        throw StateError('unexpected speech socket');
+      },
+    );
+    await expectLater(client.open(), throwsArgumentError);
+    expect(authCalls, 0);
+    expect(socketCalls, 0);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('first PCM is written before end and finish drains once', () async {

@@ -51,7 +51,7 @@ void main() {
       await tester.pump();
       await tester.enterText(
         find.byType(TextField).first,
-        'http://192.168.1.5:11434',
+        'https://192.168.1.5:11434',
       );
       await tester.pump();
       final probe = find.byWidgetPredicate(
@@ -113,7 +113,7 @@ void main() {
         host: '192.168.1.20',
         port: 8642,
         apiKey: 'unused',
-        dashboardUrl: 'http://192.168.1.20:9119',
+        dashboardUrl: 'https://192.168.1.20:9119',
       );
 
       await tester.pumpWidget(

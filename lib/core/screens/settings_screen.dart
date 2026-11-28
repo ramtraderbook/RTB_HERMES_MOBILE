@@ -10,13 +10,12 @@ import 'dart:convert';
 import '../services/startup_destination.dart';
 import '../services/dock_preferences_store.dart';
 
-import 'package:http/http.dart' as http;
-
 import '../app_header_title.dart';
 import 'cache_settings_screen.dart';
 import '../services/active_chat_service.dart';
 import '../services/chat_draft_store.dart';
 import '../services/connection_manager.dart';
+import '../services/origin_bound_http_client.dart';
 import '../services/active_profile_scope.dart';
 import '../widgets/profile_scope.dart';
 
@@ -34,7 +33,6 @@ import '../theme/text_scale.dart';
 import '../theme/theme_profile_adapter.dart';
 import '../theme/theme_profile_store.dart';
 import '../utils/api_error.dart';
-import '../utils/transport_privacy.dart';
 
 import '../services/hermes_update_preferences.dart';
 import '../services/hermes_update_monitor.dart';
@@ -3122,13 +3120,14 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
   /// Devuelve null si no responde. Permite ver el estado del servidor aunque el
   /// Dashboard tenga su propio login.
   Future<Map<String, dynamic>?> _publicServerStatus() async {
+    final statusClient = OriginBoundHttpClient();
     try {
       final base = _connection.effectiveDashboardUrl.replaceAll(
         RegExp(r'/+$'),
         '',
       );
-      final res = await http
-          .get(Uri.parse(TransportPrivacy.requireAllowed('$base/api/status')))
+      final res = await statusClient
+          .get(Uri.parse('$base/api/status'))
           .timeout(const Duration(seconds: 8));
       if (res.statusCode != 200) return null;
       final data = jsonDecode(res.body);
@@ -3136,6 +3135,8 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
     } catch (e) {
       debugPrint('[settings] status unavailable (${e.runtimeType})');
       return null;
+    } finally {
+      statusClient.close();
     }
   }
 

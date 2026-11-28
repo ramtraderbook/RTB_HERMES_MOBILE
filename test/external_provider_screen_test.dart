@@ -20,50 +20,50 @@ void main() {
   group('normalizeExternalProviderUrl', () {
     test('conserva una raíz para poder probar compatibilidad', () {
       expect(
-        normalizeExternalProviderUrl('http://192.168.1.5:11434'),
-        'http://192.168.1.5:11434',
+        normalizeExternalProviderUrl('https://192.168.1.5:11434'),
+        'https://192.168.1.5:11434',
       );
     });
 
     test('quita barra final', () {
       expect(
-        normalizeExternalProviderUrl('http://192.168.1.5:11434/'),
-        'http://192.168.1.5:11434',
+        normalizeExternalProviderUrl('https://192.168.1.5:11434/'),
+        'https://192.168.1.5:11434',
       );
     });
 
     test('quita varias barras finales', () {
       expect(
-        normalizeExternalProviderUrl('http://host:1234///'),
-        'http://host:1234',
+        normalizeExternalProviderUrl('https://host:1234///'),
+        'https://host:1234',
       );
     });
 
     test('conserva el sufijo /v1 de la URL canónica', () {
       expect(
-        normalizeExternalProviderUrl('http://host:11434/v1'),
-        'http://host:11434/v1',
+        normalizeExternalProviderUrl('https://host:11434/v1'),
+        'https://host:11434/v1',
       );
     });
 
     test('conserva /v1 y quita solo la barra final', () {
       expect(
-        normalizeExternalProviderUrl('http://host:11434/v1/'),
-        'http://host:11434/v1',
+        normalizeExternalProviderUrl('https://host:11434/v1/'),
+        'https://host:11434/v1',
       );
     });
 
     test('respeta rutas que no terminan en /v1', () {
       expect(
-        normalizeExternalProviderUrl('http://host:1234/openai'),
-        'http://host:1234/openai',
+        normalizeExternalProviderUrl('https://host:1234/openai'),
+        'https://host:1234/openai',
       );
     });
 
     test('trim de espacios', () {
       expect(
-        normalizeExternalProviderUrl('  http://host:1234  '),
-        'http://host:1234',
+        normalizeExternalProviderUrl('  https://host:1234  '),
+        'https://host:1234',
       );
     });
 
@@ -74,15 +74,15 @@ void main() {
 
   group('externalProviderBaseUrlCandidates', () {
     test('prueba la raíz y luego su endpoint OpenAI compatible', () {
-      expect(externalProviderBaseUrlCandidates('http://host:11434'), [
-        'http://host:11434',
-        'http://host:11434/v1',
+      expect(externalProviderBaseUrlCandidates('https://host:11434'), [
+        'https://host:11434',
+        'https://host:11434/v1',
       ]);
     });
 
     test('no duplica /v1 cuando ya forma parte de la URL', () {
-      expect(externalProviderBaseUrlCandidates('http://host:8000/v1'), [
-        'http://host:8000/v1',
+      expect(externalProviderBaseUrlCandidates('https://host:8000/v1'), [
+        'https://host:8000/v1',
       ]);
     });
   });
@@ -326,6 +326,7 @@ void main() {
       final calls = <http.Request>[];
       final dashboard = DashboardClient(
         host: 'hermes.example.test',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           calls.add(request);
@@ -348,6 +349,7 @@ void main() {
         'phone and explains why', (tester) async {
       final dashboard = DashboardClient(
         host: 'hermes.example.test',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((_) async => http.Response('', 404)),
       );
@@ -370,7 +372,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField).first,
-        'http://10.20.30.40:11434',
+        'https://10.20.30.40:11434',
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Test connection'));
       await tester.pumpAndSettle();
@@ -411,14 +413,14 @@ void main() {
       await tester.pumpAndSettle();
       await tester.enterText(
         find.byType(TextField).first,
-        'http://10.20.30.40:11434/v1',
+        'https://10.20.30.40:11434/v1',
       );
       await tester.tap(find.widgetWithText(FilledButton, 'Test connection'));
       await tester.pumpAndSettle();
 
       expect(
         probe.requests.map((r) => r.url.toString()),
-        contains('http://10.20.30.40:11434/v1/models'),
+        contains('https://10.20.30.40:11434/v1/models'),
       );
       expect(find.text('phone-model'), findsOneWidget);
     });
@@ -430,6 +432,7 @@ void main() {
       final calls = <http.Request>[];
       final dashboard = DashboardClient(
         host: 'hermes.example.test',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           calls.add(request);
@@ -493,6 +496,7 @@ void main() {
       final calls = <http.Request>[];
       final dashboard = DashboardClient(
         host: 'hermes.example.test',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           calls.add(request);
@@ -584,6 +588,7 @@ void main() {
       calls = [];
       dashboard = DashboardClient(
         host: 'hermes.example.test',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           calls.add(request);

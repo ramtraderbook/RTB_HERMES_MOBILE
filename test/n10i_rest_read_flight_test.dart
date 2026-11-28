@@ -32,7 +32,7 @@ class _Rig {
       notifications: null,
       onTerminal: () {},
       api: testApiClient(
-        baseUrl: 'http://hermes.local:8642',
+        baseUrl: 'https://hermes.local:8642',
         httpClient: MockClient((request) async {
           gets++;
           final first = gate;

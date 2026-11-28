@@ -358,7 +358,7 @@ void main() {
       host: 'hermes-demo.local',
       port: 8642,
       apiKey: 'test-key',
-      dashboardUrl: 'http://hermes-demo.local:9119',
+      dashboardUrl: 'https://hermes-demo.local:9119',
     );
 
     Future<(bool?, List<http.Request>)> ask({
@@ -375,6 +375,7 @@ void main() {
         profile: profile,
         dashboardFactory: (_) => DashboardClient(
           host: 'hermes-demo.local',
+          useHttps: true,
           manualToken: 'test-token',
           httpClientOverride: MockClient((request) async {
             requests.add(request);
@@ -386,7 +387,7 @@ void main() {
     }
 
     const accepted = <String, Object>{
-      'native_voice_consent::http://hermes-demo.local:9119': 'accepted',
+      'native_voice_consent::https://hermes-demo.local:9119': 'accepted',
     };
 
     test(

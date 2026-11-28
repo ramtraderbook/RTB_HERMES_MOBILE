@@ -72,6 +72,15 @@ void main() {
       expect(tts.extraBody, {'lang_code': 'es'});
     });
 
+    test('private non-loopback HTTP provider remains on the relay', () {
+      final config = VoiceClientConfig.fromResponse(response(
+        stt: openAiStt(extra: {'base_url': 'http://192.168.1.20/v1'}),
+        tts: openAiTts(extra: {'base_url': 'http://tts.local/v1'}),
+      ))!;
+      expect(config.stt, isNull);
+      expect(config.tts, isNull);
+    });
+
     test('every wire Desktop speaks is recognised', () {
       for (final (wire, expected) in [
         ('openai-multipart', DirectSttWire.openAiMultipart),
@@ -173,9 +182,9 @@ void main() {
       }
       for (final url in [
         'https://stt.example.com/v1',
-        'http://192.168.1.20:8000/v1',
-        'http://100.101.102.103:8000/v1',
-        'http://whisper.tail1234.ts.net/v1',
+        'https://192.168.1.20:8000/v1',
+        'https://100.101.102.103:8000/v1',
+        'https://whisper.tail1234.ts.net/v1',
         'http://127.0.0.1:8000/v1',
       ]) {
         final config = VoiceClientConfig.fromResponse(
@@ -602,6 +611,7 @@ void main() {
       final bytes = await direct.synthesize(ttsWith(const {}), 'Hola.');
       expect(bytes, [1, 2, 3]);
       expect(seen.url.toString(), 'https://tts.example.test/v1/audio/speech');
+      expect(seen.followRedirects, isFalse);
       expect(seen.headers['Authorization'], 'Bearer $secret');
       expect(seen.headers['Content-Type'], startsWith('application/json'));
       expect(jsonDecode(seen.body), {

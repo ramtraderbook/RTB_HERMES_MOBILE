@@ -8,6 +8,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../rtb/rtb_policy.dart';
+import '../utils/transport_privacy.dart';
 import 'connection_manager.dart';
 
 /// «Your Hermes is starting»: a Dashboard answering 502/503/504 (or refusing
@@ -48,7 +49,7 @@ bool isNousCloudHost(String host) {
 /// `GET /api/health` (public) answered 200. Never follows redirects.
 Future<bool> dashboardHealthOk(http.Client client, String base) async {
   try {
-    final uri = Uri.parse('$base/api/health');
+    final uri = Uri.parse(TransportPrivacy.requireAllowed('$base/api/health'));
     if (!rtbAllowNousCloud && isNousCloudHost(uri.host)) return false;
     final request = http.Request('GET', uri)
       ..followRedirects = false;

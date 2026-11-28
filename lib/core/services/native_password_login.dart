@@ -68,8 +68,8 @@ class NativePasswordLogin {
   }) async {
     NativePasswordLoginException fail(NativePasswordFailure f) =>
         NativePasswordLoginException(f);
-    // Policy first: nothing is sent to a public cleartext host, nor to a
-    // private http one the owner has not agreed to.
+    // Policy first: prior consent does not allow RTB to send credentials
+    // to a cleartext endpoint outside device loopback.
     final String allowed;
     try {
       allowed = TransportPrivacy.requireAllowed(baseUrl);

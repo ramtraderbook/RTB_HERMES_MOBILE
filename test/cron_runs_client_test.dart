@@ -21,17 +21,18 @@ void main() {
     expect(hits, 0);
   });
 
-  test('mantiene HTTP privado y HTTPS remotos compatibles', () {
-    final privateClient = CronRunsClient(host: '192.168.1.20');
+  test('rejects private non-loopback HTTP and preserves loopback and HTTPS', () {
+    expect(() => CronRunsClient(host: '192.168.1.20'), throwsArgumentError);
+    final loopbackClient = CronRunsClient(host: '127.0.0.1');
     final secureClient = CronRunsClient(
       host: 'dashboard.example.com',
       port: 443,
       useHttps: true,
     );
-    addTearDown(privateClient.close);
+    addTearDown(loopbackClient.close);
     addTearDown(secureClient.close);
 
-    expect(privateClient.baseUrl, 'http://192.168.1.20:9119');
+    expect(loopbackClient.baseUrl, 'http://127.0.0.1:9119');
     expect(secureClient.baseUrl, 'https://dashboard.example.com:443');
   });
 }

@@ -30,7 +30,7 @@ void main() {
     });
     await http.runWithClient(() async {
       final client = OriginBoundHttpClient(null, const Duration(seconds: 1));
-      await client.get(Uri.parse('http://hermes.local:8642/x'));
+      await client.get(Uri.parse('https://hermes.local:8642/x'));
     }, () => mock);
     expect(hits, 1);
   });

@@ -63,7 +63,7 @@ const _ticket = DashboardWebSocketAuth(
 HermesDictationStreamClient _client(
   _FakeDictationSocket? socket, {
   String? profile,
-  String base = 'http://192.168.1.20:9119',
+  String base = 'http://127.0.0.1:9119',
   List<Uri>? uris,
   Future<DashboardWebSocketAuth> Function()? auth,
 }) => HermesDictationStreamClient(
@@ -77,6 +77,23 @@ HermesDictationStreamClient _client(
 );
 
 void main() {
+  test('refuses private HTTP before obtaining dictation credentials or dialing', () async {
+    var authCalls = 0;
+    final dialed = <Uri>[];
+    final client = _client(
+      null,
+      base: 'http://192.168.1.20:9119',
+      uris: dialed,
+      auth: () async {
+        authCalls++;
+        return _ticket;
+      },
+    );
+    expect(await client.open(sampleRate: 16000), isNull);
+    expect(authCalls, 0);
+    expect(dialed, isEmpty);
+  });
+
   test('builds the Desktop route with the Dashboard ticket and profile', () {
     final client = _client(
       null,

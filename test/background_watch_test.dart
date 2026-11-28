@@ -29,7 +29,7 @@ CronExecutionSnapshot _cronExecution(String executionId, String status) =>
 
 SavedConnection _dashboardConnection({
   String id = 'demo-node',
-  String dashboardUrl = 'http://192.168.1.40:9119',
+  String dashboardUrl = 'https://192.168.1.40:9119',
   AuthMode dashboardAuthMode = AuthMode.cookieSession,
 }) => SavedConnection(
   id: id,
@@ -1127,7 +1127,7 @@ void main() {
         host: '192.168.1.40',
         port: 8642,
         apiKey: 'must-not-be-persisted',
-        dashboardUrl: 'http://192.168.1.40:9119',
+        dashboardUrl: 'https://192.168.1.40:9119',
       ),
     ]);
 

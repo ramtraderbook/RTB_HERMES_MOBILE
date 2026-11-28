@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import '../../utils/transport_privacy.dart';
 import '../connection_manager.dart';
 import 'hermes_pcm_stream.dart';
 import 'voice_latency_trace.dart';
@@ -184,6 +185,7 @@ class HermesSpeechStreamClient {
   }
 
   Future<HermesSpeechStreamSession> open() async {
+    TransportPrivacy.requireAllowed(dashboardBaseUrl);
     final credentials = await auth();
     final uri = buildUri(credentials);
     final socket = _connector(uri, credentials.headers);

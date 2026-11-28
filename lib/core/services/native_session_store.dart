@@ -7,6 +7,7 @@ import 'dart:ui' show IsolateNameServer;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../utils/transport_privacy.dart';
 import 'mobile_oauth.dart';
 import 'secure_storage.dart';
 
@@ -388,7 +389,7 @@ class NativeSessionCoordinator {
     try {
       final request = http.Request(
         'POST',
-        Uri.parse('${session.baseUrl}/auth/native/refresh'),
+        Uri.parse(TransportPrivacy.requireAllowed('${session.baseUrl}/auth/native/refresh')),
       )..followRedirects = false;
       request.headers['Content-Type'] = 'application/json';
       request.body = jsonEncode({
