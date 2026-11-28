@@ -63,7 +63,7 @@ const _otherOriginLines = {
   },
   // The Dashboard's native OAuth refresh.
   'lib/core/services/native_session_store.dart': {
-    r"Uri.parse('${session.baseUrl}/auth/native/refresh'),",
+    r"Uri.parse(TransportPrivacy.requireAllowed('${session.baseUrl}/auth/native/refresh')),",
   },
   // A Kokoro TTS server chosen by the user.
   'lib/core/services/voice/tts_engine.dart': {
@@ -213,7 +213,7 @@ void main() {
       host: '127.0.0.2',
       port: 9119,
       apiKey: '',
-      dashboardUrl: 'http://127.0.0.2:9119',
+      dashboardUrl: 'https://127.0.0.2:9119',
       kind: InstanceKind.vps,
     );
 
