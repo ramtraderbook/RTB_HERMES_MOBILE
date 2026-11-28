@@ -143,6 +143,7 @@ Future<void> _pumpBoard(
     _connection,
     dashboardClient: DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: _client(),
     ),

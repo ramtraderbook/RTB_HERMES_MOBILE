@@ -146,6 +146,7 @@ _client({bool readOnly = false, _Responder respond = _defaultAnswer}) {
       host: 'hermes.local',
       port: 8642,
       apiKey: 'k',
+      useHttps: true,
       readOnly: readOnly,
     ),
     dashboard: dashboard,

@@ -33,6 +33,7 @@ class _Server {
 
   DashboardClient client() => DashboardClient(
     host: 'hermes.local',
+    useHttps: true,
     manualToken: 'token',
     httpClientOverride: MockClient((request) async {
       requests.add(request);
