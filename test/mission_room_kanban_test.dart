@@ -28,6 +28,7 @@ void main() {
         });
         final dashboard = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'session-token',
           httpClientOverride: MockClient((_) async {
             requests++;
@@ -82,6 +83,7 @@ void main() {
     () async {
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'session-token',
         httpClientOverride: MockClient(
           (_) async => http.Response(
@@ -120,6 +122,7 @@ void main() {
     final requests = <Uri>[];
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         requests.add(request.url);
@@ -172,6 +175,7 @@ void main() {
     final requests = <Uri>[];
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         requests.add(request.url);
@@ -205,6 +209,7 @@ void main() {
     var posts = 0;
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'POST') posts++;
@@ -233,6 +238,7 @@ void main() {
   test('current board outside the advertised catalog fails closed', () async {
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient(
         (_) async => http.Response(
@@ -267,6 +273,7 @@ void main() {
       late http.Request captured;
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'session-token',
         httpClientOverride: MockClient((request) async {
           if (request.method == 'GET') {
@@ -326,6 +333,7 @@ void main() {
     () async {
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'session-token',
         httpClientOverride: MockClient((request) async {
           if (request.method == 'GET') {
@@ -364,6 +372,7 @@ void main() {
     var postCalls = 0;
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'POST') postCalls++;
@@ -417,6 +426,7 @@ void main() {
     () async {
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'session-token',
         httpClientOverride: MockClient(
           (_) async => http.Response('{"unexpected":[]}', 200),
