@@ -237,6 +237,7 @@ void main() {
     test('reads the profile config and the defaults', () async {
       final requests = <http.Request>[];
       final dashboard = DashboardClient(
+        useHttps: true,
         host: 'hermes.test',
         port: 9119,
         manualToken: 'test-token',
@@ -289,6 +290,7 @@ void main() {
 
     test('defaults that fail fall back to the backend default', () async {
       final dashboard = DashboardClient(
+        useHttps: true,
         host: 'hermes.test',
         port: 9119,
         manualToken: 'test-token',
@@ -314,6 +316,7 @@ void main() {
 
     test('a config that fails loads nothing', () async {
       final dashboard = DashboardClient(
+        useHttps: true,
         host: 'hermes.test',
         port: 9119,
         manualToken: 'test-token',

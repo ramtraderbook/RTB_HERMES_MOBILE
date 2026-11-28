@@ -130,6 +130,7 @@ void main() {
     late int configStatus;
 
     DashboardClient dashboard() => DashboardClient(
+      useHttps: true,
       host: '192.168.1.20',
       port: 9119,
       manualToken: 'test-token',

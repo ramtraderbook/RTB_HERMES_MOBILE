@@ -21,6 +21,7 @@ import 'support/fake_local_models_server.dart';
 DashboardClient _dashboard(FakeLocalModelsServer local, {int statusCode = 0}) {
   final localClient = local.client;
   return DashboardClient(
+    useHttps: true,
     host: 'hermes.local',
     port: 9119,
     manualToken: 'dashboard-token',

@@ -47,6 +47,7 @@ final class _Gateway implements HermesDesktopFreeTierGateway {
 }
 
 DashboardClient _dashboard() => DashboardClient(
+  useHttps: true,
   host: 'hermes.example.test',
   manualToken: 'test-token',
   httpClientOverride: MockClient((request) async {
