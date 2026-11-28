@@ -136,7 +136,7 @@ void main() {
     await tester.runAsync(
       () => manager.saveConnection(
         'QA',
-        '127.0.0.2',
+        '127.0.0.1',
         8642,
         'test-key',
         kind: InstanceKind.vps,

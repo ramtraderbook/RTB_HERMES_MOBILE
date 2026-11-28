@@ -404,6 +404,7 @@ void main() {
       final created = <Map<String, dynamic>>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((request) async {
           final path = request.url.path;
@@ -605,6 +606,7 @@ void main() {
               connection,
               dashboardClient: DashboardClient(
                 host: 'hermes.local',
+                useHttps: true,
                 manualToken: 'session-token',
                 httpClientOverride: client,
               ),

@@ -76,6 +76,7 @@ class _Fixture {
       connection,
       dashboardClient: DashboardClient(
         host: 'example.test',
+        useHttps: true,
         manualToken: 'fixture-token',
         httpClientOverride: MockClient((request) async {
           if (request.url.path.endsWith('/kanban/board')) {
