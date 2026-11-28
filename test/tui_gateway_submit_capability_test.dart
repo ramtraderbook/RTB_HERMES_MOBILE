@@ -49,6 +49,8 @@ class _RotationChannel implements WebSocketChannel {
   final allMethods = <String>[];
   final void Function() onRosterClosed;
   final incoming = StreamController<dynamic>(sync: true);
+
+  @override
   late final WebSocketSink sink = _RotationSink(this);
 
   @override
