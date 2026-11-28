@@ -102,6 +102,7 @@ void main() {
         host: 'hermes.local',
         port: 8642,
         apiKey: 'test-only',
+        dashboardUrl: 'https://hermes.local:9119',
       ),
       dashboard: _ControlTicketDashboard(),
       channelFactory: (_, _) => _InMemoryControlChannel(requests.add),
