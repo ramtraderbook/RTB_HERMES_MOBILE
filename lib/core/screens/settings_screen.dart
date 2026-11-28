@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/app_localizations.dart';
 
 import 'dart:async';
-import 'dart:convert';
 
 import '../services/startup_destination.dart';
 import '../services/dock_preferences_store.dart';
@@ -15,7 +14,6 @@ import 'cache_settings_screen.dart';
 import '../services/active_chat_service.dart';
 import '../services/chat_draft_store.dart';
 import '../services/connection_manager.dart';
-import '../services/origin_bound_http_client.dart';
 import '../services/active_profile_scope.dart';
 import '../widgets/profile_scope.dart';
 
@@ -3120,23 +3118,11 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
   /// Devuelve null si no responde. Permite ver el estado del servidor aunque el
   /// Dashboard tenga su propio login.
   Future<Map<String, dynamic>?> _publicServerStatus() async {
-    final statusClient = OriginBoundHttpClient();
     try {
-      final base = _connection.effectiveDashboardUrl.replaceAll(
-        RegExp(r'/+$'),
-        '',
-      );
-      final res = await statusClient
-          .get(Uri.parse('$base/api/status'))
-          .timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return null;
-      final data = jsonDecode(res.body);
-      return data is Map<String, dynamic> ? data : null;
+      return await readPublicHermesStatus(_connection);
     } catch (e) {
       debugPrint('[settings] status unavailable (${e.runtimeType})');
       return null;
-    } finally {
-      statusClient.close();
     }
   }
 
