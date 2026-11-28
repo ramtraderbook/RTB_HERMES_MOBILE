@@ -23,7 +23,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   const secret = 'sk-test-SECRET-0123456789';
-  const identity = 'http://hermes.test:9119';
+  const identity = 'https://hermes.test:9119';
 
   Map<String, dynamic> directStt() => {
     'mode': 'direct',
@@ -384,6 +384,7 @@ void main() {
   test('DashboardClient reads voice-config for the profile', () async {
     final requests = <http.Request>[];
     final dashboard = DashboardClient(
+      useHttps: true,
       host: 'hermes.test',
       port: 9119,
       manualToken: 'test-token',
@@ -453,6 +454,7 @@ void main() {
       final dashboardPaths = <String>[];
       final providerCalls = <Uri>[];
       final dashboard = DashboardClient(
+        useHttps: true,
         host: 'hermes.test',
         port: 9119,
         manualToken: 'test-token',

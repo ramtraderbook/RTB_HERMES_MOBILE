@@ -217,6 +217,7 @@ void main() {
         label: 'Instancia A',
         host: '127.0.0.2',
         port: 8642,
+        useHttps: true,
         apiKey: 'test-key',
         kind: InstanceKind.vps,
       );
@@ -930,6 +931,7 @@ void main() {
       label: 'Instancia A',
       host: '127.0.0.2',
       port: 8642,
+      useHttps: true,
       apiKey: 'test-key',
       kind: InstanceKind.vps,
     );
@@ -1099,6 +1101,7 @@ void main() {
       label: 'Instancia $id',
       host: '127.0.0.2',
       port: 8642,
+      useHttps: true,
       apiKey: 'key-$id',
       kind: InstanceKind.vps,
     );

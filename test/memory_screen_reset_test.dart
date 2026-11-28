@@ -52,6 +52,7 @@ class _Server {
       .toList();
 
   DashboardClient get client => DashboardClient(
+    useHttps: true,
     host: 'hermes.local',
     port: 9119,
     manualToken: 'dashboard-token',

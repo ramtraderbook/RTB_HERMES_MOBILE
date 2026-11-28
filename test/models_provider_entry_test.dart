@@ -38,6 +38,7 @@ void main() {
       final pending = Completer<http.Response>();
       final requests = <http.Request>[];
       final client = DashboardClient(
+        useHttps: true,
         host: 'server.example.test',
         manualToken: 'synthetic-dashboard-identity',
         httpClientOverride: MockClient((request) async {
