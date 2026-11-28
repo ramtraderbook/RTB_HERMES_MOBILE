@@ -26,6 +26,7 @@ DashboardClient _dashboard(FakeLocalModelsServer local) {
   return DashboardClient(
     host: 'hermes.local',
     port: 9119,
+    useHttps: true,
     manualToken: 'dashboard-token',
     httpClientOverride: MockClient((request) async {
       switch (request.url.path) {
