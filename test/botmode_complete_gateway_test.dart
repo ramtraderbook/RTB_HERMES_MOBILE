@@ -9,7 +9,7 @@ import 'package:hermes_android/core/models/bot_visual_identity.dart';
 import 'support/rpc_frame_helpers.dart';
 
 class _Auth extends DashboardClient {
-  _Auth() : super(host: 'hermes.local', manualToken: 'test');
+  _Auth() : super(host: 'hermes.local', useHttps: true, manualToken: 'test');
   @override
   Future<DashboardWebSocketAuth> webSocketAuth() async =>
       const DashboardWebSocketAuth(queryName: 'ticket', credential: 'test');
@@ -81,6 +81,7 @@ void main() {
           label: 'Test',
           host: 'hermes.local',
           port: 8642,
+          useHttps: true,
           apiKey: '',
         ),
         dashboard: _Auth(),
@@ -118,6 +119,7 @@ void main() {
             label: 'Test',
             host: 'hermes.local',
             port: 8642,
+            useHttps: true,
             apiKey: '',
           ),
           dashboard: _Auth(),
