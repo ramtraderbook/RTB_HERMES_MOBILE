@@ -13,7 +13,7 @@ import 'package:http/testing.dart';
 void main() {
   testWidgets('routine editor shows the safety note and prefixes the safety rule once on save', (tester) async {
     final posts = <Map<String, dynamic>>[];
-    final client = DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
+    final client = DashboardClient(host: 'hermes.local', useHttps: true, manualToken: 'token', httpClientOverride: MockClient((request) async {
       if (request.url.path == '/api/cron/jobs') {
         if (request.method == 'POST') {
           final body = jsonDecode(request.body) as Map<String, dynamic>;

@@ -59,7 +59,7 @@ void main() {
       httpClient: httpClient,
     );
     final b = testApiClient(
-      baseUrl: 'http://127.0.0.2:9312',
+      baseUrl: 'https://127.0.0.2:9312',
       httpClient: httpClient,
     );
     addTearDown(a.close);

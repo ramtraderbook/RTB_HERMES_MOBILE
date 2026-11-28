@@ -100,6 +100,7 @@ void main() {
     tester.view.devicePixelRatio = 1;
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: httpClient,
     );

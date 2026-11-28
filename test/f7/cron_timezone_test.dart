@@ -13,7 +13,7 @@ import 'package:hermes_android/core/models/cron_job.dart';
 void main() {
   testWidgets('timezone is optional, sent when selected, and invalid input is rejected', (tester) async {
     final posts = <Map<String, dynamic>>[];
-    final client = DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
+    final client = DashboardClient(host: 'hermes.local', useHttps: true, manualToken: 'token', httpClientOverride: MockClient((request) async {
       if (request.url.path == '/api/cron/jobs') {
         if (request.method == 'POST') {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -60,7 +60,7 @@ void main() {
   });
   test('update distinguishes unchanged timezone from clearing it', () async {
     final updates = <Map<String, dynamic>>[];
-    final client = DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
+    final client = DashboardClient(host: 'hermes.local', useHttps: true, manualToken: 'token', httpClientOverride: MockClient((request) async {
       updates.add((jsonDecode(request.body) as Map<String, dynamic>)['updates'] as Map<String, dynamic>);
       return http.Response('{"id":"job1", "profile":"default"}', 200);
     }));

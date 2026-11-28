@@ -13,6 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 DashboardClient _client() => DashboardClient(
   host: 'hermes.local',
+  useHttps: true,
   manualToken: 'token',
   httpClientOverride: MockClient((request) async {
     if (request.method == 'GET' && request.url.path == '/api/cron/jobs') {
