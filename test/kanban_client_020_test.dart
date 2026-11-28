@@ -24,6 +24,7 @@ void main() {
     final requests = <http.Request>[];
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         requests.add(request);
@@ -94,6 +95,7 @@ void main() {
     final requests = <http.Request>[];
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         requests.add(request);
@@ -156,6 +158,7 @@ void main() {
     var calls = 0;
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         calls++;
@@ -180,6 +183,7 @@ void main() {
     final requests = <http.Request>[];
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         requests.add(request);
@@ -260,6 +264,7 @@ void main() {
     var calls = 0;
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         calls++;
@@ -282,6 +287,7 @@ void main() {
       final requests = <http.Request>[];
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'session-token',
         httpClientOverride: MockClient((request) async {
           requests.add(request);
@@ -354,6 +360,7 @@ void main() {
       final requests = <http.Request>[];
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'session-token',
         httpClientOverride: MockClient((request) async {
           requests.add(request);
@@ -419,6 +426,7 @@ void main() {
     final bodies = <Map<String, dynamic>>[];
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         bodies.add(Map<String, dynamic>.from(jsonDecode(request.body) as Map));
@@ -452,6 +460,7 @@ void main() {
       var calls = 0;
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'session-token',
         httpClientOverride: MockClient((request) async {
           calls++;

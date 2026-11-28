@@ -91,6 +91,7 @@ final class _Sink implements WebSocketSink {
       label: 'wire',
       host: 'hermes.local',
       port: 8642,
+      useHttps: true,
       apiKey: 'k',
       readOnly: readOnly,
     ),
