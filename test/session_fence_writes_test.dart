@@ -99,6 +99,7 @@ ApiClient _api(_OwnerDashboard hermes) => ApiClient.forConnection(
     host: '127.0.0.2',
     port: 8642,
     apiKey: 'test-key-1',
+    useHttps: true,
     kind: InstanceKind.vps,
   ),
   httpClient: hermes.client(),

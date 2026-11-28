@@ -17,12 +17,13 @@ import 'package:http/testing.dart';
 ApiClient _client(String host, http.Client mock) {
   final dashboard = DashboardClient(
     host: host,
+    useHttps: true,
     basicUser: 'synthetic-user',
     basicPass: 'synthetic-password',
     httpClientOverride: mock,
   );
   return ApiClient(
-    baseUrl: 'http://$host:9119',
+    baseUrl: 'https://$host:9119',
     apiKey: '',
     httpClient: mock,
     profileDashboard: dashboard,

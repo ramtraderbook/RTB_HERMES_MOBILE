@@ -63,6 +63,7 @@ void main() {
     Map<String, dynamic>? createdBody;
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/api/cron/jobs') {
@@ -188,6 +189,7 @@ void main() {
     final requestedProfiles = <String?>[];
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/api/cron/jobs') {
@@ -284,6 +286,7 @@ void main() {
     addTearDown(events.close);
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/api/cron/jobs') {

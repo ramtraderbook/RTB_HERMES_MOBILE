@@ -9,6 +9,7 @@ DashboardClient _client(
 ) {
   final client = DashboardClient(
     host: 'hermes.example.test',
+    useHttps: true,
     manualToken: 'token',
     httpClientOverride: MockClient(handler),
   );

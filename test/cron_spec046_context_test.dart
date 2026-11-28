@@ -54,6 +54,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       port: 9119,
       manualToken: 'dashboard-token',
       httpClientOverride: MockClient((request) async {
@@ -90,6 +91,7 @@ void main() {
       var reads = 0;
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'dashboard-token',
         httpClientOverride: MockClient((request) async {
@@ -129,6 +131,7 @@ void main() {
       var detailReads = 0;
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'dashboard-token',
         httpClientOverride: MockClient((request) async {
@@ -177,6 +180,7 @@ void main() {
       var reads = 0;
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'dashboard-token',
         httpClientOverride: MockClient((request) async {
