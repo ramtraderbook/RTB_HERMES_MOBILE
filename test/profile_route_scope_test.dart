@@ -8,6 +8,7 @@ void main() {
     Uri? requested;
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient((request) async {
         requested = request.url;

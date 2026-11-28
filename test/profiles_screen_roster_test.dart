@@ -182,6 +182,7 @@ void main() {
       // Old Dashboard: no /api/profiles.
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((_) async => http.Response('{}', 404)),
       );

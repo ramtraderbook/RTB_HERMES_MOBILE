@@ -34,6 +34,7 @@ final class FakeProfilesServer {
   int mutations = 0;
   late final DashboardClient client = DashboardClient(
     host: 'hermes.local',
+    useHttps: true,
     manualToken: 'token',
     httpClientOverride: MockClient((request) async {
       if (request.url.path == '/api/profiles' && request.method == 'GET') {
