@@ -10,6 +10,7 @@ import 'package:http/testing.dart';
 
 DashboardClient _client(List<http.Request> seen) => DashboardClient(
   host: 'hermes.local',
+  useHttps: true,
   port: 9119,
   manualToken: 'dashboard-token',
   httpClientOverride: MockClient((request) async {

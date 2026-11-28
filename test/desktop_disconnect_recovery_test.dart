@@ -4723,6 +4723,7 @@ void main() {
     () async {
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'unused',
         httpClientOverride: MockClient(
           (_) async => throw TimeoutException('synthetic ticket timeout'),
@@ -4775,6 +4776,7 @@ void main() {
     () async {
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'unused',
         httpClientOverride: MockClient(
           (_) async => throw TimeoutException('synthetic ticket timeout'),
@@ -4833,6 +4835,7 @@ void main() {
     () async {
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'unused',
         httpClientOverride: MockClient((_) async => http.Response('{}', 200)),
       );
