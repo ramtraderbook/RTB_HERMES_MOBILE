@@ -38,6 +38,7 @@ DashboardClient _client(
   Future<http.Response> Function(http.Request request) handler,
 ) => DashboardClient(
   host: 'hermes.local',
+  useHttps: true,
   port: 9119,
   manualToken: 'dashboard-token',
   httpClientOverride: MockClient(handler),

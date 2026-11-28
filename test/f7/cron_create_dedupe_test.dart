@@ -22,6 +22,7 @@ class _Server {
 
   CronRepository repo() => CronRepository(DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((request) async {
           if (request.method == 'POST') {
@@ -123,7 +124,7 @@ void main() {
   test('bot routine without a name is named from the task, not the safety rule', () async {
     final bodies = <Map<String, dynamic>>[];
     final repo = CronRepository(
-      DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
+      DashboardClient(host: 'hermes.local', useHttps: true, manualToken: 'token', httpClientOverride: MockClient((request) async {
         if (request.method == 'POST') {
           final body = jsonDecode(request.body) as Map<String, dynamic>;
           bodies.add(body);
@@ -142,7 +143,7 @@ void main() {
 
   test('a blueprint job gets the safety rule by a follow-up edit; identical taps post once', () async {
     final requests = <String>[];
-    final repo = CronRepository(DashboardClient(host: 'hermes.local', manualToken: 'token', httpClientOverride: MockClient((request) async {
+    final repo = CronRepository(DashboardClient(host: 'hermes.local', useHttps: true, manualToken: 'token', httpClientOverride: MockClient((request) async {
       requests.add('${request.method} ${request.url.path}');
       if (request.url.path.endsWith('/blueprints/instantiate')) {
         return http.Response(jsonEncode({'id': 'bp1', 'name': 'Digest', 'prompt': 'Summarize mail', 'schedule': '0 8 * * *', 'deliver': 'local'}), 200);

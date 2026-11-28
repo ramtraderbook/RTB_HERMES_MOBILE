@@ -217,6 +217,7 @@ void main() {
     final seen = <Uri>[];
     final client = DashboardClient(
       host: 'logs.example.test',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient((request) async {
         seen.add(request.url);
