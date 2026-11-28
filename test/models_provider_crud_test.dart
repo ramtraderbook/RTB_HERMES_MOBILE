@@ -41,6 +41,7 @@ class _Transport {
 
   late final client = DashboardClient(
     host: 'entry.example.test',
+    useHttps: true,
     manualToken: 'synthetic-entry-identity',
     httpClientOverride: MockClient((request) async {
       requests.add(request);
