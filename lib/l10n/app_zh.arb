@@ -1,5 +1,11 @@
 {
   "@@locale": "zh",
+  "identityStepPetSelection": "无法启用宠物",
+  "identityStepPetVerification": "无法验证宠物",
+  "identityStepMaterialization": "无法准备宠物头像",
+  "identityStepAvatarUpload": "无法上传头像",
+  "identityStepMetadata": "无法保存机器人资料",
+  "identityStepCompensation": "无法恢复先前身份",
   "rtbMemorySharedEntry": "共享记忆",
   "rtbMemoryTitle": "统一记忆",
   "rtbMemoryPending": "待处理",

@@ -1,5 +1,11 @@
 {
   "@@locale": "ja",
+  "identityStepPetSelection": "ペットを有効にできませんでした",
+  "identityStepPetVerification": "ペットを確認できませんでした",
+  "identityStepMaterialization": "ペットのアバターを準備できませんでした",
+  "identityStepAvatarUpload": "アバターをアップロードできませんでした",
+  "identityStepMetadata": "ボットの情報を保存できませんでした",
+  "identityStepCompensation": "以前のアイデンティティを復元できませんでした",
   "rtbMemorySharedEntry": "共有メモリ",
   "rtbMemoryTitle": "統合メモリ",
   "rtbMemoryPending": "保留中",

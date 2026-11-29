@@ -1,5 +1,11 @@
 {
   "@@locale": "ko",
+  "identityStepPetSelection": "펫을 활성화하지 못했습니다",
+  "identityStepPetVerification": "펫을 확인하지 못했습니다",
+  "identityStepMaterialization": "펫 아바타를 준비하지 못했습니다",
+  "identityStepAvatarUpload": "아바타를 업로드하지 못했습니다",
+  "identityStepMetadata": "봇 정보를 저장하지 못했습니다",
+  "identityStepCompensation": "이전 아이덴티티를 복원하지 못했습니다",
   "rtbMemorySharedEntry": "공유 메모리",
   "rtbMemoryTitle": "통합 메모리",
   "rtbMemoryPending": "대기 중",
