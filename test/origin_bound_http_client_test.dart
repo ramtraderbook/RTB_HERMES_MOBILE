@@ -223,23 +223,13 @@ void main() {
         httpClientOverride: inner,
       );
       addTearDown(dashboard.close);
-      final gateway = ApiClient(
-        baseUrl: restored.baseUrl,
-        apiKey: restored.apiKey,
-        httpClient: inner,
-      );
+      // Production always attaches the Dashboard (the Gateway-only branch is
+      // being retired; see no_dashboard_client_ratchet_test.dart).
+      final gateway = ApiClient.forConnection(restored, httpClient: inner);
       addTearDown(gateway.close);
       await expectLater(dashboard.apiGet('profiles'), throwsArgumentError);
       expect(await gateway.healthReachable(), isFalse);
       expect(urls, isEmpty);
-      final allowed = ApiClient(
-        baseUrl: 'http://127.0.0.1:8642',
-        apiKey: '',
-        httpClient: inner,
-      );
-      addTearDown(allowed.close);
-      expect(await allowed.healthReachable(), isTrue);
-      expect(urls.single.toString(), 'http://127.0.0.1:8642/health');
       expect(restored.toMap()['dashboard_url'], 'http://192.168.1.8:9119');
     },
   );
