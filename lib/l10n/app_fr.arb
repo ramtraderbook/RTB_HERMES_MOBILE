@@ -1,5 +1,11 @@
 {
   "@@locale": "fr",
+  "identityStepPetSelection": "Impossible d’activer la mascotte",
+  "identityStepPetVerification": "Impossible de vérifier la mascotte",
+  "identityStepMaterialization": "Impossible de préparer l’avatar",
+  "identityStepAvatarUpload": "Impossible d’envoyer l’avatar",
+  "identityStepMetadata": "Impossible d’enregistrer les données du bot",
+  "identityStepCompensation": "Impossible de restaurer l’identité précédente",
   "rtbMemorySharedEntry": "Mémoire partagée",
   "rtbMemoryTitle": "Mémoire unifiée",
   "rtbMemoryPending": "En attente",

@@ -1,5 +1,11 @@
 {
   "@@locale": "es",
+  "identityStepPetSelection": "No se pudo activar la mascota",
+  "identityStepPetVerification": "No se pudo verificar la mascota",
+  "identityStepMaterialization": "No se pudo preparar el avatar de la mascota",
+  "identityStepAvatarUpload": "No se pudo subir el avatar",
+  "identityStepMetadata": "No se pudieron guardar los datos del bot",
+  "identityStepCompensation": "No se pudo restaurar la identidad anterior",
   "rtbMemorySharedEntry": "Memoria compartida",
   "rtbMemoryTitle": "Memoria unificada",
   "rtbMemoryPending": "Pendientes",

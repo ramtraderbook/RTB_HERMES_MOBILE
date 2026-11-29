@@ -69,10 +69,12 @@ final class _ProfileEditorSaveFailure implements Exception {
 
   /// The description write is what the server refused.
   final bool description;
+  final BotIdentityMutationResult? result;
 
   const _ProfileEditorSaveFailure({
     required this.uncertain,
     this.description = false,
+    this.result,
   });
 }
 
@@ -271,12 +273,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
         widget.petVisualMaterializer ?? ProfilePetVisualAdapter();
     _identityMutation = BotIdentityMutationService(
       assets: _gateway,
-      readPet: (profile) async =>
-          await _petService.activePet(profile: profile) ??
-          (throw StateError('pet.info unavailable')),
-      selectPet: (profile, slug) =>
-          _petService.selectPet(profile: profile, slug: slug),
-      disablePet: (profile) => _petService.disablePet(profile: profile),
+      readPet: _petService.readPetForSave,
+      selectPet: _petService.selectPetForSave,
+      disablePet: _petService.disablePetForSave,
       materializeSelectedPet: (profile, info) =>
           _petVisualMaterializer.materialize(
             info,
@@ -723,9 +722,9 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
             // The pet chosen here is this profile's identity everywhere.
             ProfileIdentities.instance.refresh(widget.connection.id);
           case BotIdentityMutationStatus.rolledBack:
-            throw const _ProfileEditorSaveFailure(uncertain: false);
+            throw _ProfileEditorSaveFailure(uncertain: false, result: result);
           case BotIdentityMutationStatus.uncertain:
-            throw const _ProfileEditorSaveFailure(uncertain: true);
+            throw _ProfileEditorSaveFailure(uncertain: true, result: result);
         }
       }
 
@@ -755,12 +754,28 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
       setState(() {
         _saving = false;
         _uncertain = uncertain;
-        // The «uncertain» line already says it; a refusal is written once.
-        _error = uncertain
-            ? null
-            : error is _ProfileEditorSaveFailure && error.description
-            ? _strings.pexDescriptionFailed
-            : _strings.pexSaveFailed;
+        final result = error is _ProfileEditorSaveFailure ? error.result : null;
+        final step = switch (result?.step) {
+          BotIdentityMutationStep.petSelection =>
+            _strings.identityStepPetSelection,
+          BotIdentityMutationStep.petVerification =>
+            _strings.identityStepPetVerification,
+          BotIdentityMutationStep.avatarMaterialization =>
+            _strings.identityStepMaterialization,
+          BotIdentityMutationStep.avatarUpload =>
+            _strings.identityStepAvatarUpload,
+          BotIdentityMutationStep.botMetadata => _strings.identityStepMetadata,
+          BotIdentityMutationStep.compensation =>
+            _strings.identityStepCompensation,
+          null => null,
+        };
+        _error =
+            step ??
+            (uncertain
+                ? null
+                : error is _ProfileEditorSaveFailure && error.description
+                ? _strings.pexDescriptionFailed
+                : _strings.pexSaveFailed);
       });
       messenger.notify(FeedbackKind.error, copy.botEditorSaveFailed);
     }
@@ -1526,19 +1541,20 @@ class _ProfileEditorScreenState extends State<ProfileEditorScreen> {
                     );
                   },
                 ),
-              if (rtbAllowPetdexRemote) ...[ // RTB: rtb_policy.dart
-              const SizedBox(height: 12),
-              OutlinedButton(
-                key: const ValueKey('profile-editor-petdex'),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(48, 48),
+              if (rtbAllowPetdexRemote) ...[
+                // RTB: rtb_policy.dart
+                const SizedBox(height: 12),
+                OutlinedButton(
+                  key: const ValueKey('profile-editor-petdex'),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(48, 48),
+                  ),
+                  onPressed: _canEdit ? _pickFromPetdex : null,
+                  child: Text(
+                    Strings.of(context).petdexGalleryTitle,
+                    textAlign: TextAlign.center,
+                  ),
                 ),
-                onPressed: _canEdit ? _pickFromPetdex : null,
-                child: Text(
-                  Strings.of(context).petdexGalleryTitle,
-                  textAlign: TextAlign.center,
-                ),
-              ),
               ],
             ],
           );

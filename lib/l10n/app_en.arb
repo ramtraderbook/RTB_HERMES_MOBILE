@@ -1,5 +1,11 @@
 {
   "@@locale": "en",
+  "identityStepPetSelection": "Could not activate pet",
+  "identityStepPetVerification": "Could not verify pet",
+  "identityStepMaterialization": "Could not prepare pet avatar",
+  "identityStepAvatarUpload": "Could not upload avatar",
+  "identityStepMetadata": "Could not save bot metadata",
+  "identityStepCompensation": "Could not restore previous identity",
   "rtbMemorySharedEntry": "Shared memory",
   "rtbMemoryTitle": "Unified memory",
   "rtbMemoryPending": "Pending",
