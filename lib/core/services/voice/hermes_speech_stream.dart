@@ -188,6 +188,7 @@ class HermesSpeechStreamClient {
     TransportPrivacy.requireAllowed(dashboardBaseUrl);
     final credentials = await auth();
     final uri = buildUri(credentials);
+    TransportPrivacy.requireAllowed(uri.toString());
     final socket = _connector(uri, credentials.headers);
     final session = HermesSpeechStreamSession(
       socket: socket,

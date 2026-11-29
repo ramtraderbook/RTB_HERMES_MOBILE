@@ -185,6 +185,35 @@ void main() {
   });
 
   group('TransportPrivacy.requireAllowed', () {
+    test('classifies scheme-relative authorities before enforcing policy', () {
+      const public = '//8.8.8.8:8642';
+      const private = '//192.168.1.5:8642';
+      const loopback = '//127.0.0.1:9119';
+      expect(
+        TransportPrivacy.classify(public),
+        TransportPrivacyClass.publicCleartext,
+      );
+      expect(
+        () => TransportPrivacy.requireAllowed(public),
+        throwsArgumentError,
+      );
+      expect(
+        TransportPrivacy.classify(private),
+        TransportPrivacyClass.privateCleartext,
+      );
+      expect(
+        () => TransportPrivacy.requireAllowed(private),
+        throwsArgumentError,
+      );
+      expect(TransportPrivacy.requireNotPublicCleartext(private), private);
+      expect(
+        TransportPrivacy.classify(loopback),
+        TransportPrivacyClass.privateCleartext,
+      );
+      expect(TransportPrivacy.requireAllowed(loopback), loopback);
+      expect(TransportPrivacy.requireAllowed(''), '');
+    });
+
     test('public cleartext error gives loopback-only guidance and localizes', () {
       try {
         TransportPrivacy.requireAllowed('http://8.8.8.8:8642');

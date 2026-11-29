@@ -141,7 +141,9 @@ class HermesDictationStreamClient {
     try {
       TransportPrivacy.requireAllowed(dashboardBaseUrl);
       final credentials = await auth().timeout(openTimeout);
-      socket = _connector(buildUri(credentials), credentials.headers);
+      final uri = buildUri(credentials);
+      TransportPrivacy.requireAllowed(uri.toString());
+      socket = _connector(uri, credentials.headers);
     } catch (_) {
       return null;
     }

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/screens/external_provider_screen.dart';
 import 'package:hermes_android/core/services/litert_engine.dart';
@@ -6,6 +8,28 @@ import 'package:hermes_android/core/services/voice/tts_engine.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('gateway validates its constructed socket URI before dialing', () {
+    final source = File(
+      'lib/core/services/tui_gateway_client.dart',
+    ).readAsStringSync();
+    final method = source.substring(
+      source.indexOf('Future<void> _connectOnceUnmetered'),
+    );
+    final build = method.indexOf('final uri = _webSocketUri(auth);');
+    final guard = method.indexOf(
+      'TransportPrivacy.requireAllowed(uri.toString());',
+      build,
+    );
+    final dial = method.indexOf(
+      '_channelFactory?.call(uri, auth.headers)',
+      build,
+    );
+    expect(build, greaterThanOrEqualTo(0));
+    expect(guard, greaterThan(build));
+    expect(dial, greaterThan(guard));
+  });
+
 
   group('fronteras de transporte de proveedores del cliente', () {
     test('proveedor OpenAI-compatible bloquea HTTP público', () {

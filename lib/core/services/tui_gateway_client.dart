@@ -2564,6 +2564,7 @@ class TuiGatewayClient
     _serverStarting = false;
     _authLatchEpoch = null;
     final uri = _webSocketUri(auth);
+    TransportPrivacy.requireAllowed(uri.toString());
     GatewaySocketMeter.instance.recordOpen();
     if (kNetMeterEnabled) GatewaySocketMeter.instance.startStallWatch();
     final openStartedAt = _now();

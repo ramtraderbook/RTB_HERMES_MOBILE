@@ -67,7 +67,9 @@ class TransportPrivacy {
     var raw = url.trim();
     if (raw.isEmpty) return TransportPrivacyClass.secure;
 
-    if (!raw.contains('://')) {
+    if (raw.startsWith('//')) {
+      raw = 'http:$raw';
+    } else if (!raw.contains('://')) {
       // Host IPv6 sin corchetes (p.ej. "::1" o "::1:8642" no es ambiguo,
       // pero para simplificar detectamos "más de un ':'" como IPv6 literal
       // y lo entrecomillamos para que Uri.parse lo acepte).
@@ -127,7 +129,11 @@ class TransportPrivacy {
   /// bind 127.0.0.1).
   static bool isLoopback(String url) {
     var raw = url.trim();
-    if (!raw.contains('://')) raw = 'http://$raw';
+    if (raw.startsWith('//')) {
+      raw = 'http:$raw';
+    } else if (!raw.contains('://')) {
+      raw = 'http://$raw';
+    }
     final host = (Uri.tryParse(raw)?.host ?? '').toLowerCase();
     return host == 'localhost' || host == '127.0.0.1';
   }
