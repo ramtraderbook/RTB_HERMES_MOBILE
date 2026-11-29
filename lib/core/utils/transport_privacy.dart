@@ -15,6 +15,8 @@ Future<http.Response> getSameOriginRedirects(
   int maxRedirects = 5,
   DateTime? deadline,
   DateTime Function()? now,
+  bool Function()? expired,
+  bool Function()? cancelled,
 }) async {
   if (maxRedirects < 0 || maxRedirects > 5) {
     throw ArgumentError.value(maxRedirects, 'maxRedirects', 'Must be 0..5');
@@ -22,7 +24,11 @@ Future<http.Response> getSameOriginRedirects(
   final clock = now ?? DateTime.now;
   var current = origin;
   for (var redirects = 0; ; redirects++) {
-    if (deadline != null && !clock().isBefore(deadline)) {
+    if (cancelled?.call() == true) {
+      throw StateError('Redirect cancelled');
+    }
+    if (expired?.call() == true ||
+        (deadline != null && !clock().isBefore(deadline))) {
       throw TimeoutException('Redirect deadline expired');
     }
     final request = http.Request('GET', current)..followRedirects = false;
@@ -35,7 +41,12 @@ Future<http.Response> getSameOriginRedirects(
     }
     final location = response.headers['location']?.trim();
     if (location == null || location.isEmpty) return response;
-    final next = current.resolve(location);
+    final Uri next;
+    try {
+      next = current.resolve(location);
+    } on FormatException {
+      return response;
+    }
     if (next.scheme != 'https' ||
         next.host != origin.host ||
         next.port != origin.port ||

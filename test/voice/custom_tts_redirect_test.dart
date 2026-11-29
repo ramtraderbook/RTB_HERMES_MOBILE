@@ -28,13 +28,149 @@ class _Playback implements TtsAudioPlayback {
 }
 
 void main() {
+  // Wall-clock steps cannot affect these deadlines: the engine uses only
+  // injected elapsed time or a Stopwatch, not DateTime, for the deadline.
+  test('expired preparation sends no POST', () async {
+    var reads = 0;
+    var sends = 0;
+    final engine = CustomHttpTtsEngine(
+      url: 'https://voice.example/speech',
+      bodyTemplate: '{}',
+      elapsed: () => reads++ == 0 ? Duration.zero : const Duration(seconds: 45),
+      client: MockClient((r) async {
+        sends++;
+        return http.Response('', 200);
+      }),
+      playback: _Playback(),
+      playbackFactory: _Playback.new,
+    );
+    addTearDown(engine.dispose);
+    await expectLater(engine.speak('hello'), throwsA(isA<TimeoutException>()));
+    expect(sends, 0);
+  });
+
+  test('loopback POST redirect is not followed', () async {
+    var sends = 0;
+    final engine = CustomHttpTtsEngine(
+      url: 'http://127.0.0.1/speech',
+      bodyTemplate: '{}',
+      client: MockClient((r) async {
+        sends++;
+        return http.Response('', 303, headers: {'location': '/audio'});
+      }),
+      playback: _Playback(),
+      playbackFactory: _Playback.new,
+    );
+    addTearDown(engine.dispose);
+    await expectLater(engine.speak('hello'), throwsA(isA<TtsUserException>()));
+    expect(sends, 1);
+  });
+  test('malformed second location returns HTTP failure', () async {
+    final requests = <http.Request>[];
+    final engine = CustomHttpTtsEngine(
+      url: 'https://voice.example/speech',
+      bodyTemplate: '{}',
+      client: MockClient((r) async {
+        requests.add(r);
+        return http.Response(
+          '',
+          303,
+          headers: {
+            'location': requests.length == 1 ? '/audio' : 'http://[invalid',
+          },
+        );
+      }),
+      playback: _Playback(),
+      playbackFactory: _Playback.new,
+    );
+    addTearDown(engine.dispose);
+    await expectLater(
+      engine.speak('hello'),
+      throwsA(
+        isA<TtsUserException>().having(
+          (e) => e.code,
+          'error',
+          TtsUserError.customHttpFailure,
+        ),
+      ),
+    );
+    expect(requests.length, 2);
+  });
+
+  test('stop before POST response prevents redirect', () async {
+    final response = Completer<http.Response>();
+    final sent = Completer<void>();
+    final requests = <http.Request>[];
+    final engine = CustomHttpTtsEngine(
+      url: 'https://voice.example/speech',
+      bodyTemplate: '{}',
+      client: MockClient((r) {
+        requests.add(r);
+        sent.complete();
+        return response.future;
+      }),
+      playback: _Playback(),
+      playbackFactory: _Playback.new,
+    );
+    addTearDown(engine.dispose);
+    final speaking = engine.speak('hello');
+    await sent.future;
+    await engine.stop();
+    response.complete(http.Response('', 303, headers: {'location': '/audio'}));
+    await speaking;
+    expect(requests.length, 1);
+  });
+  test('new utterance prevents old POST from following a 303', () async {
+    final oldResponse = Completer<http.Response>();
+    final oldSent = Completer<void>();
+    final requests = <http.Request>[];
+    final players = <_Playback>[];
+    _Playback makePlayer() {
+      final player = _Playback();
+      players.add(player);
+      return player;
+    }
+
+    final engine = CustomHttpTtsEngine(
+      url: 'https://voice.example/speech',
+      bodyTemplate: '{"text":"{{text}}"}',
+      client: MockClient((request) {
+        requests.add(request);
+        if (requests.length == 1) {
+          oldSent.complete();
+          return oldResponse.future;
+        }
+        return Future.value(
+          http.Response.bytes(
+            [4, 5],
+            200,
+            headers: {'content-type': 'audio/mpeg'},
+          ),
+        );
+      }),
+      playback: makePlayer(),
+      playbackFactory: makePlayer,
+    );
+    addTearDown(engine.dispose);
+    final oldSpeaking = engine.speak('old');
+    await oldSent.future;
+    await engine.speak('new');
+    oldResponse.complete(
+      http.Response('', 303, headers: {'location': '/old-audio'}),
+    );
+    await oldSpeaking;
+    expect(requests.map((r) => r.method), ['POST', 'POST']);
+    expect(requests.map((r) => r.body), ['{"text":"old"}', '{"text":"new"}']);
+    expect(players.last.played.single, [4, 5]);
+  });
+
   test('late POST 303 cannot start an authenticated GET', () async {
-    var now = DateTime.utc(2025);
+    var elapsed = Duration.zero;
     final requests = <http.Request>[];
     final playback = _Playback();
     final client = MockClient((request) async {
       requests.add(request);
-      now = now.add(const Duration(seconds: 45));
+      elapsed += const Duration(seconds: 45);
       return http.Response('', 303, headers: {'location': '/audio'});
     });
     final engine = CustomHttpTtsEngine(
@@ -45,7 +181,7 @@ void main() {
       client: client,
       playback: playback,
       playbackFactory: _Playback.new,
-      now: () => now,
+      elapsed: () => elapsed,
     );
     addTearDown(engine.dispose);
     await expectLater(engine.speak('Hello'), throwsA(isA<TimeoutException>()));
@@ -82,6 +218,10 @@ void main() {
     (303, '/audio', true),
     (303, 'http://voice.example/audio', false),
     (303, 'https://other.example/audio', false),
+    (301, '/audio', false),
+    (302, '/audio', false),
+    (303, 'https://voice.example:444/audio', false),
+    (303, 'https://user@voice.example/audio', false),
     (307, '/audio', false),
     (308, '/audio', false),
     (303, '', false),
@@ -136,7 +276,14 @@ void main() {
         requests.every((r) => r.headers['Authorization'] == 'Bearer synthetic'),
         isTrue,
       );
-      if (requests.length == 2) expect(requests.last.method, 'GET');
+      if (requests.length == 2) {
+        expect(requests.last.method, 'GET');
+        expect(requests.last.url.path, '/audio');
+        expect(
+          requests.last.headers.keys.map((k) => k.toLowerCase()),
+          isNot(contains('content-type')),
+        );
+      }
     });
   }
 }

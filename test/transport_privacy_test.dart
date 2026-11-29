@@ -8,6 +8,27 @@ import 'package:hermes_android/core/utils/api_error.dart';
 import 'package:hermes_android/l10n/app_localizations_en.dart';
 
 void main() {
+  for (final cap in [0, 5]) {
+    test('redirect limit $cap boundary', () async {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        return http.Response(
+          '',
+          302,
+          headers: {'location': '/next${requests.length}'},
+        );
+      });
+      addTearDown(client.close);
+      final response = await getSameOriginRedirects(
+        client,
+        Uri.parse('https://voice.example/start'),
+        maxRedirects: cap,
+      );
+      expect(response.statusCode, 302);
+      expect(requests.length, cap + 1);
+    });
+  }
   for (final invalid in [-1, 6]) {
     test('rejects redirect limit $invalid without sending', () async {
       var sends = 0;
