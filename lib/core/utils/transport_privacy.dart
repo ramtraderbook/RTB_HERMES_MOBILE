@@ -8,12 +8,16 @@ Future<http.Response> getSameOriginRedirects(
   http.Client client,
   Uri origin, {
   Map<String, String>? headers,
+  int maxRedirects = 5,
 }) async {
   var current = origin;
   for (var redirects = 0; ; redirects++) {
-    final response = await client.get(current, headers: headers);
+    final request = http.Request('GET', current)..followRedirects = false;
+    if (headers != null) request.headers.addAll(headers);
+    final response = await http.Response.fromStream(await client.send(request));
     if (origin.scheme != 'https' ||
-        redirects == 5 ||
+        redirects >= 5 ||
+        redirects >= maxRedirects ||
         !const {301, 302, 303, 307, 308}.contains(response.statusCode)) {
       return response;
     }

@@ -2009,9 +2009,40 @@ class CustomHttpTtsEngine implements TtsEngine {
       authSecret: authSecret,
       mimeType: mimeType,
     );
-    final response = await _http
-        .post(request.uri, headers: request.headers, body: request.body)
-        .timeout(const Duration(seconds: 45));
+    Future<http.Response> send() async {
+      final response = await _http.post(
+        request.uri,
+        headers: request.headers,
+        body: request.body,
+      );
+      final location = response.headers['location']?.trim();
+      if (response.statusCode != 303 ||
+          request.uri.scheme != 'https' ||
+          location == null ||
+          location.isEmpty) {
+        return response;
+      }
+      final Uri next;
+      try {
+        next = request.uri.resolve(location);
+      } on FormatException {
+        return response;
+      }
+      if (next.scheme != 'https' ||
+          next.host != request.uri.host ||
+          next.port != request.uri.port ||
+          next.userInfo.isNotEmpty) {
+        return response;
+      }
+      return getSameOriginRedirects(
+        _http,
+        next,
+        headers: request.headers,
+        maxRedirects: 4,
+      );
+    }
+
+    final response = await send().timeout(const Duration(seconds: 45));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw TtsUserException(
         TtsUserError.customHttpFailure,

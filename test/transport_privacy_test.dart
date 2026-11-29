@@ -1,9 +1,41 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:hermes_android/core/utils/transport_privacy.dart';
 import 'package:hermes_android/core/utils/api_error.dart';
 import 'package:hermes_android/l10n/app_localizations_en.dart';
 
 void main() {
+  test('redirect helper disables automatic following on every hop', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.followRedirects) {
+        return http.Response('automatically followed unsafe redirect', 200);
+      }
+      if (request.url.path == '/start') {
+        return http.Response('', 302, headers: {'location': '/next'});
+      }
+      return http.Response(
+        '',
+        302,
+        headers: {'location': 'https://other.example/audio'},
+      );
+    });
+    addTearDown(client.close);
+    final response = await getSameOriginRedirects(
+      client,
+      Uri.parse('https://voice.example/start'),
+      headers: {'Authorization': 'Bearer synthetic'},
+    );
+    expect(response.statusCode, 302);
+    expect(requests.map((r) => r.url.path), ['/start', '/next']);
+    expect(requests.every((r) => !r.followRedirects), isTrue);
+    expect(
+      requests.every((r) => r.headers['Authorization'] == 'Bearer synthetic'),
+      isTrue,
+    );
+  });
   group('TransportPrivacy.classify · secure', () {
     test('https:// es seguro', () {
       expect(
