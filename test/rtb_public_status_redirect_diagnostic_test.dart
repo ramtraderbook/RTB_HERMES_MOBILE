@@ -15,14 +15,25 @@ Future<void> _runFixtureCommand(
   String executable,
   List<String> arguments,
 ) async {
-  final process = await Process.start(executable, arguments);
+  final Process process;
+  try {
+    process = await Process.start(executable, arguments);
+  } on ProcessException {
+    // The fixture needs both tools on PATH (Git for Windows ships both).
+    throw StateError(
+      'Missing required TLS fixture tool: $executable. Add it to PATH '
+      '(Git for Windows ships chmod and openssl).',
+    );
+  }
   final stdoutDone = process.stdout.drain<void>();
   final stderrDone = process.stderr.drain<void>();
   try {
     final exitCode = await process.exitCode.timeout(
       const Duration(seconds: 15),
     );
-    if (exitCode != 0) throw StateError('TLS fixture command failed');
+    if (exitCode != 0) {
+      throw StateError('TLS fixture command failed: $executable');
+    }
   } on TimeoutException {
     process.kill(ProcessSignal.sigkill);
     await process.exitCode.timeout(const Duration(seconds: 5));
