@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/utils/transport_privacy.dart';
+import 'package:hermes_android/core/utils/api_error.dart';
+import 'package:hermes_android/l10n/app_localizations_en.dart';
 
 void main() {
   group('TransportPrivacy.classify · secure', () {
@@ -183,6 +185,23 @@ void main() {
   });
 
   group('TransportPrivacy.requireAllowed', () {
+    test('public cleartext error gives loopback-only guidance and localizes', () {
+      try {
+        TransportPrivacy.requireAllowed('http://8.8.8.8:8642');
+        fail('Expected an ArgumentError');
+      } on ArgumentError catch (error) {
+        expect(
+          error.message,
+          'HTTP/WS público bloqueado: configura HTTPS/WSS. HTTP/WS solo está permitido en el loopback del dispositivo (localhost / 127.0.0.1).',
+        );
+        expect(error.message, isNot(contains('privada')));
+        expect(error.message, isNot(contains('Tailscale')));
+        expect(
+          localizedApiError(StringsEn(), error),
+          'Public HTTP/WS is blocked: configure HTTPS/WSS. Plain HTTP/WS is only allowed to the device’s own loopback (localhost / 127.0.0.1).',
+        );
+      }
+    });
     test('bloquea HTTP público', () {
       expect(
         () => TransportPrivacy.requireAllowed('http://8.8.8.8:8642'),

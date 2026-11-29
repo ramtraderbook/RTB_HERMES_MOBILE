@@ -4977,7 +4977,7 @@
   "@connDiagAuthHint": {
     "description": "i18n131: Translated into German."
   },
-  "transportPublicBlocked": "Öffentliches HTTP/WS ist gesperrt: Richte HTTPS/WSS ein oder nutze eine private Adresse bzw. Tailscale-Adresse.",
+  "transportPublicBlocked": "Öffentliches HTTP/WS ist gesperrt: Richte HTTPS/WSS ein. Unverschlüsseltes HTTP/WS ist nur zum Loopback des Geräts (localhost / 127.0.0.1) erlaubt.",
   "@transportPublicBlocked": {
     "description": "i18n131: Translated into German."
   },

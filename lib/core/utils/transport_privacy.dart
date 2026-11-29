@@ -106,7 +106,7 @@ class TransportPrivacy {
   static String requireNotPublicCleartext(String url) {
     if (classify(url) == TransportPrivacyClass.publicCleartext) {
       throw ArgumentError(
-        'HTTP/WS público bloqueado: configura HTTPS/WSS o usa una dirección privada/Tailscale.',
+        'HTTP/WS público bloqueado: configura HTTPS/WSS. HTTP/WS solo está permitido en el loopback del dispositivo (localhost / 127.0.0.1).',
       );
     }
     return url;

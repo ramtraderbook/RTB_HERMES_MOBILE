@@ -10274,7 +10274,7 @@
   "connDiagDnsFailed": "el host no se resuelve",
   "connDiagRefused": "conexión rechazada (¿puerto correcto?)",
   "connDiagAuthHint": "revisa el usuario y la contraseña",
-  "transportPublicBlocked": "HTTP/WS público bloqueado: configura HTTPS/WSS o usa una dirección privada/Tailscale.",
+  "transportPublicBlocked": "HTTP/WS público bloqueado: configura HTTPS/WSS. HTTP/WS solo está permitido en el loopback del dispositivo (localhost / 127.0.0.1).",
   "i18n131ThemeExportFailed": "No se pudo exportar.",
   "@i18n131ThemeExportFailed": {
     "description": "Manual UI copy migrated to the shared catalog."

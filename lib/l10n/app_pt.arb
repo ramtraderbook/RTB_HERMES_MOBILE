@@ -9872,7 +9872,7 @@
   "connDiagDnsFailed": "o host não resolve",
   "connDiagRefused": "conexão recusada (porta correta?)",
   "connDiagAuthHint": "verifique o usuário e a senha",
-  "transportPublicBlocked": "HTTP/WS público bloqueado: configure HTTPS/WSS ou use um endereço privado/Tailscale.",
+  "transportPublicBlocked": "HTTP/WS público bloqueado: configure HTTPS/WSS. HTTP/WS sem criptografia é permitido apenas para o loopback do próprio dispositivo (localhost / 127.0.0.1).",
   "plv1215StateUnknown": "Uso ainda não informado",
   "recoveryCenterRestoredPartial": "Checkpoint restaurado, com exceções.",
   "recoveryCenterSkippedUserEdits": "{count, plural, =1{1 arquivo mantido porque você o editou depois do checkpoint.} other{{count} arquivos mantidos porque você os editou depois do checkpoint.}}",

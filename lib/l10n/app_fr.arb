@@ -4977,7 +4977,7 @@
   "@connDiagAuthHint": {
     "description": "i18n131: Translated into French."
   },
-  "transportPublicBlocked": "Le HTTP/WS public est bloqué : configure HTTPS/WSS ou utilise une adresse privée/Tailscale.",
+  "transportPublicBlocked": "Le HTTP/WS public est bloqué : configure HTTPS/WSS. Le HTTP/WS en clair est autorisé uniquement vers le loopback de l’appareil (localhost / 127.0.0.1).",
   "@transportPublicBlocked": {
     "description": "i18n131: Translated into French."
   },

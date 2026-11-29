@@ -4977,7 +4977,7 @@
   "@connDiagAuthHint": {
     "description": "i18n131: Translated into Japanese."
   },
-  "transportPublicBlocked": "公開ネットワークのHTTP/WSはブロックされています。HTTPS/WSSを設定するか、プライベートアドレスまたはTailscaleのアドレスを使用してください。",
+  "transportPublicBlocked": "公開ネットワークのHTTP/WSはブロックされています。HTTPS/WSSを設定してください。暗号化されていないHTTP/WSは、端末自身のループバック（localhost / 127.0.0.1）への接続のみ許可されます。",
   "@transportPublicBlocked": {
     "description": "i18n131: Translated into Japanese."
   },

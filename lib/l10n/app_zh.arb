@@ -4977,7 +4977,7 @@
   "@connDiagAuthHint": {
     "description": "i18n131: Translated into Chinese."
   },
-  "transportPublicBlocked": "已阻止公共HTTP/WS连接：请配置HTTPS/WSS，或使用私有地址或Tailscale地址。",
+  "transportPublicBlocked": "已阻止公共HTTP/WS连接：请配置HTTPS/WSS。明文HTTP/WS仅允许连接到设备自身的回环地址（localhost / 127.0.0.1）。",
   "@transportPublicBlocked": {
     "description": "i18n131: Translated into Chinese."
   },
