@@ -14,6 +14,7 @@ import 'cache_settings_screen.dart';
 import '../services/active_chat_service.dart';
 import '../services/chat_draft_store.dart';
 import '../services/connection_manager.dart';
+import '../utils/transport_privacy.dart';
 import '../services/active_profile_scope.dart';
 import '../widgets/profile_scope.dart';
 
@@ -3051,7 +3052,9 @@ class _MaintenanceSection extends StatefulWidget {
 
 class _MaintenanceSectionState extends State<_MaintenanceSection> {
   late SavedConnection _connection;
-  late DashboardClient _client;
+  DashboardClient? _cachedClient;
+  DashboardClient get _client =>
+      _cachedClient ??= DashboardClient.lazy(_connection);
   bool _loading = true;
   bool _busy = false; // actualizar o reiniciar en curso
   String? _error;
@@ -3080,7 +3083,6 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
   void initState() {
     super.initState();
     _connection = widget.connection;
-    _client = DashboardClient.lazy(_connection);
     HermesUpdatePreferences.enabled().then((v) {
       if (mounted) setState(() => _hermesAutoUpdate = v);
     });
@@ -3110,7 +3112,7 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
   @override
   void dispose() {
     _updateCap?.cancel();
-    _client.close();
+    _cachedClient?.close();
     super.dispose();
   }
 
@@ -3156,8 +3158,20 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
     } catch (e) {
       if (!mounted || generation != _refreshGeneration) return;
       final s = e.toString();
+      final strings = Strings.of(context);
+      // Classify the saved address itself instead of matching error text.
+      final dashboardUrl = _connection.effectiveDashboardUrl;
+      final policyBlocked =
+          e is ArgumentError && !TransportPrivacy.isRtbAllowed(dashboardUrl);
+      final publicBlocked =
+          policyBlocked &&
+          TransportPrivacy.classify(dashboardUrl) ==
+              TransportPrivacyClass.publicCleartext;
+      final privateBlocked = policyBlocked && !publicBlocked;
       setState(() {
-        _error = s.contains('401')
+        _error = publicBlocked || privateBlocked
+            ? '${publicBlocked ? strings.transportPublicBlocked : strings.rtbPrivateHttpRefused} ${strings.sOriginChanged}'
+            : s.contains('401')
             ? Strings.of(context).setDashTokenNote
             : s.contains('SocketException') || s.contains('timed out')
             ? Strings.of(context).setServerUnreachable
@@ -3240,8 +3254,8 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
       }
     }
     if (refreshed != null) _connection = refreshed;
-    _client.close();
-    _client = DashboardClient.lazy(_connection);
+    _cachedClient?.close();
+    _cachedClient = null;
     await _refresh(forceUpdate: true);
   }
 
@@ -3822,7 +3836,8 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
         ],
         // La auto-actualización de Hermes va por el endpoint del dashboard, que
         // no aplica al agente local (ese se actualiza desde su propio panel).
-        if (rtbAllowServerUpdateApply && !widget.connection.onDeviceLoopback) ...[
+        if (rtbAllowServerUpdateApply &&
+            !widget.connection.onDeviceLoopback) ...[
           const SizedBox(height: _panelGap),
           _hermesAutoUpdateTile(colors),
         ],
