@@ -1792,21 +1792,27 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
 
   @override
   Widget build(BuildContext context) {
+    if (_transportBlocked) {
+      return ListTile(
+        leading: const Icon(HIcons.smart_toy_outlined),
+        title: Text(Strings.of(context).setActiveModelLabel),
+        subtitle: Text(
+          _restoredHttpGuidance(
+            Strings.of(context),
+            widget.connection.effectiveDashboardUrl,
+          ),
+        ),
+      );
+    }
     return HermesNavRow(
       icon: HIcons.smart_toy_outlined,
       title: Strings.of(context).setActiveModelLabel,
-      subtitle: _transportBlocked
-          ? _restoredHttpGuidance(
-              Strings.of(context),
-              widget.connection.effectiveDashboardUrl,
-            )
-          : _modelLoadFailed
+      subtitle: _modelLoadFailed
           ? Strings.of(context).mdlLoadError
           : _model == ''
           ? Strings.of(context).mdlNoActiveModelTitle
           : _model,
       onTap: () {
-        if (_transportBlocked) return;
         Navigator.push(
           context,
           MaterialPageRoute(

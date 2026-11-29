@@ -189,6 +189,64 @@ void main() {
     expect(playback.played, isEmpty);
   });
 
+  for (final scenario in ['stop', 'supersede', 'deadline']) {
+    test('$scenario after first GET prevents a second GET', () async {
+      var elapsed = Duration.zero;
+      final heldResponse = Completer<http.Response>();
+      final getSent = Completer<void>();
+      final requests = <http.Request>[];
+      final playback = _Playback();
+      final engine = CustomHttpTtsEngine(
+        url: 'https://voice.example/speech',
+        bodyTemplate: '{"text":"{{text}}"}',
+        elapsed: () => elapsed,
+        client: MockClient((request) {
+          requests.add(request);
+          if (request.method == 'GET' && request.url.path == '/old-audio') {
+            getSent.complete();
+            return heldResponse.future;
+          }
+          if (request.body.contains('old')) {
+            return Future.value(
+              http.Response('', 303, headers: {'location': '/old-audio'}),
+            );
+          }
+          return Future.value(
+            http.Response.bytes(
+              [4, 5],
+              200,
+              headers: {'content-type': 'audio/mpeg'},
+            ),
+          );
+        }),
+        playback: playback,
+        playbackFactory: _Playback.new,
+      );
+      addTearDown(engine.dispose);
+      final oldSpeaking = engine.speak('old');
+      await getSent.future;
+      if (scenario == 'stop') {
+        await engine.stop();
+      } else if (scenario == 'supersede') {
+        await engine.speak('new');
+      } else {
+        elapsed = const Duration(seconds: 46);
+      }
+      final result = scenario == 'deadline'
+          ? expectLater(oldSpeaking, throwsA(isA<TimeoutException>()))
+          : expectLater(oldSpeaking, completes);
+      heldResponse.complete(
+        http.Response('', 302, headers: {'location': '/second-audio'}),
+      );
+      await result;
+      expect(requests.where((r) => r.method == 'GET').map((r) => r.url.path), [
+        '/old-audio',
+      ]);
+      expect(requests.where((r) => r.url.path == '/second-audio'), isEmpty);
+      expect(playback.played, isEmpty);
+    });
+  }
+
   test('POST redirect chain stops after five hops', () async {
     final requests = <http.Request>[];
     final playback = _Playback();

@@ -99,7 +99,20 @@ void main() {
           expect(requests, isEmpty);
         } else if (scenario.$2 == 'chat') {
           expect(tester.takeException(), isNull);
-          expect(find.textContaining(s.transportPublicBlocked), findsOneWidget);
+          expect(
+            find.text('${s.transportPublicBlocked} $repair'),
+            findsOneWidget,
+          );
+          final rowFinder = find.ancestor(
+            of: find.text(s.setActiveModelLabel),
+            matching: find.byType(ListTile),
+          );
+          expect(tester.widget<ListTile>(rowFinder).onTap, isNull);
+          expect(tester.widget<ListTile>(rowFinder).trailing, isNull);
+          await tester.tap(rowFinder);
+          await tester.pumpAndSettle();
+          expect(find.byType(SettingsScreen), findsOneWidget);
+          expect(tester.takeException(), isNull);
           expect(requests, isEmpty);
         } else {
           final expected = switch (scenario.$2) {
