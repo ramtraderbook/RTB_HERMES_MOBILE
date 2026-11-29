@@ -25,6 +25,7 @@ final _connection = SavedConnection(
   host: '192.168.1.20',
   port: 8642,
   apiKey: 'test-key',
+  useHttps: true,
 );
 
 class _Socket implements HermesDictationSocket {
@@ -64,6 +65,7 @@ void main() {
   DashboardClient dashboardFor(SavedConnection _) => DashboardClient(
     host: '192.168.1.20',
     port: 9119,
+    useHttps: true,
     manualToken: 'test-token',
     httpClientOverride: MockClient((request) async {
       final path = request.url.path;

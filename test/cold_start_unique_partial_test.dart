@@ -35,7 +35,7 @@ void main() {
 
   test('concurrent writes of one file leave one whole value and no '
       'temporary file', () async {
-    // Two stores, as two processes have: neither queues behind the other.
+    // Two stores in the same isolate issue writes concurrently.
     final first = storage();
     final second = storage();
     const size = 4 * 1024 * 1024;
@@ -58,19 +58,29 @@ void main() {
     }
   });
 
-  test('a write that fails leaves no temporary file behind', () async {
-    final files = storage();
-    // The target is a directory: the rename cannot succeed.
-    Directory('${dir.path}/x.y.ct').createSync(recursive: true);
-    File('${dir.path}/x.y.ct/keep').writeAsStringSync('k');
-    await expectLater(
-      files.writeFile('x.y.ct', Uint8List.fromList([1, 2, 3])),
-      throwsA(isA<FileSystemException>()),
-    );
-    expect(
-      dir.listSync().whereType<File>().map((f) => f.path),
-      isEmpty,
-    );
+  test('failed writes preserve the target and release the next writer',
+      () async {
+    final first = storage();
+    final second = storage();
+    final bytes = Uint8List.fromList([1, 2, 3]);
+    // The target is a non-empty directory: the rename cannot succeed.
+    final blocked = Directory('${dir.path}/x.y.ct')..createSync();
+    final sentinel = File('${blocked.path}/keep')..writeAsStringSync('k');
+    await Future.wait<void>([
+      expectLater(first.writeFile('x.y.ct', bytes),
+          throwsA(isA<FileSystemException>())),
+      expectLater(second.writeFile('x.y.ct', bytes),
+          throwsA(isA<FileSystemException>())),
+      first.writeFile('other.ct', bytes),
+    ]);
+    expect(sentinel.readAsStringSync(), 'k');
+    expect(await first.fileNames(), ['other.ct']);
+    expect(await first.readFile('other.ct'), orderedEquals(bytes));
+
+    blocked.deleteSync(recursive: true);
+    await second.writeFile('x.y.ct', bytes);
+    expect(await first.readFile('x.y.ct'), orderedEquals(bytes));
+    expect((await first.fileNames())..sort(), ['other.ct', 'x.y.ct']);
   });
 
   test('a write of a file sweeps what a dead process left for it, and '

@@ -92,7 +92,7 @@ void main() {
     );
     await m.saveConnection(
       'QA',
-      '127.0.0.2',
+      'https://127.0.0.2',
       8642,
       'test-key',
       kind: InstanceKind.vps,
@@ -172,6 +172,7 @@ void main() {
     // A Dashboard-only connection: liveness is the public /api/status, the
     // list read is the proof of the login (as on a real Hermes).
     final dashboard = DashboardClient(
+      useHttps: true,
       host: '127.0.0.2',
       port: 9119,
       manualToken: 'dashboard-token',

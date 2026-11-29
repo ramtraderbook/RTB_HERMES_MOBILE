@@ -18,6 +18,7 @@ DashboardClient _client(List<String> requests, String indexBody) {
   DashboardClient.resetSharedPasswordSessionsForTesting();
   final client = DashboardClient(
     host: 'withheld.local',
+    useHttps: true,
     port: 9119,
     httpClientOverride: MockClient((request) async {
       requests.add('${request.method} ${request.url.path}');

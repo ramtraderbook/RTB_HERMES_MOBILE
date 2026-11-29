@@ -58,6 +58,7 @@ void main() {
           false,
         );
         final dashboard = DashboardClient(
+          useHttps: true,
           host: 'fixture.local',
           manualToken: 'fixture-token',
           httpClientOverride: MockClient((request) async {

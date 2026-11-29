@@ -28,24 +28,18 @@ void main() {
       InstallSourceInfo.classify('com.google.android.packageinstaller'),
       InstallSource.manual,
     );
+    expect(InstallSourceInfo.updateUrl(InstallSource.googlePlay), isNull);
     expect(
-      InstallSourceInfo.updateUrl(InstallSource.googlePlay),
-      contains('id=dev.xpetalab.hermesconsole'),
+      InstallSourceInfo.updateUrl(InstallSource.githubObtainium),
+      isNull,
     );
-    expect(
-      InstallSourceInfo.updateUrl(InstallSource.manual),
-      'https://github.com/xP3ta/hermes-console/releases',
-    );
+    expect(InstallSourceInfo.updateUrl(InstallSource.manual), isNull);
   });
 
-  for (final (source, label, button) in const [
-    (InstallSource.googlePlay, 'Google Play', 'Abrir en Google Play'),
-    (
-      InstallSource.githubObtainium,
-      'GitHub / Obtainium',
-      'Abrir versiones en GitHub',
-    ),
-    (InstallSource.manual, 'Instalación manual', 'Abrir versiones en GitHub'),
+  for (final (source, label) in const [
+    (InstallSource.googlePlay, 'Google Play'),
+    (InstallSource.githubObtainium, 'GitHub / Obtainium'),
+    (InstallSource.manual, 'Instalación manual'),
   ]) {
     testWidgets('install source $source', (tester) async {
       await pumpDesignScreen(
@@ -59,8 +53,11 @@ void main() {
       );
       expect(find.text('Actualizaciones'), findsOneWidget);
       expect(find.text(label), findsOneWidget);
-      expect(find.text(button), findsOneWidget);
-      expect(find.textContaining('desinstala primero'), findsOneWidget);
+      expect(find.text('Abrir en Google Play'), findsNothing);
+      expect(find.text('Abrir versiones en GitHub'), findsNothing);
+      expect(find.byKey(const ValueKey('install-source-open')), findsNothing);
+      expect(find.textContaining('repositorio privado'), findsOneWidget);
+      expect(find.textContaining('APK'), findsOneWidget);
     });
   }
 

@@ -4,7 +4,6 @@
 import 'package:hermes_android/core/design/hicons.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -23,6 +22,7 @@ import '../../design/hermes_design.dart'
 import '../../services/dashboard_address.dart';
 import '../../services/native_password_login.dart';
 import '../../../rtb/rtb_policy.dart';
+import '../../utils/transport_privacy.dart';
 import '../../services/server_warmup.dart' show isNousCloudHost;
 import '../../services/ssh_manager.dart' show SshAuthMethod;
 import '../../services/ssh_tunnel_connector.dart';
@@ -39,14 +39,6 @@ import 'onboarding_widgets.dart';
 
 export 'connect_method_draft.dart'
     show ConnectDraft, ConnectMethod, ConnectRoute, ConnectWay;
-
-/// Cleartext http needs the owner's word unless it stays on this phone.
-bool needsCleartextConsent(String url) {
-  final uri = Uri.tryParse(url);
-  if (uri == null || uri.scheme == 'https') return false;
-  return uri.host != 'localhost' &&
-      !(InternetAddress.tryParse(uri.host)?.isLoopback ?? false);
-}
 
 /// The Dashboard address Connect signs in to, from what was typed.
 String? manualDashboardUrl(String raw) {
@@ -144,7 +136,7 @@ class ManualConnectPage extends StatefulWidget {
   State<ManualConnectPage> createState() => _ManualConnectPageState();
 }
 
-enum _Check { idle, checking, found, unreachable, publicHttp }
+enum _Check { idle, checking, found, unreachable, publicHttp, nousBlocked }
 
 /// Reads a copied Nous Cloud address out of free text.
 abstract final class ManualConnectPageHosts {
@@ -197,7 +189,6 @@ class _ManualConnectPageState extends State<ManualConnectPage>
   int _seq = 0;
   _Check _check = _Check.idle;
   bool _reveal = false;
-  bool _consent = false;
   bool _busy = false;
   NativePasswordFailure? _failure;
 
@@ -323,7 +314,7 @@ class _ManualConnectPageState extends State<ManualConnectPage>
   /// means https: Nous Cloud is never reached in the clear.
   String get _typedAddress {
     final text = _address.text.trim();
-    return _nous && text.isNotEmpty && !text.contains('://')
+    return text.isNotEmpty && !text.contains('://')
         ? 'https://$text'
         : _address.text;
   }
@@ -336,7 +327,6 @@ class _ManualConnectPageState extends State<ManualConnectPage>
     return host != null && isNousCloudHost(host);
   }
 
-  bool get _consentNeeded => _url != null && needsCleartextConsent(_url!);
   bool get _signInReady => switch (_method) {
     ConnectMethod.password =>
       _user.text.trim().isNotEmpty && _pass.text.isNotEmpty,
@@ -347,9 +337,11 @@ class _ManualConnectPageState extends State<ManualConnectPage>
   bool get _ready =>
       _route == ConnectRoute.direct &&
       _url != null &&
+      (rtbAllowNousCloud || !_nousHost) &&
+      TransportPrivacy.isRtbAllowed(_url!) &&
       _check != _Check.publicHttp &&
+      _check != _Check.nousBlocked &&
       _signInReady &&
-      (!_consentNeeded || _consent) &&
       !_busy;
 
   int? get _sshPortNumber => int.tryParse(_sshPort.text.trim());
@@ -383,14 +375,18 @@ class _ManualConnectPageState extends State<ManualConnectPage>
     _debounce?.cancel();
     final seq = ++_seq;
     final target = parseDashboardAddress(_typedAddress);
-    _consent = false;
     _failure = null;
     _nousPasteFailed = false;
     if (target == null) {
       setState(() => _check = _Check.idle);
       return;
     }
-    if (target.publicCleartext) {
+    if (!rtbAllowNousCloud && isNousCloudHost(target.host)) {
+      // RTB policy: Nous Cloud is disabled; nothing is sent to it.
+      setState(() => _check = _Check.nousBlocked);
+      return;
+    }
+    if (!TransportPrivacy.isRtbAllowed(target.url) || target.publicCleartext) {
       // Nothing to ask: cleartext to a public host never leaves the phone.
       setState(() => _check = _Check.publicHttp);
       return;
@@ -427,7 +423,7 @@ class _ManualConnectPageState extends State<ManualConnectPage>
         url: _url!,
         name: _name.text.trim(),
         method: method,
-        consent: _consent,
+        consent: false,
         user: _user.text.trim(),
         secret: method == ConnectMethod.token ? _token.text.trim() : _pass.text,
         remember: _remember,
@@ -697,13 +693,6 @@ class _ManualConnectPageState extends State<ManualConnectPage>
           key: const ValueKey('manual-status'),
         ),
       _note(s.cnxAddressNote, c.textSecondary),
-      if (_consentNeeded && _check != _Check.publicHttp)
-        OnbConsent(
-          key: const ValueKey('manual-consent'),
-          value: _consent,
-          label: s.dashboardSetupCredentialConsent,
-          onChanged: (v) => setState(() => _consent = v),
-        ),
       ..._signIn(s, c),
     ];
   }
@@ -1018,7 +1007,11 @@ class _ManualConnectPageState extends State<ManualConnectPage>
     final c = Theme.of(context).hermes;
     // Through the Nous door a Nous Cloud address is named as such; the
     // reachability check still runs for any other address.
-    final status = _nous && _nousHost && _check != _Check.publicHttp
+    final status =
+        _nous &&
+            _nousHost &&
+            _check != _Check.publicHttp &&
+            _check != _Check.nousBlocked
         ? '✓ ${s.nacWayNousHostOk}'
         : switch (_check) {
             _Check.idle => null,
@@ -1026,6 +1019,7 @@ class _ManualConnectPageState extends State<ManualConnectPage>
             _Check.found => '✓ ${s.onb3Found}',
             _Check.unreachable => s.onb3Unreachable,
             _Check.publicHttp => s.commonCleartextPublic,
+            _Check.nousBlocked => s.rtbNousHostBlocked,
           };
     final tunnelError = _tunnelError;
     final error = tunnelError != null

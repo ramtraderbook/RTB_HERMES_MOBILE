@@ -21,6 +21,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../../utils/transport_privacy.dart';
+import '../origin_bound_http_client.dart';
 import 'stt_user_error.dart';
 
 /// STT wire shapes Desktop speaks (`DirectSttConfig.wire`).
@@ -47,14 +48,11 @@ const Duration _defaultSttTimeout = Duration(seconds: 60);
 String? _nonEmptyString(Object? value) =>
     value is String && value.isNotEmpty ? value : null;
 
-/// The provider URL, if the key may be sent there: TLS, or plain HTTP only
-/// inside a private network, the same boundary [TransportPrivacy] draws for
-/// the server's own URLs. Plain HTTP to a public host keeps that direction on
-/// the relay.
+/// The provider URL only when RTB allows that transport. Otherwise the
+/// direction remains on the existing Dashboard relay.
 String? _allowedBaseUrl(Object? value) {
   final url = _nonEmptyString(value);
-  if (url == null ||
-      TransportPrivacy.classify(url) == TransportPrivacyClass.publicCleartext) {
+  if (url == null || !TransportPrivacy.isRtbAllowed(url)) {
     return null;
   }
   return url;
@@ -438,7 +436,7 @@ final class VoiceClientDirect {
         ),
       );
 
-    final client = _clientFactory();
+    final client = OriginBoundHttpClient(_clientFactory());
     final http.Response response;
     try {
       response = await () async {
@@ -513,7 +511,7 @@ final class VoiceClientDirect {
               ..body = jsonEncode({'text': text, 'model_id': tts.model});
     }
 
-    final client = _clientFactory();
+    final client = OriginBoundHttpClient(_clientFactory());
     final http.Response response;
     try {
       final pending = () async {

@@ -270,22 +270,20 @@ void main() {
     expect(sockets, 0);
   });
 
-  testWidgets('http on a private network needs the checkbox, https never', (
+  // RTB (spec §5.1): no consent path to cleartext on a private network.
+  testWidgets('RTB: http on a private network is refused, https is not', (
     tester,
   ) async {
     final manager = await _open(tester);
     await _fill(tester, 'http://192.168.1.20:9119');
     final connect = find.byKey(const ValueKey('manual-connect'));
-    expect(find.byKey(const ValueKey('manual-consent')), findsOneWidget);
+    expect(find.byKey(const ValueKey('manual-consent')), findsNothing);
     expect(tester.widget<OnbPrimary>(connect).onTap, isNull);
     await tester.tap(connect);
     await _wait(tester, ms: 500);
     // Nothing was tried: still on the form, nothing saved.
     expect(find.byKey(const ValueKey('manual-address')), findsOneWidget);
     expect(manager.getConnections(), isEmpty);
-    await tester.tap(find.byKey(const ValueKey('manual-consent')));
-    await tester.pump();
-    expect(tester.widget<OnbPrimary>(connect).onTap, isNotNull);
 
     await _type(tester, 'manual-address', 'https://mi-servidor.example');
     expect(find.byKey(const ValueKey('manual-consent')), findsNothing);

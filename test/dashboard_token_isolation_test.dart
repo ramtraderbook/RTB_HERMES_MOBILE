@@ -68,6 +68,7 @@ DashboardClient _client(
   final client = DashboardClient(
     host: host,
     port: 9119,
+    useHttps: true,
     basicUser: user,
     basicPass: pass,
     httpClientOverride: server.client(),
@@ -180,6 +181,7 @@ void main() {
       final anon = DashboardClient(
         host: 'dash.local',
         port: 9119,
+        useHttps: true,
         httpClientOverride: server.client(),
       );
       addTearDown(anon.close);

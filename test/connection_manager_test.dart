@@ -333,7 +333,7 @@ void main() {
   group('ApiClient', () {
     test('getMessages rechaza un transcript one-shot truncado', () async {
       final client = testApiClient(
-        baseUrl: 'http://hermes.local:8642',
+        baseUrl: 'https://hermes.local:8642',
         httpClient: MockClient(
           (_) async => http.Response(
             jsonEncode({
@@ -369,7 +369,7 @@ void main() {
           '($status)', () async {
         final requests = <http.BaseRequest>[];
         final client = testApiClient(
-          baseUrl: 'http://hermes.local:8642',
+          baseUrl: 'https://hermes.local:8642',
           httpClient: MockClient((request) async {
             requests.add(request);
             if (request.url.path == '/api/status') {
@@ -396,7 +396,7 @@ void main() {
     for (final status in [429, 503]) {
       test('healthCheck fails when /api/status answers $status', () async {
         final client = testApiClient(
-          baseUrl: 'http://hermes.local:8642',
+          baseUrl: 'https://hermes.local:8642',
           httpClient: MockClient((_) async => http.Response('busy', status)),
         );
 
@@ -407,7 +407,7 @@ void main() {
 
     test('healthCheck fails when /api/status itself fails', () async {
       final client = testApiClient(
-        baseUrl: 'http://hermes.local:8642',
+        baseUrl: 'https://hermes.local:8642',
         httpClient: MockClient((request) async {
           if (request.url.path == '/api/status') {
             throw http.ClientException('connection refused');
@@ -494,6 +494,7 @@ void main() {
       () async {
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'test-token',
           httpClientOverride: MockClient(
             (_) async => http.Response(
@@ -520,6 +521,7 @@ void main() {
       final calls = <http.Request>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           calls.add(request);
@@ -556,6 +558,7 @@ void main() {
       final calls = <http.Request>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           calls.add(request);
@@ -614,6 +617,7 @@ void main() {
       final calls = <http.Request>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           calls.add(request);
@@ -661,6 +665,7 @@ void main() {
       final calls = <http.Request>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           calls.add(request);
@@ -1693,6 +1698,7 @@ void main() {
     test('parses providers returned as a map keyed by slug', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         httpClientOverride: MockClient((request) async {
           if (request.url.path == '/') {
@@ -1735,6 +1741,7 @@ void main() {
       final calls = <Uri>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
@@ -1757,6 +1764,7 @@ void main() {
       final calls = <Uri>[];
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
@@ -1780,6 +1788,7 @@ void main() {
       var calls = 0;
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
@@ -1802,6 +1811,7 @@ void main() {
       var calls = 0;
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((_) async {
@@ -1860,6 +1870,7 @@ void main() {
 
     DashboardClient dashboardWith(MockClient http) => DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       port: 9119,
       manualToken: 'dashboard-token',
       httpClientOverride: http,
@@ -1993,6 +2004,7 @@ void main() {
     test('confirma una respuesta HTTP exitosa', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
@@ -2013,6 +2025,7 @@ void main() {
       () async {
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           port: 9119,
           manualToken: 'test-token',
           httpClientOverride: MockClient((_) async {
@@ -2033,6 +2046,7 @@ void main() {
     test('devuelve el action_id para seguir la actualización', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((_) async {
@@ -2054,6 +2068,7 @@ void main() {
     test('returns the server clock of the answer (Date header)', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((_) async {
@@ -2074,6 +2089,7 @@ void main() {
     test('marca una actualización que ya estaba en curso', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((_) async {
@@ -2094,6 +2110,7 @@ void main() {
     test('un rechazo 200 con ok:false no se trata como lanzado', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((_) async {
@@ -2121,6 +2138,7 @@ void main() {
     test('lee el estado de la acción hermes-update', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
@@ -2140,6 +2158,7 @@ void main() {
       () async {
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           port: 9119,
           manualToken: 'test-token',
           httpClientOverride: MockClient((_) async {
@@ -2164,6 +2183,7 @@ void main() {
         var loginCalls = 0;
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           port: 9119,
           basicUser: 'admin',
           basicPass: 's3cret',
@@ -2232,6 +2252,7 @@ void main() {
       final releaseLogin = Completer<void>();
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         basicUser: 'admin',
         basicPass: 's3cret',
@@ -2291,12 +2312,14 @@ void main() {
 
         final first = DashboardClient(
           host: 'shared-login.local',
+          useHttps: true,
           basicUser: 'admin',
           basicPass: 'secret',
           httpClientOverride: backend(),
         );
         final second = DashboardClient(
           host: 'shared-login.local',
+          useHttps: true,
           basicUser: 'admin',
           basicPass: 'secret',
           httpClientOverride: backend(),
@@ -2359,6 +2382,7 @@ void main() {
           3,
           (_) => DashboardClient(
             host: 'adversarial-cookie-rotation.local',
+            useHttps: true,
             basicUser: 'admin',
             basicPass: 'secret',
             httpClientOverride: backend(),
@@ -2411,6 +2435,7 @@ void main() {
 
         final client = DashboardClient(
           host: 'media-cookie-rotation.local',
+          useHttps: true,
           basicUser: 'admin',
           basicPass: 'secret',
           httpClientOverride: MockClient((request) async {
@@ -2538,6 +2563,7 @@ void main() {
 
         DashboardClient mediaClient() => DashboardClient(
           host: 'media-login-storm.local',
+          useHttps: true,
           basicUser: 'admin',
           basicPass: 'secret',
           httpClientOverride: backend(),
@@ -2627,6 +2653,7 @@ void main() {
 
         DashboardClient client() => DashboardClient(
           host: 'media-rate-limit.local',
+          useHttps: true,
           basicUser: 'admin',
           basicPass: 'secret',
           httpClientOverride: backend(),
@@ -2677,6 +2704,7 @@ void main() {
       });
       DashboardClient client() => DashboardClient(
         host: 'media-login-failure.local',
+        useHttps: true,
         basicUser: 'admin',
         basicPass: 'secret',
         httpClientOverride: backend(),
@@ -2729,6 +2757,7 @@ void main() {
       var apiCalls = 0;
       final client = DashboardClient(
         host: 'media-refresh.local',
+        useHttps: true,
         basicUser: 'admin',
         basicPass: 'secret',
         httpClientOverride: MockClient((request) async {
@@ -2776,6 +2805,7 @@ void main() {
       var loginCalls = 0;
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         basicUser: 'admin',
         basicPass: 's3cret',
@@ -2823,6 +2853,7 @@ void main() {
       () async {
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           port: 9119,
           basicUser: 'admin',
           basicPass: 's3cret',
@@ -2855,6 +2886,7 @@ void main() {
     test('parses memory info from dashboard endpoint', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         httpClientOverride: MockClient((request) async {
           if (request.url.path == '/') {
@@ -2895,6 +2927,7 @@ void main() {
       var rootFetchCount = 0;
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         httpClientOverride: MockClient((request) async {
           if (request.url.path == '/') {
@@ -2931,6 +2964,7 @@ void main() {
     test('times out when the memory endpoint does not answer', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         port: 9119,
         httpClientOverride: MockClient((request) async {
           if (request.url.path == '/') {

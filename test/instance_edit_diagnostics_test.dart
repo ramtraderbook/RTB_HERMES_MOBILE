@@ -69,7 +69,8 @@ void main() {
         host: host,
         port: 8642,
         apiKey: '',
-        dashboardUrl: 'http://$host:9119',
+        useHttps: true,
+        dashboardUrl: 'https://$host:9119',
         dashboardAuthMode: AuthMode.basicAuth,
         kind: InstanceKind.homelab,
       );

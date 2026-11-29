@@ -328,6 +328,7 @@ void main() {
     final fake = server ?? _Server();
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient(fake.handle),
     );

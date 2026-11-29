@@ -5,12 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../l10n/app_localizations.dart';
 
 import 'dart:async';
-import 'dart:convert';
 
 import '../services/startup_destination.dart';
 import '../services/dock_preferences_store.dart';
-
-import 'package:http/http.dart' as http;
 
 import '../app_header_title.dart';
 import 'cache_settings_screen.dart';
@@ -34,7 +31,6 @@ import '../theme/text_scale.dart';
 import '../theme/theme_profile_adapter.dart';
 import '../theme/theme_profile_store.dart';
 import '../utils/api_error.dart';
-import '../utils/transport_privacy.dart';
 
 import '../services/hermes_update_preferences.dart';
 import '../services/hermes_update_monitor.dart';
@@ -3123,16 +3119,7 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
   /// Dashboard tenga su propio login.
   Future<Map<String, dynamic>?> _publicServerStatus() async {
     try {
-      final base = _connection.effectiveDashboardUrl.replaceAll(
-        RegExp(r'/+$'),
-        '',
-      );
-      final res = await http
-          .get(Uri.parse(TransportPrivacy.requireAllowed('$base/api/status')))
-          .timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return null;
-      final data = jsonDecode(res.body);
-      return data is Map<String, dynamic> ? data : null;
+      return await readPublicHermesStatus(_connection);
     } catch (e) {
       debugPrint('[settings] status unavailable (${e.runtimeType})');
       return null;

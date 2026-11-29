@@ -44,6 +44,7 @@ class _Transport {
 
   DashboardClient client() => DashboardClient(
     host: 'snapshot.example.test',
+    useHttps: true,
     manualToken: 'synthetic-snapshot-identity',
     httpClientOverride: MockClient((request) async {
       final profile = request.url.queryParameters['profile'] ?? 'default';

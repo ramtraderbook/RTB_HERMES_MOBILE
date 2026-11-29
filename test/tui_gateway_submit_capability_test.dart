@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
 
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/services/tui_gateway_client.dart';
@@ -31,6 +32,77 @@ SavedConnection _connectionFor(int port) => SavedConnection(
   apiKey: String.fromCharCodes(const [113, 97]),
   dashboardUrl: 'http://127.0.0.1:$port',
 );
+
+class _RotationChannel implements WebSocketChannel {
+  _RotationChannel(this.methods, this.onRosterClosed) {
+    incoming.add(jsonEncode({
+      'jsonrpc': '2.0',
+      'method': 'event',
+      'params': {
+        'type': 'gateway.ready',
+        'payload': {'replay_epoch': 'lease-0'},
+      },
+    }));
+  }
+
+  final List<String> methods;
+  final allMethods = <String>[];
+  final void Function() onRosterClosed;
+  final incoming = StreamController<dynamic>(sync: true);
+
+  @override
+  late final WebSocketSink sink = _RotationSink(this);
+
+  @override
+  Stream<dynamic> get stream => incoming.stream;
+  @override
+  Future<void> get ready async {}
+  @override
+  int? get closeCode => null;
+  @override
+  String? get closeReason => null;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _RotationSink implements WebSocketSink {
+  _RotationSink(this.channel);
+  final _RotationChannel channel;
+  final _done = Completer<void>();
+
+  @override
+  void add(dynamic data) {
+    final frame = jsonDecode(data as String) as Map<String, dynamic>;
+    final method = frame['method'] as String;
+    channel.allMethods.add(method);
+    if (isClientCapabilitiesFrame(frame)) return;
+    channel.methods.add(method);
+    if (method == 'session.active_list') {
+      channel.incoming.add(jsonEncode({
+        'jsonrpc': '2.0',
+        'id': frame['id'],
+        'result': {
+          'sessions': [
+            {'id': 'runtime-from-retired-socket', 'session_key': 'stored-chat'},
+          ],
+        },
+      }));
+      unawaited(channel.incoming.close());
+      channel.onRosterClosed();
+    }
+  }
+
+  @override
+  Future<void> get done => _done.future;
+  @override
+  Future<void> close([int? closeCode, String? closeReason]) {
+    if (!_done.isCompleted) _done.complete();
+    if (!channel.incoming.isClosed) return channel.incoming.close();
+    return Future<void>.value();
+  }
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 void main() {
   test(
@@ -797,67 +869,29 @@ void main() {
   test(
     'roster-bound resume never crosses rotation after active-list',
     () async {
-      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-      addTearDown(() => server.close(force: true));
       final methodsByConnection = <List<String>>[];
-      server.listen((request) async {
-        final socket = await WebSocketTransformer.upgrade(request);
-        final connectionIndex = methodsByConnection.length;
-        methodsByConnection.add(<String>[]);
-        socket.add(
-          jsonEncode({
-            'jsonrpc': '2.0',
-            'method': 'event',
-            'params': {
-              'type': 'gateway.ready',
-              'payload': {'replay_epoch': 'lease-$connectionIndex'},
-            },
-          }),
-        );
-        await for (final raw in socket) {
-          final frame = jsonDecode(raw as String) as Map<String, dynamic>;
-          final method = frame['method'] as String;
-          if (!isClientCapabilitiesFrame(frame)) {
-            methodsByConnection[connectionIndex].add(method);
-          }
-          if (method == 'session.active_list') {
-            socket.add(
-              jsonEncode({
-                'jsonrpc': '2.0',
-                'id': frame['id'],
-                'result': {
-                  'sessions': [
-                    {
-                      'id': 'runtime-from-retired-socket',
-                      'session_key': 'stored-chat',
-                    },
-                  ],
-                },
-              }),
-            );
-            await socket.close();
-            continue;
-          }
-          socket.add(
-            jsonEncode({
-              'jsonrpc': '2.0',
-              'id': frame['id'],
-              'result': method == 'gateway.capabilities'
-                  ? {'per_session_exclusive_submit': true}
-                  : {
-                      'session_id': 'runtime-must-not-bind',
-                      'session_key': 'stored-chat',
-                      'messages': <Object>[],
-                    },
-            }),
-          );
+      final channels = <_RotationChannel>[];
+      var lossObserved = false;
+      late final TuiGatewayClient client;
+      client = TuiGatewayClient(
+        _connectionFor(1),
+        dashboard: _CapabilityDashboardClient(),
+        channelFactory: (uri, headers) {
+          final methods = <String>[];
+          methodsByConnection.add(methods);
+          final channel = _RotationChannel(methods, () {
+            lossObserved = !client.isConnected;
+          });
+          channels.add(channel);
+          return channel;
+        },
+      );
+      addTearDown(() async {
+        for (final channel in channels) {
+          await channel.sink.close();
+          await channel.incoming.done;
         }
       });
-
-      final client = TuiGatewayClient(
-        _connectionFor(server.port),
-        dashboard: _CapabilityDashboardClient(),
-      );
       addTearDown(client.close);
 
       await expectLater(
@@ -870,6 +904,12 @@ void main() {
           ),
         ),
       );
+      expect(lossObserved, isTrue);
+      await client.close();
+      expect(channels.single.allMethods, [
+        'client.capabilities',
+        'session.active_list',
+      ]);
       expect(methodsByConnection, [
         ['session.active_list'],
       ]);

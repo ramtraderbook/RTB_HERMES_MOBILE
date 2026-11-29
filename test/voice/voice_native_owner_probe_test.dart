@@ -39,7 +39,7 @@ void main() {
         () async {
           SharedPreferences.setMockInitialValues({});
           final prefs = await SharedPreferences.getInstance();
-          const identity = 'http://owner.test:9119';
+          const identity = 'https://owner.test:9119';
           await NativeVoiceModeStore(
             prefs,
           ).write(identity, NativeVoiceMode.server);
@@ -88,6 +88,7 @@ void main() {
           DashboardClient dash(CountClient client) => DashboardClient(
             host: 'owner.test',
             port: 9119,
+            useHttps: true,
             manualToken: String.fromCharCodes([116]),
             httpClientOverride: client,
           );

@@ -1,0 +1,3 @@
+name: rtb_orchestration_policy
+version: 1.0.0
+description: Enforce delegation authorization policy

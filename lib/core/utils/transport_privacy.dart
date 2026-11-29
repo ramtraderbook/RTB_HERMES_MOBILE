@@ -1,13 +1,42 @@
+import 'package:http/http.dart' as http;
+
+import '../../rtb/rtb_policy.dart';
+
+/// Follow only same-origin HTTPS GET redirects, retaining caller headers.
+/// The caller applies an overall deadline to the returned future.
+Future<http.Response> getSameOriginRedirects(
+  http.Client client,
+  Uri origin, {
+  Map<String, String>? headers,
+}) async {
+  var current = origin;
+  for (var redirects = 0; ; redirects++) {
+    final response = await client.get(current, headers: headers);
+    if (origin.scheme != 'https' ||
+        redirects == 5 ||
+        !const {301, 302, 303, 307, 308}.contains(response.statusCode)) {
+      return response;
+    }
+    final location = response.headers['location']?.trim();
+    if (location == null || location.isEmpty) return response;
+    final next = current.resolve(location);
+    if (next.scheme != 'https' ||
+        next.host != origin.host ||
+        next.port != origin.port ||
+        next.userInfo.isNotEmpty) {
+      return response;
+    }
+    current = next;
+  }
+}
+
 /// Clasificación de privacidad de transporte para la URL de un servidor
 /// Hermes (gateway o dashboard), usada para avisar al usuario cuando una
 /// conexión viajaría en claro (sin TLS) fuera de una red que controla.
 ///
-/// La app permite cleartext (http/ws) porque el destino siempre lo elige el
-/// propio usuario (self-hosted) y `network_security_config.xml` no puede
-/// acotar el permiso por rango de IP. Esta clasificación es la mitigación de
-/// UX: distingue "cleartext en red privada" (razonable: LAN, Tailscale,
-/// localhost) de "cleartext hacia un host público" (el token y los mensajes
-/// viajarían en claro por Internet).
+/// Classification is not permission to connect. RTB applies the stricter
+/// policy through [TransportPrivacy.requireAllowed] and the Android release
+/// network security configuration.
 enum TransportPrivacyClass {
   /// https:// o wss://: el transporte está cifrado, sin más que avisar.
   secure,
@@ -38,7 +67,9 @@ class TransportPrivacy {
     var raw = url.trim();
     if (raw.isEmpty) return TransportPrivacyClass.secure;
 
-    if (!raw.contains('://')) {
+    if (raw.startsWith('//')) {
+      raw = 'http:$raw';
+    } else if (!raw.contains('://')) {
       // Host IPv6 sin corchetes (p.ej. "::1" o "::1:8642" no es ambiguo,
       // pero para simplificar detectamos "más de un ':'" como IPv6 literal
       // y lo entrecomillamos para que Uri.parse lo acepte).
@@ -60,16 +91,51 @@ class TransportPrivacy {
         : TransportPrivacyClass.publicCleartext;
   }
 
-  /// Límite efectivo de release: HTTP/WS solo se acepta para loopback, LAN o
-  /// Tailscale. La network security config de Android no entiende CIDR, así que
-  /// esta comprobación debe ejecutarse antes de construir cualquier cliente.
+  /// Applies the same RTB policy at the network boundary as at address
+  /// entry. Existing saved addresses and independently configured providers
+  /// must not rely on setup or on Android to reject cleartext.
   static String requireAllowed(String url) {
+    requireNotPublicCleartext(url);
+    if (!isRtbAllowed(url)) {
+      throw ArgumentError('RTB requires HTTPS/WSS outside device loopback.');
+    }
+    return url;
+  }
+
+  /// Keep the historical constructor error for public cleartext while allowing
+  /// a client to hold saved LAN metadata for display and repair. This is not
+  /// a network authorization; sends must use [requireAllowed].
+  static String requireNotPublicCleartext(String url) {
     if (classify(url) == TransportPrivacyClass.publicCleartext) {
       throw ArgumentError(
-        'HTTP/WS público bloqueado: configura HTTPS/WSS o usa una dirección privada/Tailscale.',
+        'HTTP/WS público bloqueado: configura HTTPS/WSS. HTTP/WS solo está permitido en el loopback del dispositivo (localhost / 127.0.0.1).',
       );
     }
     return url;
+  }
+
+  /// RTB transport policy (spec §5.1): HTTPS/WSS always; HTTP/WS only to the
+  /// phone's own loopback (an SSH tunnel, already encrypted by SSH) unless
+  /// [rtbAllowCleartext] is switched on, and never to a public host.
+  static bool isRtbAllowed(String url) {
+    final c = classify(url);
+    if (c == TransportPrivacyClass.secure) return true;
+    if (c == TransportPrivacyClass.publicCleartext) return false;
+    return rtbAllowCleartext || isLoopback(url);
+  }
+
+  /// True when the URL's host is 127.0.0.1 or localhost: exactly the hosts the
+  /// release network security config lets through in cleartext (SSH tunnels
+  /// bind 127.0.0.1).
+  static bool isLoopback(String url) {
+    var raw = url.trim();
+    if (raw.startsWith('//')) {
+      raw = 'http:$raw';
+    } else if (!raw.contains('://')) {
+      raw = 'http://$raw';
+    }
+    final host = (Uri.tryParse(raw)?.host ?? '').toLowerCase();
+    return host == 'localhost' || host == '127.0.0.1';
   }
 
   /// Whether credentials may be sent to [url] with nobody at the keyboard (a

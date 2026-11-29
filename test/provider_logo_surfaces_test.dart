@@ -18,6 +18,7 @@ import 'support/provider_logo_probe.dart';
 /// saved custom endpoints, all through the one `resolveProviderLogo` lookup.
 
 DashboardClient _client() => DashboardClient(
+  useHttps: true,
   host: 'hermes.example.test',
   port: 9119,
   manualToken: 'dashboard-token',

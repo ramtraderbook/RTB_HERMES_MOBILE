@@ -96,7 +96,8 @@ String localizedApiError(Strings strings, Object error) {
     'Invalid SOUL response' => strings.i18n131P6SoulInvalid,
     'SOUL write not confirmed' => strings.i18n131P6SoulUnconfirmed,
     'SOUL write not verified' => strings.i18n131P6SoulUnverified,
-    'HTTP/WS público bloqueado: configura HTTPS/WSS o usa una dirección privada/Tailscale.' => strings.transportPublicBlocked,
+    'HTTP/WS público bloqueado: configura HTTPS/WSS. HTTP/WS solo está permitido en el loopback del dispositivo (localhost / 127.0.0.1).' =>
+      strings.transportPublicBlocked,
     'Official Bot Chat verification is unavailable' ||
     'Bot Chat pin persistence is unavailable' ||
     'Hermes did not confirm a durable Bot Chat id' ||

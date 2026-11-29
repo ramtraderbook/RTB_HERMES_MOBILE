@@ -24,10 +24,10 @@ const _session = 'session-live';
 SavedConnection _dashboardOnly() => SavedConnection(
   id: 'hf1-dashboard-only',
   label: 'Dashboard only',
-  host: '127.0.0.2',
+  host: '127.0.0.1',
   port: 9119,
   apiKey: '',
-  dashboardUrl: 'http://127.0.0.2:9119',
+  dashboardUrl: 'http://127.0.0.1:9119',
   kind: InstanceKind.vps,
 );
 

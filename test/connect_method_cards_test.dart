@@ -344,7 +344,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('switching ways keeps what was typed', skip: true /* RTB: Nous Cloud gated by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (tester) async {
+  testWidgets('switching ways keeps what was typed', (tester) async {
     await _open(tester);
     // An address through the Dashboard door.
     await tapOnboarding(tester, 'onboarding-manual');
@@ -380,15 +380,10 @@ void main() {
     await tapOnboarding(tester, 'cnx-tab-ssh');
     expect(find.byKey(const ValueKey('cnx-ssh-host')), findsOneWidget);
     expect(find.text('bastion.example'), findsOneWidget);
-    // The Nous door shares the same address field.
     await _popPage(tester);
-    await tapOnboarding(tester, 'onboarding-way-nous');
-    expect(find.byKey(const ValueKey('manual-nous-body')), findsOneWidget);
-    expect(find.byKey(const ValueKey('manual-address')), findsNothing);
-    await tapOnboarding(tester, 'manual-nous-write-address');
-    expect(find.text('nas.local:9119'), findsOneWidget);
-    await tester.pump(const Duration(seconds: 1));
-    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('onboarding-manual')), findsOneWidget);
+    // Nous Cloud is off in this build: that door is not on the welcome.
+    expect(find.byKey(const ValueKey('onboarding-way-nous')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 

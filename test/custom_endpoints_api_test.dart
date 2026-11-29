@@ -10,6 +10,7 @@ void main() {
   test('scopes paths, encodes ids, and never retains key previews', () async {
     final requests = <http.Request>[];
     final client = DashboardClient(
+      useHttps: true,
       host: 'hermes.example.test',
       manualToken: 'test-token',
       httpClientOverride: MockClient((request) async {
@@ -81,6 +82,7 @@ void main() {
   test('save and validate send the exact scoped payloads', () async {
     final requests = <http.Request>[];
     final client = DashboardClient(
+      useHttps: true,
       host: 'hermes.example.test',
       manualToken: 'test-token',
       httpClientOverride: MockClient((request) async {
@@ -127,6 +129,7 @@ void main() {
   test('404 and 405 report unsupported', () async {
     for (final status in [404, 405]) {
       final client = DashboardClient(
+        useHttps: true,
         host: 'hermes.example.test',
         manualToken: 'test-token',
         httpClientOverride: MockClient((_) async => http.Response('', status)),

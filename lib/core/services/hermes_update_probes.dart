@@ -2,11 +2,42 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
-import 'package:http/http.dart' as http;
 
 import '../utils/transport_privacy.dart';
 import 'connection_manager.dart';
 import 'hermes_update_monitor.dart';
+import 'origin_bound_http_client.dart';
+
+/// Public Dashboard status. A reverse proxy may canonicalize the path on
+/// the same HTTPS origin. Follow only that redirect, without credentials,
+/// and keep the shared HTTP client's automatic redirect guard enabled.
+Future<Map<String, dynamic>?> readPublicHermesStatus(
+  SavedConnection connection,
+) async {
+  final base = connection.effectiveDashboardUrl.replaceAll(RegExp(r'/+$'), '');
+  final origin = Uri.parse('$base/api/status');
+  if (origin.userInfo.isNotEmpty) return null;
+
+  final client = OriginBoundHttpClient();
+  try {
+    return await _readStatus(
+      client,
+      origin,
+    ).timeout(const Duration(seconds: 8));
+  } finally {
+    client.close();
+  }
+}
+
+Future<Map<String, dynamic>?> _readStatus(
+  OriginBoundHttpClient client,
+  Uri origin,
+) async {
+  final response = await getSameOriginRedirects(client, origin);
+  if (response.statusCode != 200) return null;
+  final data = jsonDecode(response.body);
+  return data is Map<String, dynamic> ? data : null;
+}
 
 /// Data sources that follow a server update of [connection]. They use their
 /// own Dashboard client (closed with the session), because the session
@@ -19,16 +50,7 @@ HermesUpdateProbes hermesUpdateProbesFor(
   session.result.whenComplete(client.close);
   Future<Map<String, dynamic>?> publicStatus() async {
     try {
-      final base = connection.effectiveDashboardUrl.replaceAll(
-        RegExp(r'/+$'),
-        '',
-      );
-      final res = await http
-          .get(Uri.parse(TransportPrivacy.requireAllowed('$base/api/status')))
-          .timeout(const Duration(seconds: 8));
-      if (res.statusCode != 200) return null;
-      final data = jsonDecode(res.body);
-      return data is Map<String, dynamic> ? data : null;
+      return await readPublicHermesStatus(connection);
     } catch (_) {
       return null;
     }

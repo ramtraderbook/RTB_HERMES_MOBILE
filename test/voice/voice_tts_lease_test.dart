@@ -37,6 +37,7 @@ void main() {
   test('setTtsLease posts the lease and state to the profile route', () async {
     final requests = <http.Request>[];
     final dashboard = DashboardClient(
+      useHttps: true,
       host: 'hermes.test',
       port: 9119,
       manualToken: 'test-token',
@@ -151,7 +152,7 @@ void main() {
 
   test('conversation setup warms TTS through the fake HTTP client', () async {
     final prefs = await SharedPreferences.getInstance();
-    const identity = 'http://hermes.test:9119';
+    const identity = 'https://hermes.test:9119';
     await NativeVoiceConsentStore(
       prefs,
     ).write(identity, NativeVoiceConsent.accepted);
@@ -183,6 +184,7 @@ void main() {
     });
     final connection = SavedConnection(
       id: 'lease-node',
+      useHttps: true,
       label: 'Hermes',
       host: 'hermes.test',
       port: 8642,
@@ -195,6 +197,7 @@ void main() {
       preferences: prefs,
       profile: '',
       dashboardFactory: (_) => DashboardClient(
+        useHttps: true,
         host: 'hermes.test',
         port: 9119,
         manualToken: 'test-token',

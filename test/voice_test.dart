@@ -12,6 +12,98 @@ import 'package:hermes_android/core/services/voice/tts_model_manager.dart';
 import 'package:hermes_android/core/services/voice/voice_settings.dart';
 
 void main() {
+  const start = 'https://voice.example:8880/v1/audio/voices';
+  const key = 'Bearer test-key';
+
+  Future<KokoroTtsDiscovery> discover(http.Client client) =>
+      KokoroTtsSetup.discover(
+        address: 'https://voice.example',
+        apiKey: 'test-key',
+        client: client,
+      );
+
+  final unavailable = throwsA(
+    isA<TtsUserException>().having(
+      (e) => e.code,
+      'code',
+      TtsUserError.kokoroUnavailable,
+    ),
+  );
+
+  test('follows a same-origin redirect and returns voices', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return request.url.toString() == start
+          ? http.Response('', 302, headers: {'location': '/canonical/voices'})
+          : http.Response('{"voices":["af_heart",{"id":"em_santa"}]}', 200);
+    });
+    final result = await discover(client);
+    expect(result.voices, ['af_heart', 'em_santa']);
+    expect(requests.map((r) => r.url.toString()), [
+      start,
+      'https://voice.example:8880/canonical/voices',
+    ]);
+    expect(requests.map((r) => r.headers['Authorization']), [key, key]);
+    expect(requests.map((r) => r.headers['Accept']), [
+      'application/json',
+      'application/json',
+    ]);
+  });
+
+  for (final target in [
+    'http://voice.example:8880/canonical',
+    'https://foreign.example:8880/canonical',
+  ]) {
+    test('rejects redirect to $target', () async {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        return http.Response('', 302, headers: {'location': target});
+      });
+      await expectLater(discover(client), unavailable);
+      expect(requests.map((r) => r.url.toString()), [start]);
+      expect(requests.single.headers['Authorization'], key);
+      expect(requests.single.headers['Accept'], 'application/json');
+    });
+  }
+
+  test('stops after five redirect hops', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response(
+        '',
+        302,
+        headers: {'location': '/hop${requests.length}'},
+      );
+    });
+    await expectLater(discover(client), unavailable);
+    expect(requests.map((r) => r.url.toString()), [
+      start,
+      for (var i = 1; i <= 5; i++) 'https://voice.example:8880/hop$i',
+    ]);
+    expect(
+      requests.map((r) => r.headers['Authorization']),
+      List.filled(6, key),
+    );
+    expect(
+      requests.map((r) => r.headers['Accept']),
+      List.filled(6, 'application/json'),
+    );
+  });
+
+  test('preserves direct voice discovery', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      return http.Response('{"voices":["af_heart"]}', 200);
+    });
+    expect((await discover(client)).voices, ['af_heart']);
+    expect(requests.map((r) => r.url.toString()), [start]);
+    expect(requests.single.headers['Authorization'], key);
+  });
+
   group('VoiceSettings', () {
     test('enums parsean por id y caen al default', () {
       expect(SttEngineKind.from('whisper'), SttEngineKind.whisper);
@@ -242,13 +334,13 @@ void main() {
   group('OpenAiStreamingTtsEngine.buildRequest', () {
     test('endpoint, body OpenAI y SIN auth para Kokoro local', () {
       final r = OpenAiStreamingTtsEngine.buildRequest(
-        baseUrl: 'http://192.168.1.20:8880/v1',
+        baseUrl: 'http://127.0.0.1:8880/v1',
         voice: 'em_santa',
         model: 'kokoro',
         text: 'hola',
         speed: 0.9,
       );
-      expect(r.uri.toString(), 'http://192.168.1.20:8880/v1/audio/speech');
+      expect(r.uri.toString(), 'http://127.0.0.1:8880/v1/audio/speech');
       // Kokoro local sin token: no debe enviarse cabecera Authorization.
       expect(r.headers.containsKey('Authorization'), isFalse);
       final body = jsonDecode(r.body) as Map<String, dynamic>;
@@ -276,8 +368,8 @@ void main() {
   group('Asistente Kokoro', () {
     test('convierte dirección + puerto en la base /v1', () {
       expect(
-        KokoroTtsSetup.normalizeBaseUrl(address: '192.168.1.20', port: '8880'),
-        'http://192.168.1.20:8880/v1',
+        KokoroTtsSetup.normalizeBaseUrl(address: '127.0.0.1', port: '8880'),
+        'http://127.0.0.1:8880/v1',
       );
       expect(
         KokoroTtsSetup.normalizeBaseUrl(
@@ -308,7 +400,7 @@ void main() {
       final client = MockClient((request) async {
         expect(
           request.url.toString(),
-          'http://192.168.1.20:8880/v1/audio/voices',
+          'http://127.0.0.1:8880/v1/audio/voices',
         );
         return http.Response(
           jsonEncode({
@@ -321,10 +413,10 @@ void main() {
         );
       });
       final result = await KokoroTtsSetup.discover(
-        address: '192.168.1.20',
+        address: '127.0.0.1',
         client: client,
       );
-      expect(result.baseUrl, 'http://192.168.1.20:8880/v1');
+      expect(result.baseUrl, 'http://127.0.0.1:8880/v1');
       expect(result.voices, ['em_santa', 'ef_dora']);
     });
   });

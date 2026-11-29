@@ -16,6 +16,7 @@ void main() {
   DashboardClient client(List<http.Request> calls, {int status = 200}) =>
       DashboardClient(
         host: 'hermes.example.test',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           calls.add(request);

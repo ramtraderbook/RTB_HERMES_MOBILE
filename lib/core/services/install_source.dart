@@ -7,11 +7,6 @@ import 'package:flutter/services.dart';
 enum InstallSource { googlePlay, githubObtainium, manual }
 
 abstract final class InstallSourceInfo {
-  static const playListingUrl =
-      'https://play.google.com/store/apps/details?id=dev.xpetalab.hermesconsole';
-  static const githubReleasesUrl =
-      'https://github.com/xP3ta/hermes-console/releases';
-
   static const _channel = MethodChannel('hermes/platform_info');
 
   /// Test seam: overrides the platform lookup.
@@ -44,6 +39,11 @@ abstract final class InstallSourceInfo {
     return classify(installer);
   }
 
-  static String updateUrl(InstallSource source) =>
-      source == InstallSource.googlePlay ? playListingUrl : githubReleasesUrl;
+  /// RTB builds are not updated from upstream Console's Play listing or its
+  /// GitHub releases. There is no outbound update URL on any channel.
+  static String? updateUrl(InstallSource source) => switch (source) {
+    InstallSource.googlePlay ||
+    InstallSource.githubObtainium ||
+    InstallSource.manual => null,
+  };
 }

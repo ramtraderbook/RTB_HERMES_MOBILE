@@ -82,6 +82,7 @@ void main() {
       connection,
       dashboardClient: DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'session-token',
         httpClientOverride: mock,
       ),

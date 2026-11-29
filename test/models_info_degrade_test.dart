@@ -32,6 +32,7 @@ class _Transport {
   final requests = <http.Request>[];
 
   late final client = DashboardClient(
+    useHttps: true,
     host: 'degrade.example.test',
     manualToken: 'synthetic-degrade-identity',
     httpClientOverride: MockClient((request) async {

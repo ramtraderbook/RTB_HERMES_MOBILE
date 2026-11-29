@@ -4,19 +4,17 @@
 // ONB5: the layout and style facts of the polish (title, fixed actions, the
 // consent in the onboarding family, the readable command in light, one-line
 // address at 2x, Connect by hand without the gap, the welcome's mark).
-import 'dart:ui' show CheckedState;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/screens/onboarding/manual_connect_page.dart';
-import 'package:hermes_android/core/screens/onboarding/onboarding_motion.dart';
 import 'package:hermes_android/core/screens/onboarding/onboarding_widgets.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/core/design/tokens.dart';
 
 import '../support/design_shots.dart' show loadDesignFonts;
-import '../support/onboarding_fakes.dart' show tapOnboarding, revealOnboarding;
+import '../support/onboarding_fakes.dart'
+    show onboardingStrings, tapOnboarding, revealOnboarding;
 import 'onb5_support.dart';
 
 Future<void> _manual(
@@ -67,12 +65,13 @@ void main() {
     });
   }
 
-  testWidgets('confirm with a password and the consent: Connect is above the '
+  testWidgets('confirm with a password and the refusal: Connect is above the '
       'fold at 390x844', (tester) async {
     await openOnboarding(tester);
     await scan(tester, lanNoPassword);
     expect(find.byKey(const ValueKey('onb3-password')), findsOneWidget);
-    expect(find.byKey(const ValueKey('pairing-http-consent')), findsOneWidget);
+    expect(find.byKey(const ValueKey('pairing-http-consent')), findsNothing);
+    expect(find.byKey(const ValueKey('pairing-http-refused')), findsOneWidget);
     expect(rectOf(tester, 'onboarding-confirm').bottom, lessThanOrEqualTo(828));
     expect(rectOf(tester, 'onboarding-other').bottom, lessThanOrEqualTo(844));
   });
@@ -96,32 +95,26 @@ void main() {
     );
   });
 
-  testWidgets('no Material checkbox is left in the flow; the consent is the '
-      'onboarding\'s own', (tester) async {
+  testWidgets('no Material checkbox and no HTTP consent on a private QR', (
+    tester,
+  ) async {
     await loadDesignFonts();
     await openOnboarding(tester);
     await scan(tester, lanNoPassword);
     expect(find.byType(Checkbox), findsNothing);
     expect(find.byType(CheckboxListTile), findsNothing);
-    final key = find.byKey(const ValueKey('pairing-http-consent'));
-    expect(tester.widget(key), isA<OnbConsent>());
-    expect(tester.getSize(key).height, greaterThanOrEqualTo(48));
-    final handle = tester.ensureSemantics();
-    SemanticsData data() => tester.getSemantics(key).getSemanticsData();
-    expect(data().flagsCollection.isChecked, CheckedState.isFalse);
-    await tapOnboarding(tester, 'pairing-http-consent');
-    expect(tester.widget<OnbConsent>(key).value, isTrue);
-    expect(data().flagsCollection.isChecked, CheckedState.isTrue);
+    expect(find.byType(OnbConsent), findsNothing);
+    expect(find.byKey(const ValueKey('pairing-http-consent')), findsNothing);
+    final refused = find.byKey(const ValueKey('pairing-http-refused'));
+    expect(refused, findsOneWidget);
     expect(
-      find.descendant(of: key, matching: find.byType(DrawnCheck)),
+      find.text(onboardingStrings(tester).rtbPrivateHttpRefused),
       findsOneWidget,
     );
-    await tapOnboarding(tester, 'pairing-http-consent');
-    expect(data().flagsCollection.isChecked, CheckedState.isFalse);
-    handle.dispose();
   });
 
-  testWidgets('Connect by hand: the consent is the same widget', (
+  // RTB (spec §5.1): no consent path to cleartext when connecting by hand.
+  testWidgets('RTB: Connect by hand offers no cleartext consent', (
     tester,
   ) async {
     await loadDesignFonts();
@@ -132,12 +125,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.byType(Checkbox), findsNothing);
-    final key = find.byKey(const ValueKey('manual-consent'));
-    expect(tester.widget(key), isA<OnbConsent>());
-    expect(tester.getSize(key).height, greaterThanOrEqualTo(48));
-    await tester.tap(key);
-    await tester.pumpAndSettle();
-    expect(tester.widget<OnbConsent>(key).value, isTrue);
+    expect(find.byKey(const ValueKey('manual-consent')), findsNothing);
   });
 
   for (final theme in ['console', 'console-light']) {

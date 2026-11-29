@@ -31,6 +31,19 @@ Large teams use Kanban. Spec §5.3 isolation is limited: one elevated Administra
 
 Minimal patches: remove unsafe update and local model paths, constrain onboarding/deep links and privilege surfaces, fix Kanban; record each patch against Console pin. No production changes in F0.
 
+### Executed F1 dispositions
+
+Executed in F1 (commits on main via PR #1) and hardened by the final F0–F2 Judgment Day:
+
+- Server update apply: disabled by policy (`lib/rtb/rtb_policy.dart`, `rtbAllowServerUpdateApply = false`); remote installers removed; the Dashboard guidance is local `hermes dashboard` behind private HTTPS (Tailscale Serve).
+- Nous onboarding/cloud: disabled; Nous hosts are refused before any request or credential.
+- Petdex remote: disabled; LiteRT local chat: stripped; assistant services: disabled and their settings group hidden.
+- Kanban: the events URI derives from `DashboardClient.baseUrl` and keeps a saved path prefix (regression-tested).
+- Transport: HTTPS/WSS only; HTTP only to 127.0.0.1/localhost (SSH tunnels), enforced where addresses are entered and by the release network security config.
+- Signing: external-only (`RTB_KEY_PROPERTIES`, keystore outside the checkout).
+
+Items in the table above that are not listed here are not represented as completed.
+
 ## F0 risks
 
 | Risk | Severity / gate | Mitigation |
@@ -46,4 +59,4 @@ Minimal patches: remove unsafe update and local model paths, constrain onboardin
 
 ## Consequences and alternatives
 
-Contract, auth, reconnect, ACL and privacy tests gate production. Separate stores require backup and operations. Rejected: extra 8642 listener, Hermes upgrade, core patch, historical direct SQLite or shared database, second backend/memory engine, unsupported enlarged native rooms. Proposed applicationId `com.rtb.hermes.mobile` awaits owner approval.
+Contract, auth, reconnect, ACL and privacy tests gate production. Separate stores require backup and operations. Rejected: extra 8642 listener, Hermes upgrade, core patch, historical direct SQLite or shared database, second backend/memory engine, unsupported enlarged native rooms. ApplicationId `com.rtb.hermes.mobile` was decided by the owner and adopted for RTB.

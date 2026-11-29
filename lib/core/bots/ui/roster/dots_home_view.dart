@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hermes_android/core/design/hicons.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show ScrollCacheExtent;
@@ -11,6 +13,7 @@ import '../../../widgets/hermes_premium_ui.dart';
 import '../../../widgets/hermes_ui.dart' show HermesCard;
 import '../../../widgets/mission_profile_avatar.dart';
 import '../../../widgets/room_mirror_avatar.dart';
+import '../../state/bot_phone_archive.dart';
 import '../bot_screen_access.dart';
 import 'dots_home_model.dart';
 import 'living_bot_face.dart';
@@ -114,12 +117,19 @@ class _DotsHomeViewState extends State<DotsHomeView> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   bool _showHidden = false;
+  bool _showPhoneArchived = false;
 
   @override
   void initState() {
     super.initState();
     widget.searchOpen.addListener(_onSearchToggle);
+    BotPhoneArchive.instance.addListener(_onPhoneArchive);
+    unawaited(BotPhoneArchive.instance.ensureLoaded());
     _askScreens();
+  }
+
+  void _onPhoneArchive() {
+    if (mounted) setState(() {});
   }
 
   /// Asks, once per bot, which of them have a desktop. Cached and capped in
@@ -173,6 +183,7 @@ class _DotsHomeViewState extends State<DotsHomeView> {
   @override
   void dispose() {
     widget.searchOpen.removeListener(_onSearchToggle);
+    BotPhoneArchive.instance.removeListener(_onPhoneArchive);
     _search.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -182,7 +193,7 @@ class _DotsHomeViewState extends State<DotsHomeView> {
     return [
       for (var start = 0; start < items.length; start += columns)
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: HermesSpace.x1),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -208,6 +219,8 @@ class _DotsHomeViewState extends State<DotsHomeView> {
       rooms: widget.rooms,
       query: query,
       showHidden: _showHidden,
+      phoneArchived: BotPhoneArchive.instance.names,
+      showPhoneArchived: _showPhoneArchived,
     );
     final summary = [
       if (layout.working > 0) s.dotsSummaryWorking(layout.working),
@@ -306,7 +319,7 @@ class _DotsHomeViewState extends State<DotsHomeView> {
       final columns = DotsHomeView.teamColumns(context);
       items.add(
         Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
+          padding: const EdgeInsets.symmetric(vertical: HermesSpace.x1),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final pinned = layout.pinned;
@@ -385,28 +398,41 @@ class _DotsHomeViewState extends State<DotsHomeView> {
           count: team.length,
         ),
       );
-      items.addAll(
-        _rows(
-          team,
-          DotsHomeView.teamColumns(context),
-          (entry) => _TeamTile(
-            key: ValueKey('dots-tile-${entry.profile.name}'),
-            entry: entry,
-            main: identical(entry, layout.main),
-            avatarCache: widget.avatarCache,
-            now: widget.now,
-            onTap: () => widget.onOpenBot(entry),
-            onLongPress: () => widget.onBotActions(entry),
-            screenAccess: widget.screenAccess,
-            onScreen: widget.onOpenScreen == null
-                ? null
-                : () => widget.onOpenScreen!(entry),
+    }
+    final teamColumns = DotsHomeView.teamColumns(context);
+    final teamRows = team.isEmpty
+        ? 0
+        : (team.length + teamColumns - 1) ~/ teamColumns;
+    final tail = <Widget>[];
+    if (layout.phoneArchivedCount > 0) {
+      tail.add(
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            key: const ValueKey('mission-show-phone-archive'),
+            onPressed: () =>
+                setState(() => _showPhoneArchived = !_showPhoneArchived),
+            icon: Icon(
+              _showPhoneArchived
+                  ? HIcons.visibility_outlined
+                  : HIcons.visibility_off_outlined,
+              size: 17,
+            ),
+            label: Text(
+              _showPhoneArchived
+                  ? s.f3HideArchived
+                  : s.f3ShowArchived(layout.phoneArchivedCount),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: colors.textSecondary,
+              minimumSize: const Size(48, 48),
+            ),
           ),
         ),
       );
     }
     if (layout.hiddenCount > 0) {
-      items.add(
+      tail.add(
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
@@ -431,19 +457,61 @@ class _DotsHomeViewState extends State<DotsHomeView> {
         ),
       );
     }
-    items.addAll(widget.footer);
-    final list = ListView(
+    tail.addAll(widget.footer);
+    final list = ListView.builder(
       key: const ValueKey('mission-bots'),
       scrollCacheExtent: const ScrollCacheExtent.pixels(0),
       clipBehavior: widget.clipBehavior,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(10, 8, 10, 24),
-      children: items,
+      itemCount: items.length + teamRows + tail.length,
+      itemBuilder: (context, index) {
+        if (index < items.length) return items[index];
+        final teamIndex = index - items.length;
+        if (teamIndex < teamRows) {
+          return _teamRow(team, teamIndex * teamColumns, teamColumns, layout);
+        }
+        return tail[teamIndex - teamRows];
+      },
     );
     final refresh = widget.onRefresh;
     return refresh == null
         ? list
         : RefreshIndicator(onRefresh: refresh, child: list);
+  }
+
+  Widget _teamRow(
+    List<BotRosterEntry> team,
+    int start,
+    int columns,
+    DotsHomeLayout layout,
+  ) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: HermesSpace.x1),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = start; i < start + columns; i++)
+            Expanded(
+              child: i < team.length
+                  ? _TeamTile(
+                      key: ValueKey('dots-tile-${team[i].profile.name}'),
+                      entry: team[i],
+                      main: identical(team[i], layout.main),
+                      avatarCache: widget.avatarCache,
+                      now: widget.now,
+                      onTap: () => widget.onOpenBot(team[i]),
+                      onLongPress: () => widget.onBotActions(team[i]),
+                      screenAccess: widget.screenAccess,
+                      onScreen: widget.onOpenScreen == null
+                          ? null
+                          : () => widget.onOpenScreen!(team[i]),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -646,7 +714,7 @@ class _SectionLabel extends StatelessWidget {
 /// A bot in Your team, or in the Pinned row ([pinned]): the living face
 /// (calm style: a small status dot, no ring), the name and one short line.
 /// Pinned faces are [pinnedFaceSize], a quarter larger than the grid's,
-/// and show a line only when it matters (waiting / working), muted.
+/// and show a muted status line.
 class _TeamTile extends StatelessWidget {
   final BotRosterEntry entry;
 
@@ -702,7 +770,11 @@ class _TeamTile extends StatelessWidget {
         ? s.dotsWaiting
         : _busy(entry.signal)
         ? s.dotsWorking
-        : at == null || pinned
+        : pinned
+        ? ''
+        : entry.preview.isNotEmpty
+        ? entry.preview
+        : at == null
         ? ''
         : rosterTime(context, at, now: now);
     final face = pinned ? pinnedFaceSize : faceSize;

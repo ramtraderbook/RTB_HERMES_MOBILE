@@ -70,6 +70,7 @@ final _connection = SavedConnection(
   label: 'QA',
   host: 'hermes.local',
   port: 8642,
+  useHttps: true,
   apiKey: '',
 );
 
@@ -92,6 +93,7 @@ void main() {
     final fake = server ?? _Server();
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient(fake.handle),
     );

@@ -392,7 +392,7 @@ void main() {
         },
       );
 
-      test('over a tunnel that is up the same read goes through', () async {
+      test('an active tunnel still requires HTTPS outside loopback', () async {
         final seen = <http.Request>[];
         DashboardClient.vpnProbe = () async => true;
         addTearDown(() => DashboardClient.vpnProbe = vpnInterfaceActive);
@@ -404,12 +404,32 @@ void main() {
             return http.Response('{"messages":[]}', 200);
           }),
         );
-        final data = await client.notificationRead(
+        addTearDown(client.close);
+        await expectLater(
+          client.notificationRead(
+            'sessions/s1/export',
+            timeout: const Duration(seconds: 2),
+          ),
+          throwsA(isA<BackgroundTransportRefused>()),
+        );
+        expect(seen, isEmpty);
+
+        final secure = DashboardClient(
+          host: '100.101.102.103',
+          useHttps: true,
+          manualToken: 'secret-session-token',
+          httpClientOverride: MockClient((request) async {
+            seen.add(request);
+            return http.Response('{"messages":[]}', 200);
+          }),
+        );
+        addTearDown(secure.close);
+        final data = await secure.notificationRead(
           'sessions/s1/export',
           timeout: const Duration(seconds: 2),
         );
         expect(data, {'messages': []});
-        expect(seen, hasLength(1));
+        expect(seen.single.url.scheme, 'https');
       });
     },
   );

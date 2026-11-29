@@ -46,6 +46,8 @@ import 'cron_detail_page.dart';
 import 'chat_screen.dart';
 import 'instance_edit_screen.dart';
 import 'notification_settings_screen.dart';
+import 'recent_results_screen.dart';
+import 'cron_pause_confirm.dart';
 import '../feedback/feedback_policy.dart';
 
 @visibleForTesting
@@ -54,6 +56,9 @@ const cronBackstopRefreshInterval = Duration(seconds: 60);
 @visibleForTesting
 bool isCronRefreshEvent(TuiGatewayEvent event) =>
     event.type == 'cron.changed' || event.type == 'sessions.changed';
+
+// A server-facing IANA zone identifier, not translatable copy.
+const _quickTimezone = 'America/Guayaquil';
 
 class CronScreen extends StatefulWidget {
   final SavedConnection connection;
@@ -538,6 +543,11 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
       return;
     }
     final index = _jobs.indexWhere((job) => job.id == updated.id);
+    // A job of another profile (opened from Recent results) is not added to
+    // this profile's list.
+    final foreign = _profileScope == CronProfileScope.active &&
+        (updated.targetProfile ?? _profileOrDefault) != _profileOrDefault;
+    if (index < 0 && foreign) return;
     setState(() {
       if (index < 0) {
         _jobs = [..._jobs, updated];
@@ -551,8 +561,17 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
 
   Future<void> _pauseOrResume(CronJob job) async {
     if (_mutationsDisabled) return _showMutationsDisabledNotice();
+    final repository = _repository;
+    final connection = widget.connection;
+    if (!await confirmPauseResume(context, job) || !mounted) return;
+    // The screen may have switched connection or profile while the dialog was open.
+    if (_mutationsDisabled ||
+        !identical(repository, _repository) ||
+        !identical(connection, widget.connection)) {
+      return;
+    }
     try {
-      final updated = await _repository.pauseOrResume(job);
+      final updated = await repository.pauseOrResume(job);
       if (!mounted) return;
       _replaceJob(updated);
       AppFeedback.of(context).notify(
@@ -688,20 +707,23 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
 
   /// Create/edit is a full page (spec 080): a long form never lives in a
   /// floating card; its pickers are floating surfaces.
-  Future<CronJob?> _showEditor({CronJob? job}) async {
+  Future<CronJob?> _showEditor({CronJob? job, CronRepository? ownerRepository}) async {
     if (_mutationsDisabled) {
       _showMutationsDisabledNotice();
       return null;
     }
     final notif = _notifications;
+    // The screen's repository guards the save; the editor's catalogs
+    // (delivery targets, models) come from the job owner's profile.
     final repository = _repository;
+    final editorRepository = ownerRepository ?? repository;
     final connection = widget.connection;
     final revokedMessage = Strings.of(context).statusReadOnly;
     return Navigator.of(context).push<CronJob>(
       MaterialPageRoute(
         fullscreenDialog: true,
         builder: (_) => _CronEditorPage(
-          repository: repository,
+          repository: editorRepository,
           onSave: (result) {
             if (!mounted ||
                 _mutationsDisabled ||
@@ -750,6 +772,7 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
                   deliver: values.deliver,
                   model: values.model,
                   provider: values.provider,
+                  timezone: values.timezone,
                   catchUp: values.catchUp ?? CronCatchUp.serverDefault,
                 )
               : await _repository.update(
@@ -760,6 +783,8 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
                   deliver: values.deliver,
                   model: values.model,
                   provider: values.provider,
+                  timezone: values.timezone,
+                  timezoneChanged: values.timezone != job.timezone,
                   catchUp: values.catchUp,
                 );
         case _BlueprintCronResult(:final blueprint, :final values):
@@ -842,9 +867,9 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
           readOnly: _mutationsDisabled,
           eventStream: _eventStream,
           connectionId: widget.connection.id,
-          profile: _profile,
+          profile: owner ?? _profile,
           notifications: _notifications,
-          onEdit: (current) => _showEditor(job: current),
+          onEdit: (current) => _showEditor(job: current, ownerRepository: detailRepository),
           onDelete: _delete,
           onChanged: _replaceJob,
           onOpenRun: _openRun,
@@ -964,6 +989,22 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
             ),
           // This screen's own way to add a job lives up here, with the dock
           // on, off or hidden (the dock's "+" is a new chat).
+          IconButton(
+            key: const ValueKey('cron-recent'),
+            icon: const Icon(Icons.inbox_outlined),
+            tooltip: s.rtbRecentTitle,
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(
+                builder: (_) => RecentResultsScreen(
+                  loadJobs: () => loadAllJobs(_repository),
+                  onOpenJob: (job) {
+                    Navigator.of(context).pop();
+                    _showJobDetail(job);
+                  },
+                ),
+              ),
+            ),
+          ),
           if (!_mutationsDisabled)
             IconButton(
               key: const ValueKey('cron-create'),
@@ -1319,6 +1360,7 @@ class _CronEditorValues {
   final String name;
   final String prompt;
   final String schedule;
+  final String? timezone;
   final String deliver;
   final String model;
   final String provider;
@@ -1330,6 +1372,7 @@ class _CronEditorValues {
     required this.name,
     required this.prompt,
     required this.schedule,
+    this.timezone,
     required this.deliver,
     required this.model,
     required this.provider,
@@ -1371,6 +1414,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
 
   late final TextEditingController _nameController;
   late final TextEditingController _promptController;
+  late final TextEditingController _timezoneController;
   CronEditorResources? _resources;
   AutomationBlueprint? _blueprint;
   Map<String, String> _blueprintValues = {};
@@ -1412,6 +1456,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       _nameController.text.trim() != _initialName.trim() ||
       _promptController.text.trim() != _initialPrompt.trim() ||
       _schedule != _initialSchedule ||
+      _timezoneController.text.trim() != (widget.job?.timezone ?? '') ||
       _deliver != _initialDeliver ||
       _model != _initialModel ||
       _catchUp != _initialCatchUp ||
@@ -1430,7 +1475,13 @@ class _CronEditorPageState extends State<_CronEditorPage> {
     _nameController = TextEditingController(
       text: job == null ? '' : CronJob.displayName(job.name),
     );
-    _promptController = TextEditingController(text: job?.prompt ?? '');
+    // The stored prompt carries the app's safety rule; the editor shows only
+    // the user's task (the rule is prefixed again on save).
+    _promptController = TextEditingController(
+      text: job == null ? '' : CronRepository.withoutSafetyRule(job.prompt),
+    );
+    _timezoneController = TextEditingController(text: job?.timezone ?? '');
+    _timezoneController.addListener(_onTextChanged);
     _schedule = job?.scheduleExpression.isNotEmpty == true
         ? job!.scheduleExpression
         : '0 9 * * *';
@@ -1481,6 +1532,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
   void dispose() {
     _nameController.dispose();
     _promptController.dispose();
+    _timezoneController.dispose();
     super.dispose();
   }
 
@@ -1605,7 +1657,15 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       );
       return;
     }
-    final prompt = _promptController.text.trim();
+    // The repository prefixes the safety rule on save (S4); the draft keeps
+    // what the user typed. A prompt that is only the rule has no task.
+    final typed = _promptController.text.trim();
+    final prompt = CronRepository.withoutSafetyRule(typed).isEmpty ? '' : typed;
+    final timezone = _timezoneController.text.trim();
+    if (timezone.isNotEmpty && RegExp(r'[\s\x00-\x1f\x7f]').hasMatch(timezone)) {
+      setState(() => _error = s.rtbCronTzInvalid);
+      return;
+    }
     final schedule = _schedule.trim();
     if (schedule.isEmpty) {
       setState(() => _error = s.crnScheduleRequired);
@@ -1621,6 +1681,7 @@ class _CronEditorPageState extends State<_CronEditorPage> {
           name: _ownedName(_nameController.text.trim()),
           prompt: prompt,
           schedule: schedule,
+          timezone: timezone.isEmpty ? null : timezone,
           deliver: _deliver,
           model: _model.isDefault ? '' : _model.model,
           provider: _model.isDefault ? '' : _model.provider,
@@ -1793,6 +1854,14 @@ class _CronEditorPageState extends State<_CronEditorPage> {
         minLines: 6,
         maxLines: null,
       ),
+      Padding(
+        padding: const EdgeInsets.only(top: HermesSpace.x2),
+        child: Text(
+          s.rtbCronSafetyNote,
+          key: const ValueKey('cron-safety-note'),
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ),
       HermesSectionHeader(s.crnWhen),
       HermesListGroup(
         children: [
@@ -1802,13 +1871,17 @@ class _CronEditorPageState extends State<_CronEditorPage> {
             title: schedule.describe(s),
             subtitle: next == null
                 ? null
+                : _timezoneController.text.trim().isNotEmpty
+                ? s.rtbCronTzPreview
                 : s.schNextRun(hermesFormatNextRun(s, next)),
             onTap: _pickSchedule,
           ),
         ],
       ),
-      if (next != null)
+      if (next != null && _timezoneController.text.trim().isEmpty)
         _CronNextRuns(schedule: _schedule, from: DateTime.now()),
+      TextField(key: const ValueKey('cron-timezone-field'), controller: _timezoneController, decoration: InputDecoration(labelText: s.rtbCronTzLabel, hintText: s.rtbCronTzServer)),
+      Align(alignment: Alignment.centerLeft, child: ActionChip(key: const ValueKey('cron-timezone-quick'), label: const Text(_quickTimezone), onPressed: () => _timezoneController.text = _quickTimezone)),
       HermesSectionHeader(s.crnDetails),
       HermesListGroup(
         children: [
@@ -1958,6 +2031,10 @@ class _CronEditorPageState extends State<_CronEditorPage> {
       }
     }
     return [
+      Padding(
+        padding: const EdgeInsets.only(bottom: HermesSpace.x2),
+        child: Text(s.rtbCronSafetyNote, key: const ValueKey('cron-safety-note-blueprint'), style: Theme.of(context).textTheme.bodySmall),
+      ),
       ...texts,
       if (rows.isNotEmpty) ...[
         HermesSectionHeader(s.crnDetails),

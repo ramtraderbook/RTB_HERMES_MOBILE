@@ -11,7 +11,8 @@ import '../support/design_shots.dart' show loadDesignFonts;
 import '../support/onboarding_fakes.dart';
 import 'onb5_support.dart';
 
-Future<void> _manualWithConsent(WidgetTester tester) async {
+// RTB (spec §5.1): cleartext to a private host is refused; no consent widget.
+Future<void> _manualCleartextRefused(WidgetTester tester) async {
   await revealOnboarding(tester, 'onboarding-manual');
   await tester.tap(find.byKey(const ValueKey('onboarding-manual')));
   await tester.pumpAndSettle();
@@ -20,7 +21,7 @@ Future<void> _manualWithConsent(WidgetTester tester) async {
     'http://192.168.1.20:9119',
   );
   await tester.pumpAndSettle();
-  expect(find.byKey(const ValueKey('manual-consent')), findsOneWidget);
+  expect(find.byKey(const ValueKey('manual-consent')), findsNothing);
 }
 
 void main() {
@@ -43,18 +44,19 @@ void main() {
           await t.pump(const Duration(seconds: 2));
           expect(find.byKey(const ValueKey('qr-help-panel')), findsOne);
         },
-        'confirm with password and consent': (t) async {
+        'confirm with password, private HTTP refused': (t) async {
           await openOnboarding(t, size: small, scale: scale, theme: theme);
           await scan(t, lanNoPassword);
           expect(find.byKey(const ValueKey('onb3-password')), findsOne);
-          expect(find.byKey(const ValueKey('pairing-http-consent')), findsOne);
+          expect(find.byKey(const ValueKey('pairing-http-consent')), findsNothing);
+          expect(find.byKey(const ValueKey('pairing-http-refused')), findsOne);
         },
-        'connect by hand with consent': (t) async {
+        'connect by hand, cleartext refused': (t) async {
           await openOnboarding(t, size: small, scale: scale, theme: theme);
           await t.ensureVisible(
             find.byKey(const ValueKey('onboarding-manual')),
           );
-          await _manualWithConsent(t);
+          await _manualCleartextRefused(t);
         },
         'connected': (t) async {
           await openLink(

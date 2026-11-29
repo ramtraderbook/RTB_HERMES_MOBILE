@@ -127,6 +127,7 @@ _client({
       label: 'move',
       host: 'hermes.example.test',
       port: 8642,
+      useHttps: true,
       apiKey: 'k',
       readOnly: readOnly,
     ),

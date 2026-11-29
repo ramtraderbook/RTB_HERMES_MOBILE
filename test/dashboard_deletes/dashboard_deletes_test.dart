@@ -89,6 +89,7 @@ SavedConnection _connection() => SavedConnection(
   label: 'QA',
   host: '127.0.0.2',
   port: 8642,
+  dashboardUrl: 'https://127.0.0.2:9119',
   apiKey: 'synthetic-key',
   kind: InstanceKind.vps,
 );

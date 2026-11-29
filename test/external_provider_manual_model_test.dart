@@ -23,6 +23,7 @@ class _Server {
   final saves = <Map<String, dynamic>>[];
 
   DashboardClient client() => DashboardClient(
+    useHttps: true,
     host: 'hermes.example.test',
     port: 9119,
     manualToken: 'dashboard-token',

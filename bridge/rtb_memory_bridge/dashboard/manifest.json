@@ -1,0 +1,11 @@
+{
+  "name": "rtb_memory_bridge",
+  "label": "Collective memory",
+  "description": "RTB collective memory bridge: owner API for the Android app (no web tab).",
+  "icon": "Package",
+  "version": "1.0.0",
+  "tab": {
+    "hidden": true
+  },
+  "api": "plugin_api.py"
+}

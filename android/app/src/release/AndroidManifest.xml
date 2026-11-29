@@ -1,10 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <!--
-      Android no soporta excepciones CIDR para LAN/Tailscale. Esta configuración
-      habilita el mecanismo de plataforma, pero TransportPrivacy.requireAllowed
-      bloquea en runtime HTTP/WS público en ApiClient, DashboardClient y
-      BridgeClient. Solo loopback/LAN/Tailscale pueden usar cleartext.
+      La configuración de red limita el tráfico cleartext de release a loopback.
+      TransportPrivacy.requireAllowed aplica también la política RTB en runtime.
       Ver src/release/res/xml/network_security_config.xml.
     -->
     <application

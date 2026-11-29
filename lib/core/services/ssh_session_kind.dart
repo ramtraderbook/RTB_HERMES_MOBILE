@@ -56,7 +56,7 @@ const String sshHerdrRepoUrl = 'https://github.com/herdrdev/herdr';
 /// section of the herdrdev/herdr README (branch master, commit 5608de06,
 /// 2026-10-23). Change it only after checking the README again.
 const String sshHerdrInstallCommand =
-    'curl -fsSL https://herdr.dev/install.sh | sh';
+    'https://github.com/herdrdev/herdr/releases';
 
 /// tmux has no single installer (it comes from each distro's package
 /// manager), so the app only links to the official instructions.
@@ -125,7 +125,7 @@ enum SshSessionKind {
   /// Install command to show when the program is missing, if the project
   /// publishes one; otherwise the UI shows only [installUrl].
   String? get installCommand => switch (this) {
-    SshSessionKind.herdr => sshHerdrInstallCommand,
+    SshSessionKind.herdr => null,
     _ => null,
   };
 

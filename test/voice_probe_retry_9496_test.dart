@@ -10,6 +10,7 @@ void main() {
   test('missing Dashboard login is access-required, not unsupported', () async {
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       httpClientOverride: MockClient((_) async => http.Response('{}', 401)),
     );
     addTearDown(client.close);
@@ -28,6 +29,7 @@ void main() {
     test('status $code retains typed access or transient evidence', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'fixture',
         httpClientOverride: MockClient((_) async => http.Response('{}', code)),
       );
@@ -53,6 +55,7 @@ void main() {
     test('status ${error.runtimeType} is not unsupported evidence', () async {
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'fixture',
         httpClientOverride: MockClient((_) async => throw error),
       );

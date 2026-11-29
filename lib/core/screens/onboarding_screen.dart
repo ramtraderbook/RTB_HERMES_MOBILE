@@ -164,7 +164,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   /// the welcome keeps it; it goes with this screen unless the caller owns
   /// it.
   late final ConnectDraft _connectDraft = widget.connectDraft ?? ConnectDraft();
-  bool _consent = false;
+
   bool _busy = false;
   String Function(Strings)? _issue;
   VoidCallback? _retry;
@@ -459,7 +459,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _v2 = null;
     _updating = null;
     _where = suggestInstanceKind(link.host);
-    _consent = false;
     _duplicate = duplicate;
     _fromScan = fromScan || _step == _Step.scan;
     if (_fromScan && !_reduced) _pulse.forward(from: 0);
@@ -481,7 +480,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _v2Pass.clear();
     _v2Rejected = false;
     _where = _updating?.kind ?? suggestInstanceKind(draft.host);
-    _consent = false;
     _duplicate = duplicate;
     _fromScan = fromScan || _step == _Step.scan;
     if (_fromScan && !_reduced) _pulse.forward(from: 0);
@@ -535,7 +533,11 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       _showIssue((s) => s.commonCleartextPublic, _goScan);
       return;
     }
-    if (_needsConsent(draft) && !_consent) return;
+    // Private-network HTTP has no consent path: nothing is sent.
+    if (_needsConsent(draft)) {
+      _showIssue((s) => s.rtbPrivateHttpRefused, _goScan);
+      return;
+    }
     _busy = true;
     setState(() {
       _checks = [OnbCheck.spin, OnbCheck.wait, OnbCheck.wait];
@@ -545,12 +547,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     _go(_Step.connecting);
     NativePasswordFailure? failure;
     try {
-      final connection = await _signInAndSave(
-        draft,
-        link.user,
-        secret,
-        _consent,
-      );
+      final connection = await _signInAndSave(draft, link.user, secret);
       if (connection == null) return;
       await _signedIn(connection);
       return;
@@ -594,7 +591,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     SavedConnection draft,
     String user,
     String secret,
-    bool consent,
   ) async {
     final session = await NativePasswordLogin().run(
       connectionId: draft.id,
@@ -602,7 +598,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       username: user,
       password: secret,
       authorityCurrent: () => mounted,
-      allowPrivateHttp: consent,
+      allowPrivateHttp: false,
     );
     if (!mounted) return null;
     return _saveSession(draft, session.encode());
@@ -674,8 +670,19 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     unawaited(_openWhenReady());
   }
 
-  bool _needsConsent(SavedConnection connection) =>
-      needsCleartextConsent(connection.effectiveDashboardUrl);
+  /// Private-network HTTP on the gateway or the Dashboard (not loopback).
+  /// RTB refuses it with no checkbox and no login-field bypass. HTTPS/WSS
+  /// and http://127.0.0.1|localhost stay allowed.
+  bool _needsConsent(SavedConnection connection) {
+    bool refused(String url) {
+      if (TransportPrivacy.isRtbAllowed(url)) return false;
+      return TransportPrivacy.classify(url) ==
+          TransportPrivacyClass.privateCleartext;
+    }
+
+    return refused(connection.gatewayUrl) ||
+        refused(connection.effectiveDashboardUrl);
+  }
 
   MobileOAuthLogin? _browserLogin;
 
@@ -734,7 +741,6 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                     draft,
                     request.user,
                     request.secret,
-                    request.consent,
                   );
                   if (request.remember && done != null) {
                     await widget.connManager.setDashboardSecrets(
@@ -759,7 +765,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                       connectionId: draft.id,
                       baseUrl: draft.effectiveDashboardUrl,
                       authorityCurrent: () => mounted,
-                      allowPrivateHttp: request.consent,
+                      allowPrivateHttp: false,
                     );
                     done = await _saveSession(draft, session.encode());
                   } finally {
@@ -879,7 +885,10 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final link = _link;
     if (_busy || link == null) return;
     final draft = _draft(link);
-    if (link.hasDashboardLogin && _needsConsent(draft) && !_consent) return;
+    if (_needsConsent(draft)) {
+      _showIssue((s) => s.rtbPrivateHttpRefused, _goScan);
+      return;
+    }
     // Validate both destinations before either credential can leave.
     if (TransportPrivacy.classify(draft.gatewayUrl) ==
             TransportPrivacyClass.publicCleartext ||
@@ -2162,11 +2171,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final label = v2 == null ? link!.label : v2.label;
     final hasLogin = v2 != null || link!.hasDashboardLogin;
     final v2Draft = v2 == null ? null : _v2Draft(v2);
-    final needsConsent =
-        hasLogin &&
-        (v2Draft == null
-            ? _needsConsent(_draft(link!))
-            : _needsConsent(v2Draft) && !_v2Public(v2Draft));
+    final needsConsent = v2Draft == null
+        ? _needsConsent(_draft(link!))
+        : _needsConsent(v2Draft) && !_v2Public(v2Draft);
     final needsField = _v2NeedsField;
     return _frame(
       back: true,
@@ -2239,13 +2246,13 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         ),
         if (needsField) ..._v2PasswordField(s, onbBody(c)),
         if (needsConsent)
-          RiseIn(
-            delay: const Duration(milliseconds: 280),
-            child: OnbConsent(
-              key: const ValueKey('pairing-http-consent'),
-              value: _consent,
-              label: s.dashboardSetupCredentialConsent,
-              onChanged: (v) => setState(() => _consent = v),
+          Padding(
+            padding: const EdgeInsets.only(top: HermesSpace.x3),
+            child: Text(
+              s.rtbPrivateHttpRefused,
+              key: const ValueKey('pairing-http-refused'),
+              textAlign: TextAlign.center,
+              style: onbBody(c).copyWith(color: c.error),
             ),
           ),
         const Expanded(child: SizedBox(height: 24)),
@@ -2255,8 +2262,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           key: const ValueKey('onboarding-confirm'),
           label: s.o2Connect,
           onTap:
-              (needsConsent && !_consent) ||
-                  (needsField && _v2Pass.text.isEmpty)
+              needsConsent || (needsField && _v2Pass.text.isEmpty)
               ? null
               : (v2 == null ? _connect : _connectV2),
         ),

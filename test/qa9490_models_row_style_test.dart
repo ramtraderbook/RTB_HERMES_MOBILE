@@ -21,6 +21,7 @@ import 'package:hermes_android/core/design/hicons.dart';
 DashboardClient _dashboard(FakeLocalModelsServer local) {
   final localClient = local.client;
   return DashboardClient(
+    useHttps: true,
     host: 'hermes.local',
     port: 9119,
     manualToken: 'dashboard-token',

@@ -12,9 +12,11 @@ import 'package:hermes_android/core/services/tui_gateway_client.dart';
 SavedConnection _conn(String id, {String apiKey = 'k'}) => SavedConnection(
   id: id,
   label: id,
-  host: '10.0.0.1',
+  host: 'gateway.invalid',
   port: 8642,
   apiKey: apiKey,
+  useHttps: true,
+  dashboardUrl: 'https://gateway.invalid:9119',
 );
 
 void main() {
@@ -112,10 +114,15 @@ void main() {
   test('probeConnection clears the backoff of that connection only '
       '(server update restarted its gateway)', () {
     fakeAsync((async) {
+      var channelCalls = 0;
       final pool = SharedGatewayPool.forTesting(
         factory: (connection) => TuiGatewayClient(
           connection,
           dashboard: _Ticket(() => false),
+          channelFactory: (_, _) {
+            channelCalls++;
+            throw StateError('Unexpected channel creation');
+          },
           heartbeatInterval: Duration.zero,
           now: () => DateTime(2026).add(async.elapsed),
           reconnectBackoff: GatewayReconnectBackoff(random: () => 1),
@@ -137,6 +144,7 @@ void main() {
       async.flushMicrotasks();
       expect(updated.client.isBackingOff, isFalse);
       expect(other.client.isBackingOff, isTrue);
+      expect(channelCalls, 0);
       updated.release();
       other.release();
       pool.disconnectIdle();
@@ -147,10 +155,15 @@ void main() {
   test('rl1215 probeAll clears every pooled client stale backoff', () {
     fakeAsync((async) {
       var networkUp = false;
+      var channelCalls = 0;
       final pool = SharedGatewayPool.forTesting(
         factory: (connection) => TuiGatewayClient(
           connection,
           dashboard: _Ticket(() => networkUp),
+          channelFactory: (_, _) {
+            channelCalls++;
+            throw StateError('Unexpected channel creation');
+          },
           heartbeatInterval: Duration.zero,
           now: () => DateTime(2026).add(async.elapsed),
           reconnectBackoff: GatewayReconnectBackoff(random: () => 1),
@@ -169,6 +182,7 @@ void main() {
       }
       expect(leases.every((lease) => lease.client.isBackingOff), isTrue);
 
+      expect(channelCalls, 0);
       networkUp = true;
       unawaited(pool.probeAll());
       async.flushMicrotasks();
@@ -176,6 +190,11 @@ void main() {
         leases.where((lease) => lease.client.isBackingOff),
         isEmpty,
         reason: 'a new network path voids the old backoff ladder',
+      );
+      expect(
+        channelCalls,
+        0,
+        reason: 'disconnected clients without waiting redials do not dial',
       );
       for (final lease in leases) {
         lease.release();

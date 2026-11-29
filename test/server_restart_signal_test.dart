@@ -108,6 +108,7 @@ void main() {
         DashboardClient(
           host: _host,
           port: 9119,
+          useHttps: true,
           manualToken: 'dashboard-token',
           httpClientOverride: MockClient((request) async => answer(request)),
         );
@@ -281,6 +282,7 @@ void main() {
       final client = DashboardClient(
         host: 'other.example.test',
         port: 9119,
+        useHttps: true,
         manualToken: 'dashboard-token',
         httpClientOverride: MockClient(
           (_) async =>
@@ -312,6 +314,7 @@ void main() {
           label: 'rs',
           host: _host,
           port: 8642,
+          useHttps: true,
           apiKey: 'k',
         ),
         dashboard: _Dashboard(),
@@ -336,6 +339,7 @@ void main() {
           label: 'rs',
           host: _host,
           port: 8642,
+          useHttps: true,
           apiKey: 'k',
         ),
         dashboard: _Dashboard(),
@@ -365,6 +369,7 @@ void main() {
           label: 'rs',
           host: _host,
           port: 8642,
+          useHttps: true,
           apiKey: 'k',
         ),
         dashboard: _Dashboard(),

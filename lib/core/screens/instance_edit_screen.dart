@@ -3,12 +3,12 @@
 //
 // Sustituye al antiguo diálogo de alta/edición. El tipo de instancia
 // (vps/homelab/…) queda como detalle secundario: lo que manda es URL + auth.
-import 'package:hermes_android/core/design/hicons.dart';
 import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:hermes_android/core/design/hicons.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -180,7 +180,6 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
 
   // Exceptional connection options are folded for both create and edit.
   bool _advancedExpanded = false;
-  bool _dashboardHttpConsent = false;
   late final TextEditingController _gatewayPortCtrl;
   late final TextEditingController _dashboardPortCtrl;
 
@@ -591,7 +590,6 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
   int _dashboardAuthorityEpoch = 0;
   void _dashboardAuthorityChanged() {
     _dashboardAuthorityEpoch++;
-    _dashboardHttpConsent = false;
     _dashboardLoginVerified = false;
   }
 
@@ -652,9 +650,6 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
         _dashPassCtrl.text = result.password;
         _dashTokenCtrl.text = result.sessionToken;
         _invalidateDiagnosis();
-        // This same authority and, on private HTTP, explicit credential
-        // consent were verified by the sign-in route before it returned.
-        _dashboardHttpConsent = true;
         _dashboardLoginVerified = true;
       });
       // Existing secure-store save owns persistence; no remote rotation or
@@ -833,8 +828,8 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
     // Capturado antes de los await para localizar las sugerencias del
     // diagnóstico sin usar el contexto tras un gap asíncrono.
     final s = Strings.of(context);
-    if (_requiresDashboardConsent && !_dashboardHttpConsent) {
-      setState(() => _diagnosticError = s.sConsentNeeded);
+    if (_requiresDashboardConsent) {
+      setState(() => _diagnosticError = s.rtbPrivateHttpRefused);
       return _diagnosticsSnapshot;
     }
     final epoch = _dashboardAuthorityEpoch;
@@ -990,6 +985,10 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
     );
     if (normalized.host.isEmpty) {
       setState(() => _error = Strings.of(context).ieGatewayUrlRequired);
+      return;
+    }
+    if (_requiresDashboardConsent) {
+      setState(() => _error = Strings.of(context).rtbPrivateHttpRefused);
       return;
     }
     if (widget.verifyChatBeforeSave) {
@@ -1282,18 +1281,18 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
     ).effectiveDashboardUrl;
   }
 
-  bool get _requiresDashboardConsent {
-    if (_dashPassCtrl.text.isEmpty && _dashTokenCtrl.text.trim().isEmpty) {
-      return false;
-    }
-    final url = _effectiveDashboardUrl;
-    if (TransportPrivacy.classify(url) !=
-        TransportPrivacyClass.privateCleartext) {
-      return false;
-    }
-    final host = Uri.tryParse(url)?.host ?? '';
-    return host != 'localhost' &&
-        !(InternetAddress.tryParse(host)?.isLoopback ?? false);
+  /// Private-network HTTP on the gateway or the Dashboard. Empty password
+  /// and token fields are not a bypass: those secrets may already live in
+  /// the Keystore. No consent checkbox. Loopback and HTTPS stay allowed.
+  bool get _requiresDashboardConsent =>
+      _privateNetworkHttp(_gatewayUrlCtrl.text) ||
+      _privateNetworkHttp(_effectiveDashboardUrl);
+
+  bool _privateNetworkHttp(String url) {
+    if (url.trim().isEmpty) return false;
+    if (TransportPrivacy.isRtbAllowed(url)) return false;
+    return TransportPrivacy.classify(url) ==
+        TransportPrivacyClass.privateCleartext;
   }
 
   void _setEncrypted(bool value) {
@@ -1505,7 +1504,9 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
                   ? s.ieChecking
                   : s.commonSave,
               icon: HIcons.save_outlined,
-              onTap: _saving || _probing ? null : _save,
+              onTap: _saving || _probing || _requiresDashboardConsent
+                  ? null
+                  : _save,
             ),
           ),
         ],
@@ -1655,13 +1656,13 @@ class _InstanceEditScreenState extends State<InstanceEditScreen> {
         ),
         // Outside the group: a tile on a decorated surface hides its ink.
         if (_requiresDashboardConsent)
-          CheckboxListTile(
-            key: const ValueKey('instance-http-consent'),
-            value: _dashboardHttpConsent,
-            contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-            controlAffinity: ListTileControlAffinity.leading,
-            title: Text(s.dashboardSetupCredentialConsent),
-            onChanged: (v) => setState(() => _dashboardHttpConsent = v == true),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: design.HermesSpace.x2, vertical: design.HermesSpace.x2),
+            child: Text(
+              s.rtbPrivateHttpRefused,
+              key: const ValueKey('instance-http-refused'),
+              style: TextStyle(color: colors.error),
+            ),
           ),
         _question(s.sOptions),
         design.HermesListGroup(

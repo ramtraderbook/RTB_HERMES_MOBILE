@@ -920,6 +920,31 @@ final class DesktopProfileSkill {
   );
 }
 
+/// Explicit skills for the next fresh `profiles.create` on [gateway].
+///
+/// A fresh bot sends `no_skills: true`. Names the user turned on are sent as
+/// `keep_skills` so nothing else is copied. An empty list means no skills at
+/// all. Staged on the gateway object so creation fakes keep the existing
+/// `createProfileNative` signature.
+final class FreshCreateKeepSkills {
+  FreshCreateKeepSkills._();
+
+  static final Expando<List<String>> _pending = Expando<List<String>>();
+
+  static void stage(Object gateway, List<String> names) {
+    _pending[gateway] = List<String>.unmodifiable(names);
+  }
+
+  static List<String> peek(Object gateway) =>
+      List<String>.of(_pending[gateway] ?? const <String>[]);
+
+  static List<String> take(Object gateway) {
+    final names = peek(gateway);
+    _pending[gateway] = null;
+    return names;
+  }
+}
+
 /// Creación de bots con paridad Bot Mode de Hermes Desktop
 /// (`CreateAgentDialog`): `profiles.create` con clonación/SOUL/modelo en una
 /// sola escritura, catálogo opcional de skills vía `profiles.describe` y
@@ -2493,6 +2518,7 @@ class TuiGatewayClient
   }
 
   Future<void> _connectOnceUnmetered({bool ticketRetried = false}) async {
+    TransportPrivacy.requireAllowed(_connection.effectiveDashboardUrl);
     final generation = ++_socketGeneration;
     _parked = false;
     _stopHeartbeat();
@@ -2538,6 +2564,7 @@ class TuiGatewayClient
     _serverStarting = false;
     _authLatchEpoch = null;
     final uri = _webSocketUri(auth);
+    TransportPrivacy.requireAllowed(uri.toString());
     GatewaySocketMeter.instance.recordOpen();
     if (kNetMeterEnabled) GatewaySocketMeter.instance.startStallWatch();
     final openStartedAt = _now();
@@ -5982,6 +6009,19 @@ class TuiGatewayClient
     }
   }
 
+  /// Skill names safe to send as `keep_skills`.
+  static List<String> _freshKeepSkillNames(Iterable<String> names) {
+    final keep = <String>[];
+    final seen = <String>{};
+    for (final raw in names) {
+      final name = raw.trim();
+      if (name.isEmpty || name.length > 128 || !seen.add(name)) continue;
+      if (name.runes.any((rune) => rune < 0x20 || rune == 0x7f)) continue;
+      keep.add(name);
+    }
+    return keep;
+  }
+
   /// Creates a profile through the same native Gateway contract used by
   /// Hermes Desktop Bot Mode.
   ///
@@ -5997,8 +6037,8 @@ class TuiGatewayClient
     String soul = '',
     String model = '',
     String provider = '',
-    bool noSkills = false,
-    bool shareAuth = true,
+    bool noSkills = true,
+    bool shareAuth = false,
   }) async {
     const method = 'profiles.create';
     if (_connection.readOnly) {
@@ -6028,11 +6068,15 @@ class TuiGatewayClient
     }
 
     await _connectForRequest('gateway.connect');
+    final cloning = source != null && source.isNotEmpty;
+    final keepSkills = _freshKeepSkillNames(FreshCreateKeepSkills.take(this));
     final payload = <String, dynamic>{
       'name': profile,
       'description': safeDescription,
-      'clone_from': source == null || source.isEmpty ? null : source,
-      'no_skills': noSkills,
+      'clone_from_default': false,
+      if (cloning) 'clone_from': source,
+      'no_skills': noSkills || keepSkills.isNotEmpty,
+      if (keepSkills.isNotEmpty) 'keep_skills': keepSkills,
       'share_auth': shareAuth,
       'mirror_credentials': shareAuth,
       if (soul.trim().isNotEmpty) 'soul': soul,
@@ -10951,6 +10995,18 @@ class TuiGatewayClient
     };
   }
 
+  void _requireActualInterrupt(Map<String, dynamic> result) {
+    // RTB F3 S12: an explicit negative answer is not a stop. Servers that
+    // acknowledge without these fields keep the upstream contract (ack).
+    if (result['interrupted'] != false && result['status'] != 'not_interrupted') {
+      return;
+    }
+    throw const TuiGatewayRpcError(
+      'session.interrupt',
+      'Hermes did not interrupt the session',
+    );
+  }
+
   @override
   Future<void> interrupt(String runtimeSessionId) async {
     if (_sessionAuthority.isCanonical ||
@@ -10961,7 +11017,7 @@ class TuiGatewayClient
         method,
         _validatedRuntimeId(method, runtimeSessionId),
       );
-      await _requestConnected(
+      final result = await _requestConnected(
         method,
         CanonicalWire.interrupt(
           sessionId: ledger.sessionId,
@@ -10970,11 +11026,13 @@ class TuiGatewayClient
         ),
         timeout: const Duration(seconds: 10),
       );
+      _requireActualInterrupt(result);
       return;
     }
-    await _request('session.interrupt', {
+    final result = await _request('session.interrupt', {
       'session_id': runtimeSessionId,
     }, timeout: const Duration(seconds: 10));
+    _requireActualInterrupt(result);
   }
 
   @override

@@ -101,7 +101,7 @@ void main() {
           model: '',
           provider: '',
         );
-        expect(updated.prompt, 'edited');
+        expect(updated.prompt, CronRepository.withSafetyRule('edited'));
         expect(updated.scheduleExpression, '0 10 * * *');
         final paused = await repo.pauseOrResume(job);
         expect(paused.isPaused, isTrue);
@@ -124,15 +124,19 @@ void main() {
         });
         expect(seen[0]['profile'], 'screen-a');
         expect(seen[1]['profile'], 'all');
+        // Create takes a snapshot of the profile's jobs before posting (F7
+        // dedupe): seen[3] is that GET, seen[4] the POST, both screen-a.
         expect(seen[3]['profile'], 'screen-a');
-        for (final request in seen.skip(4)) {
+        expect('${seen[3]['method']} ${seen[3]['path']}', 'GET /api/cron/jobs');
+        expect(seen[4]['profile'], 'screen-a');
+        for (final request in seen.skip(5)) {
           expect(request['profile'], 'owner-b');
         }
         expect(
           seen.every((r) => r['token'] == 'synthetic-fixture-token'),
           isTrue,
         );
-        expect((seen[4]['body'] as Map).keys, ['updates']);
+        expect((seen[5]['body'] as Map).keys, ['updates']);
         rejectUpdate = true;
         await expectLater(
           repo.update(

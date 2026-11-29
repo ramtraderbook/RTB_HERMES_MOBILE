@@ -243,7 +243,7 @@ void main() {
       () async {
         final prefs = await SharedPreferences.getInstance();
         final store = NativeVoiceCapabilityStore(prefs);
-        const identity = 'http://hermes-demo.local:9119';
+        const identity = 'https://hermes-demo.local:9119';
 
         final inconclusive = await probeNativeVoiceCapability(
           statusOf: (endpoint) async => 401,
@@ -280,7 +280,7 @@ void main() {
   group('consentimiento por identidad', () {
     test('cada perfil nombrado conserva un scope independiente', () async {
       final prefs = await SharedPreferences.getInstance();
-      const dashboard = 'http://hermes-demo.local:9119';
+      const dashboard = 'https://hermes-demo.local:9119';
       final defaultScope = nativeVoicePreferenceIdentity(dashboard);
       final explicitDefault = nativeVoicePreferenceIdentity(
         dashboard,
@@ -322,7 +322,7 @@ void main() {
     test('pendiente por defecto, persistente y por servidor', () async {
       final prefs = await SharedPreferences.getInstance();
       final store = NativeVoiceConsentStore(prefs);
-      const a = 'http://hermes-demo.local:9119';
+      const a = 'https://hermes-demo.local:9119';
       const b = 'http://otro:9119';
 
       expect(store.read(a), NativeVoiceConsent.pending);
@@ -339,7 +339,7 @@ void main() {
       'un consentimiento legacy no selecciona servidor y el modo es por identidad',
       () async {
         final prefs = await SharedPreferences.getInstance();
-        const a = 'http://hermes-demo.local:9119';
+        const a = 'https://hermes-demo.local:9119';
         const b = 'http://otro:9119';
         await NativeVoiceConsentStore(
           prefs,
@@ -371,6 +371,7 @@ void main() {
           id: 'native-legacy',
           label: 'Hermes',
           host: 'hermes.test',
+          dashboardUrl: 'https://hermes.test:9119',
           port: 8642,
           apiKey: 'test-key',
         );
@@ -383,6 +384,7 @@ void main() {
             profile: '',
             dashboardFactory: (_) => DashboardClient(
               host: 'hermes.test',
+              useHttps: true,
               port: 9119,
               httpClientOverride: MockClient((_) async {
                 requests++;
@@ -402,7 +404,7 @@ void main() {
       'revocar consentimiento durante config impide instalar callbacks',
       () async {
         final prefs = await SharedPreferences.getInstance();
-        const identity = 'http://hermes.test:9119';
+        const identity = 'https://hermes.test:9119';
         await NativeVoiceConsentStore(
           prefs,
         ).write(identity, NativeVoiceConsent.accepted);
@@ -442,6 +444,7 @@ void main() {
           id: 'native-revoked-during-config',
           label: 'Hermes',
           host: 'hermes.test',
+          dashboardUrl: 'https://hermes.test:9119',
           port: 8642,
           apiKey: String.fromCharCodes(const <int>[107]),
         );
@@ -457,6 +460,7 @@ void main() {
           profile: '',
           dashboardClient: DashboardClient(
             host: 'hermes.test',
+            useHttps: true,
             port: 9119,
             httpClientOverride: client,
           ),
@@ -475,8 +479,8 @@ void main() {
 
     test('config A tardía no sustituye ni cierra la ruta B vigente', () async {
       final prefs = await SharedPreferences.getInstance();
-      const identityA = 'http://voice-a.test:9119';
-      const identityB = 'http://voice-b.test:9119';
+      const identityA = 'https://voice-a.test:9119';
+      const identityB = 'https://voice-b.test:9119';
       for (final identity in <String>[identityA, identityB]) {
         await NativeVoiceConsentStore(
           prefs,
@@ -512,12 +516,14 @@ void main() {
         label: id,
         host: host,
         port: 8642,
+        dashboardUrl: 'https://$host:9119',
         apiKey: String.fromCharCodes(const <int>[107]),
       );
       DashboardClient dashboard(String host, _TrackingMockClient client) =>
           DashboardClient(
             host: host,
             port: 9119,
+            useHttps: true,
             manualToken: String.fromCharCodes(const <int>[116]),
             httpClientOverride: client,
           );
@@ -583,7 +589,7 @@ void main() {
       'dispose durante config invalida callbacks y cierra su cliente',
       () async {
         final prefs = await SharedPreferences.getInstance();
-        const identity = 'http://voice-dispose.test:9119';
+        const identity = 'https://voice-dispose.test:9119';
         await _grantNativeVoice(prefs, identity);
         final schemaRequested = Completer<void>();
         final releaseSchema = Completer<void>();
@@ -602,6 +608,7 @@ void main() {
           profile: '',
           dashboardClient: DashboardClient(
             host: 'voice-dispose.test',
+            useHttps: true,
             port: 9119,
             manualToken: String.fromCharCodes(const <int>[116]),
             httpClientOverride: client,
@@ -624,7 +631,7 @@ void main() {
 
     test('cambio de perfil invalida configuración todavía pendiente', () async {
       final prefs = await SharedPreferences.getInstance();
-      const identity = 'http://voice-profile.test:9119::profile=work';
+      const identity = 'https://voice-profile.test:9119::profile=work';
       await _grantNativeVoice(prefs, identity);
       final schemaRequested = Completer<void>();
       final releaseSchema = Completer<void>();
@@ -650,6 +657,7 @@ void main() {
         isStillCurrent: () => profileIsCurrent,
         dashboardClient: DashboardClient(
           host: 'voice-profile.test',
+          useHttps: true,
           port: 9119,
           manualToken: String.fromCharCodes(const <int>[116]),
           httpClientOverride: client,
@@ -666,7 +674,7 @@ void main() {
 
     test('una sesión reutiliza su DashboardClient y evita relogins', () async {
       final prefs = await SharedPreferences.getInstance();
-      const identity = 'http://hermes.test:9119';
+      const identity = 'https://hermes.test:9119';
       await NativeVoiceConsentStore(
         prefs,
       ).write(identity, NativeVoiceConsent.accepted);
@@ -688,6 +696,7 @@ void main() {
         id: 'native-background',
         label: 'Hermes',
         host: 'hermes.test',
+        dashboardUrl: 'https://hermes.test:9119',
         port: 8642,
         apiKey: 'test-key',
       );
@@ -696,6 +705,7 @@ void main() {
         clients++;
         return DashboardClient(
           host: 'hermes.test',
+          useHttps: true,
           port: 9119,
           httpClientOverride: MockClient((request) async {
             if (request.method == 'GET' && request.url.path == '/') {
@@ -1255,6 +1265,7 @@ void main() {
         final paths = <String>[];
         final dashboard = DashboardClient(
           host: '192.168.1.20',
+          useHttps: true,
           port: 9119,
           manualToken: 'test-token',
           httpClientOverride: MockClient((request) async {
@@ -1273,6 +1284,7 @@ void main() {
           id: 'dictation-hermes',
           label: 'Hermes',
           host: '192.168.1.20',
+          dashboardUrl: 'https://192.168.1.20:9119',
           port: 8642,
           apiKey: 'test-key',
         );
@@ -1325,6 +1337,7 @@ void main() {
         var requests = 0;
         final dashboard = DashboardClient(
           host: 'otro.test',
+          useHttps: true,
           port: 9119,
           httpClientOverride: MockClient((request) async {
             requests++;
@@ -1344,6 +1357,7 @@ void main() {
             id: 'dictation-no-consent',
             label: 'Hermes',
             host: 'otro.test',
+            dashboardUrl: 'https://otro.test:9119',
             port: 8642,
             apiKey: 'test-key',
           ),
@@ -1379,12 +1393,14 @@ void main() {
       );
       final dashboardA = DashboardClient(
         host: 'perfil-a.test',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: clientA,
       );
       final dashboardB = DashboardClient(
         host: 'perfil-b.test',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: clientB,
@@ -1410,6 +1426,7 @@ void main() {
           id: 'a',
           label: 'A',
           host: 'perfil-a.test',
+          dashboardUrl: 'https://perfil-a.test:9119',
           port: 8642,
           apiKey: 'test-key',
         ),
@@ -1430,6 +1447,7 @@ void main() {
           id: 'b',
           label: 'B',
           host: 'perfil-b.test',
+          dashboardUrl: 'https://perfil-b.test:9119',
           port: 8642,
           apiKey: 'test-key',
         ),
@@ -1479,12 +1497,14 @@ void main() {
         });
         final dashboardA = DashboardClient(
           host: 'same-owner-a.test',
+          useHttps: true,
           port: 9119,
           manualToken: 'test-token',
           httpClientOverride: clientA,
         );
         final dashboardB = DashboardClient(
           host: 'same-owner-b.test',
+          useHttps: true,
           port: 9119,
           manualToken: 'test-token',
           httpClientOverride: clientB,
@@ -1515,6 +1535,7 @@ void main() {
             id: 'same-a',
             label: 'Same A',
             host: 'same-owner-a.test',
+            dashboardUrl: 'https://same-owner-a.test:9119',
             port: 8642,
             apiKey: 'test-key',
           ),
@@ -1535,6 +1556,7 @@ void main() {
             id: 'same-b',
             label: 'Same B',
             host: 'same-owner-b.test',
+            dashboardUrl: 'https://same-owner-b.test:9119',
             port: 8642,
             apiKey: 'test-key',
           ),
@@ -1580,12 +1602,14 @@ void main() {
         );
         final oldDashboard = DashboardClient(
           host: 'old-profile.test',
+          useHttps: true,
           port: 9119,
           manualToken: 'test-token',
           httpClientOverride: oldClient,
         );
         final failedDashboard = DashboardClient(
           host: 'new-profile.test',
+          useHttps: true,
           port: 9119,
           manualToken: 'test-token',
           httpClientOverride: failedClient,
@@ -1614,6 +1638,7 @@ void main() {
               id: 'old-profile',
               label: 'Old profile',
               host: 'old-profile.test',
+              dashboardUrl: 'https://old-profile.test:9119',
               port: 8642,
               apiKey: 'test-key',
             ),
@@ -1640,6 +1665,7 @@ void main() {
               id: 'new-profile',
               label: 'New profile',
               host: 'new-profile.test',
+              dashboardUrl: 'https://new-profile.test:9119',
               port: 8642,
               apiKey: 'test-key',
             ),
@@ -1669,6 +1695,7 @@ void main() {
       });
       final dashboard = DashboardClient(
         host: 'disposed.test',
+        useHttps: true,
         port: 9119,
         manualToken: 'test-token',
         httpClientOverride: client,
@@ -1688,6 +1715,7 @@ void main() {
           id: 'disposed',
           label: 'Disposed',
           host: 'disposed.test',
+          dashboardUrl: 'https://disposed.test:9119',
           port: 8642,
           apiKey: 'test-key',
         ),

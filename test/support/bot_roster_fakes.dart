@@ -34,6 +34,7 @@ final class FakeProfilesServer {
   int mutations = 0;
   late final DashboardClient client = DashboardClient(
     host: 'hermes.local',
+    useHttps: true,
     manualToken: 'token',
     httpClientOverride: MockClient((request) async {
       if (request.url.path == '/api/profiles' && request.method == 'GET') {
@@ -96,8 +97,8 @@ Future<void> renameOnProfilesScreen(
   await tester.pumpAndSettle();
   await tester.tap(find.byKey(const ValueKey('profile-rename')));
   await tester.pumpAndSettle();
-  await tester.enterText(find.byType(TextField), to);
-  await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+  await tester.enterText(find.byKey(const ValueKey('f3-rename-next')), to);
+  await tester.tap(find.byKey(const ValueKey('f3-rename-confirm')));
   await tester.pump();
   await tester.pump();
 }

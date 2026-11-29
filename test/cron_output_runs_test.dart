@@ -47,6 +47,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient((request) async {
         final path = request.url.path;

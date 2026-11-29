@@ -121,7 +121,7 @@ void main() {
     }
   });
 
-  test('R7 private http needs the consent before any request', () async {
+  test('R7 private HTTP cannot be authorized by a legacy consent flag', () async {
     final client = _Counting();
     Future<NativePasswordFailure?> go(bool consent) => _fail(
       () => NativePasswordLogin(clientFactory: () => client).run(
@@ -135,8 +135,8 @@ void main() {
     );
     expect(await go(false), NativePasswordFailure.failed);
     expect(client.sent, 0);
-    await go(true);
-    expect(client.sent, greaterThan(0));
+    expect(await go(true), NativePasswordFailure.failed);
+    expect(client.sent, 0);
   });
 
   test('R6 neither logs nor messages carry the password or the user', () async {

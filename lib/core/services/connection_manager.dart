@@ -1360,7 +1360,7 @@ class ApiClient {
   }) : _apiKey = apiKey,
        _connectionId = connectionId,
        _profileDashboard = profileDashboard,
-       baseUrl = TransportPrivacy.requireAllowed(
+       baseUrl = TransportPrivacy.requireNotPublicCleartext(
          baseUrl.endsWith('/')
              ? baseUrl.substring(0, baseUrl.length - 1)
              : baseUrl,
@@ -2266,18 +2266,40 @@ class DashboardClient {
 
   String get baseUrl => _baseUrl;
 
+  /// Origin plus a saved path prefix. An empty prefix stays at the root.
+  static String _baseWithPrefix({
+    required bool useHttps,
+    required String host,
+    required int port,
+    required String pathPrefix,
+  }) {
+    var prefix = pathPrefix.trim();
+    // RTB (JDW R6): trim every trailing slash, not just one.
+    while (prefix.endsWith('/')) {
+      prefix = prefix.substring(0, prefix.length - 1);
+    }
+    if (prefix.isNotEmpty && !prefix.startsWith('/')) prefix = '/$prefix';
+    return '${useHttps ? 'https' : 'http'}://$host:$port$prefix';
+  }
+
   DashboardClient({
     required String host,
     int port = 9119,
     bool useHttps = false,
+    String pathPrefix = '',
     String? manualToken,
     String? basicUser,
     String? basicPass,
     http.Client? httpClientOverride,
     @visibleForTesting DateTime Function()? nowOverride,
     @visibleForTesting bool? simpleConnectOverride,
-  }) : _baseUrl = TransportPrivacy.requireAllowed(
-         '${useHttps ? 'https' : 'http'}://$host:$port',
+  }) : _baseUrl = TransportPrivacy.requireNotPublicCleartext(
+         _baseWithPrefix(
+           useHttps: useHttps,
+           host: host,
+           port: port,
+           pathPrefix: pathPrefix,
+         ),
        ),
        _manualToken = manualToken,
        _basicUser = basicUser,
@@ -2301,6 +2323,7 @@ class DashboardClient {
       host: conn.dashboardHost,
       port: conn.dashboardPort,
       useHttps: conn.dashboardUseHttps,
+      pathPrefix: conn.dashboardBasePath,
       httpClientOverride: httpClientOverride,
     );
     client._nativeOwner = conn.id;
@@ -2341,6 +2364,7 @@ class DashboardClient {
       _authModes[connectionId] = mode;
 
   Future<void> _ensureSecrets() async {
+    TransportPrivacy.requireAllowed(_baseUrl);
     final epoch = credentialEpoch;
     if (_secretsLoaded && _secretsLoader != null && _secretsEpoch != epoch) {
       _forgetLoadedSecrets();
@@ -2390,6 +2414,7 @@ class DashboardClient {
       host: conn.dashboardHost,
       port: conn.dashboardPort,
       useHttps: conn.dashboardUseHttps,
+      pathPrefix: conn.dashboardBasePath,
       manualToken: conn.dashboardAuthMode == AuthMode.sessionToken
           ? secrets?.sessionToken
           : null,
@@ -3142,10 +3167,13 @@ class DashboardClient {
     required Duration timeout,
     int maxBytes = 512 * 1024,
   }) async {
-    // Nobody is looking at the phone: it may be on a rogue Wi-Fi. Credentials
-    // only go over TLS, loopback or a Tailscale tunnel that is really up.
-    if (!TransportPrivacy.isEncryptedPath(_baseUrl,
-        overlayActive: await _vpnActive())) {
+    // Background access must satisfy RTB transport policy as well as the
+    // encrypted-path check. An active tunnel does not authorize HTTP.
+    if (!TransportPrivacy.isRtbAllowed(_baseUrl) ||
+        !TransportPrivacy.isEncryptedPath(
+          _baseUrl,
+          overlayActive: await _vpnActive(),
+        )) {
       throw const BackgroundTransportRefused();
     }
     await _ensureSecrets();
@@ -4161,22 +4189,54 @@ class DashboardClient {
         .toList();
   }
 
+  /// Skill names safe to send as `keep_skills`. Drops blanks and control
+  /// characters; preserves catalog order.
+  static List<String> _freshKeepSkillNames(Iterable<String> names) {
+    final keep = <String>[];
+    final seen = <String>{};
+    for (final raw in names) {
+      final name = raw.trim();
+      if (name.isEmpty || name.length > 128 || !seen.add(name)) continue;
+      if (name.runes.any((rune) => rune < 0x20 || rune == 0x7f)) continue;
+      keep.add(name);
+    }
+    return keep;
+  }
+
   /// POST /api/profiles — crea un perfil. `name` es el único requerido
   /// (regex `[a-z0-9][a-z0-9_-]{0,63}`). [cloneFrom] hereda config/skills/env
   /// de un perfil existente.
+  ///
+  /// RTB (F3 D1): fresh by default. Without [cloneFrom] nothing is cloned
+  /// (`clone_from_default: false`, `no_skills: true`); credentials are never
+  /// mirrored or shared unless [shareAuth] is an explicit opt-in.
+  /// [keepSkills] are the only skills copied, and they still travel with
+  /// `no_skills: true` so the rest of the catalog is not copied.
   Future<Map<String, dynamic>> createProfile({
     required String name,
     String? cloneFrom,
     String? description,
-  }) => apiPost(
-    'profiles',
-    body: {
-      'name': name,
-      if (cloneFrom != null && cloneFrom.isNotEmpty) 'clone_from': cloneFrom,
-      if (description != null && description.isNotEmpty)
-        'description': description,
-    },
-  );
+    bool shareAuth = false,
+    bool? noSkills,
+    List<String> keepSkills = const [],
+  }) {
+    final cloning = cloneFrom != null && cloneFrom.isNotEmpty;
+    final keep = _freshKeepSkillNames(keepSkills);
+    return apiPost(
+      'profiles',
+      body: {
+        'name': name,
+        if (cloning) 'clone_from': cloneFrom,
+        'clone_from_default': false,
+        'no_skills': (noSkills ?? !cloning) || keep.isNotEmpty,
+        if (keep.isNotEmpty) 'keep_skills': keep,
+        'mirror_credentials': shareAuth,
+        'share_auth': shareAuth,
+        if (description != null && description.isNotEmpty)
+          'description': description,
+      },
+    );
+  }
 
   /// PATCH /api/profiles/{name} — renombra el perfil (`new_name` requerido).
   Future<Map<String, dynamic>> renameProfile(String name, String newName) =>

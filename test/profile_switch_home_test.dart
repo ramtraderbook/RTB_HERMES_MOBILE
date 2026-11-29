@@ -115,7 +115,7 @@ void main() {
     }
     await manager.saveConnection(
       'QA',
-      '127.0.0.2',
+      'https://127.0.0.2',
       8642,
       'test-key',
       kind: InstanceKind.vps,

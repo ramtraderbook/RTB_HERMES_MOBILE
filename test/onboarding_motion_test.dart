@@ -43,7 +43,7 @@ void main() {
     expect(kMarkBar, const Rect.fromLTWH(694, 398, 104, 204));
   });
 
-  testWidgets('a touch ends the opening on its exact end state', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
+  testWidgets('a touch ends the opening on its exact end state', (
     tester,
   ) async {
     final manager = await onboardingManager();
@@ -69,7 +69,7 @@ void main() {
     expect(find.text('CONSOLE'), findsNothing);
     // The three ways are on the page, whole, once the opening has ended.
     expect(find.byKey(const ValueKey('onboarding-manual')), findsOneWidget);
-    expect(find.byKey(const ValueKey('onboarding-way-nous')), findsOneWidget);
+    expect(find.byKey(const ValueKey('onboarding-way-nous')), findsNothing);
     expect(find.byKey(const ValueKey('onboarding-way-ssh')), findsNothing);
     expect(find.byKey(const ValueKey('onboarding-scan')), findsOneWidget);
     await tester.pump(const Duration(seconds: 3));

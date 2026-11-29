@@ -173,6 +173,9 @@ class CronJob {
     return text.isEmpty ? null : text;
   }
 
+  /// Per-job timezone, or null when the server default applies.
+  String? get timezone => _text(raw['timezone']);
+
   bool get isScriptOnly => noAgent && script.isNotEmpty;
 
   /// The job's missed-run policy (`catch_up`): true runs one catch-up,

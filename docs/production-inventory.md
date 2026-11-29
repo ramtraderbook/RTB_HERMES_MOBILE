@@ -1,5 +1,7 @@
 # Production inventory
 
+> **F0 snapshot (2026-11-24).** Sections below describe the host before F2; current Dashboard exposure is in the change log at the end.
+
 Read-only snapshot collected 2026-11-24; not a health guarantee. Evidence: F0 production process, scheduler, configuration and socket observations; source contracts cited below. No production commands were run for this document.
 
 ## Host and services (§3.2.1)
@@ -28,3 +30,11 @@ Investigate task result 75 and pending entry without processing it; check listen
 
 ## Commands deliberately not run and why
 Hermes CLI version/help/status/profile/memory can write logs, repair launchers or update caches. No update, setup, migration, restart or Tailscale Serve reset in read-only F0. Historical database was not opened. Earlier `engram serve --help` exited 1 without an observed process start.
+
+## Change log
+
+- 2026-11-25 F2 batch 2: backup `%USERPROFILE%\.rtb-backups\hermes-f2b-20261125T120205Z` contained 507 files and 23 SQLite databases; four credential files were excluded and the restore drill passed. The Dashboard guard was installed under `%LOCALAPPDATA%\hermes\dashboard-service`, and the Tailscale-IP wait was removed without a restart. The owner decided to retain Interactive logon; unattended reboot still requires an interactive logon before Dashboard starts.
+
+- 2026-11-25 F2: standalone Dashboard moved from `<tailscale-ip>:9120` (HTTP) to `127.0.0.1:9120` behind Tailscale Serve HTTPS (`https://<host>.<tailnet>.ts.net`, tailnet only) with `dashboard.public_url` keeping the sign-in gate; gateway untouched. Details and rollback: `docs/f2-change-batch.md`.
+
+- 2026-11-26 F5 batch: isolated Engram RTB on 127.0.0.1:7447 (task RTB_Engram, data %LOCALAPPDATA%\rtb-engram\data) and plugin rtb_memory_bridge enabled on the default profile only; gateway and Dashboard restarted; historical Engram 7437 untouched. Details: docs/f5-change-batch.md.

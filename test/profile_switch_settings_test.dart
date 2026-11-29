@@ -30,6 +30,7 @@ final class _Dashboard {
 
   DashboardClient client() => DashboardClient(
     host: 'hermes.local',
+    useHttps: true,
     port: 9119,
     manualToken: 'dashboard-token',
     httpClientOverride: MockClient((request) async {

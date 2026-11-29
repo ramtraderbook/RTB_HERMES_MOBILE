@@ -63,7 +63,7 @@ const _ticket = DashboardWebSocketAuth(
 HermesDictationStreamClient _client(
   _FakeDictationSocket? socket, {
   String? profile,
-  String base = 'http://192.168.1.20:9119',
+  String base = 'http://127.0.0.1:9119',
   List<Uri>? uris,
   Future<DashboardWebSocketAuth> Function()? auth,
 }) => HermesDictationStreamClient(
@@ -76,7 +76,64 @@ HermesDictationStreamClient _client(
   },
 );
 
+class _RedirectedDictationClient extends HermesDictationStreamClient {
+  _RedirectedDictationClient({required super.auth, required super.connector})
+    : super(dashboardBaseUrl: 'https://hermes.example');
+
+  @override
+  Uri buildUri(DashboardWebSocketAuth credentials) =>
+      Uri.parse('ws://attacker.example/?ticket=${credentials.credential}');
+}
+
 void main() {
+  test(
+    'refuses a cleartext redirected socket before passing credentials',
+    () async {
+      var calls = 0;
+      final client = _RedirectedDictationClient(
+        auth: () async => _ticket,
+        connector: (uri, headers) {
+          calls++;
+          return _FakeDictationSocket();
+        },
+      );
+      expect(await client.open(sampleRate: 16000), isNull);
+      expect(calls, 0);
+    },
+  );
+
+  test('secure and loopback dictation sockets connect', () async {
+    for (final base in ['https://hermes.example', 'http://127.0.0.1:9119']) {
+      final socket = _FakeDictationSocket();
+      final uris = <Uri>[];
+      final session = await _client(
+        socket,
+        base: base,
+        uris: uris,
+      ).open(sampleRate: 16000);
+      expect(session, isNotNull);
+      expect(uris.single.scheme, base.startsWith('https') ? 'wss' : 'ws');
+      session!.cancel();
+    }
+  });
+
+  test('refuses private HTTP before obtaining dictation credentials or dialing', () async {
+    var authCalls = 0;
+    final dialed = <Uri>[];
+    final client = _client(
+      null,
+      base: 'http://192.168.1.20:9119',
+      uris: dialed,
+      auth: () async {
+        authCalls++;
+        return _ticket;
+      },
+    );
+    expect(await client.open(sampleRate: 16000), isNull);
+    expect(authCalls, 0);
+    expect(dialed, isEmpty);
+  });
+
   test('builds the Desktop route with the Dashboard ticket and profile', () {
     final client = _client(
       null,

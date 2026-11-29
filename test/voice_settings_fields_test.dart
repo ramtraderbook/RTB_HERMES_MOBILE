@@ -23,7 +23,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-const _base = 'http://hermes-demo.local:9119';
+const _base = 'https://hermes-demo.local:9119';
 
 /// A Hermes Dashboard that keeps one voice config: it answers the reads and
 /// applies the patches the screen writes, like the real one.
@@ -49,6 +49,7 @@ class _Server {
 
   late final DashboardClient client = DashboardClient(
     host: 'hermes-demo.local',
+    useHttps: true,
     manualToken: 'test-token',
     httpClientOverride: MockClient(_answer),
   );

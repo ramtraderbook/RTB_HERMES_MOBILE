@@ -161,7 +161,7 @@ void main() {
     );
     await manager.saveConnection(
       'QA',
-      '127.0.0.2',
+      '127.0.0.1',
       8642,
       'test-key',
       kind: InstanceKind.vps,
@@ -475,8 +475,8 @@ void main() {
 
       await manager.saveConnection(
         'QB',
-        '127.0.0.3',
-        8642,
+        '127.0.0.1',
+        8643,
         'test-key',
         kind: InstanceKind.vps,
       );
@@ -620,8 +620,8 @@ void main() {
 
       await manager.saveConnection(
         'QB',
-        '127.0.0.3',
-        8642,
+        '127.0.0.1',
+        8643,
         'test-key',
         kind: InstanceKind.vps,
       );

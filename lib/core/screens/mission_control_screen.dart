@@ -20,6 +20,7 @@ import '../models/kanban.dart';
 import '../models/mission_control.dart';
 import '../navigation/chat_route.dart';
 import '../navigation/enclosing_route.dart';
+import '../services/kanban_client.dart';
 import '../services/active_chat_service.dart';
 import '../services/active_profile_scope.dart';
 import '../services/cold_start_store.dart';
@@ -31,6 +32,7 @@ import '../bots/state/attention.dart';
 import '../bots/ui/room/room_dictation.dart';
 import '../bots/ui/room/room_gateway.dart';
 import '../bots/ui/room/room_launcher.dart';
+import '../bots/ui/teams/teams_screen.dart';
 import '../bots/ui/room/room_prefs.dart';
 import '../bots/ui/room/room_screen.dart';
 import '../bots/ui/room/room_sheets.dart' show showRoomMembersSheet;
@@ -77,6 +79,8 @@ import '../services/bot_room_link.dart';
 import 'chat_screen.dart';
 import 'cron_screen.dart';
 import 'memory_screen.dart';
+import 'unified_memory_screen.dart';
+import '../services/memory_bridge_client.dart';
 import 'mission_control_copy.dart';
 import 'profile_editor_screen.dart';
 import 'profile_flows.dart';
@@ -241,6 +245,9 @@ class MissionControlScreen extends StatefulWidget {
 
   /// Stands in for the Dashboard profile delete in tests.
   final Future<void> Function(String name)? profileDeleteOverride;
+
+  /// Stands in for the backup export in tests. Production keeps the archive.
+  final Future<void> Function(String name)? profileExportOverride;
   @visibleForTesting
   final HermesDesktopProfileAssetsGateway? profileAssetsGateway;
   final BotProfileGateway? botProfileGateway;
@@ -274,6 +281,7 @@ class MissionControlScreen extends StatefulWidget {
     this.botChatOpenObserver,
     this.botCreateGateway,
     @visibleForTesting this.profileDeleteOverride,
+    @visibleForTesting this.profileExportOverride,
     this.profileAssetsGateway,
     this.botProfileGateway,
     this.botModelGateway,
@@ -2050,6 +2058,7 @@ class _MissionControlScreenState extends State<MissionControlScreen>
               : () => _openAdvancedSettings(name),
           onSkills: () => _openSkills(profile: name),
           onMemory: () => _openMemory(profile: name),
+          onSharedMemory: _openSharedMemory,
           onTasks: () => unawaited(_openTasks(assignee: name)),
           onEditIdentity: readOnly
               ? null
@@ -2121,12 +2130,14 @@ class _MissionControlScreenState extends State<MissionControlScreen>
   Future<void> _deleteBot(String profile) async {
     if (widget.connection.readOnly || profile == 'default') return;
     final missionRoute = _ownRoute;
-    final deleted = await deleteProfileFlow(
+    final deleted = await deleteProfileWithBackup(
       context,
       connection: widget.connection,
       connManager: widget.connManager,
       profile: profile,
+      isPrincipal: profile == 'default',
       rosterRegistry: _roster,
+      exportRemote: widget.profileExportOverride,
       deleteRemote: widget.profileDeleteOverride,
     );
     if (!deleted || !mounted) return;
@@ -2372,6 +2383,14 @@ class _MissionControlScreenState extends State<MissionControlScreen>
     MaterialPageRoute<void>(
       builder: (_) =>
           MemoryScreen(connection: widget.connection, profileOverride: profile),
+    ),
+  );
+
+  void _openSharedMemory() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => UnifiedMemoryScreen(
+        client: MemoryBridgeClient(DashboardClient.lazy(widget.connection)),
+      ),
     ),
   );
 
@@ -3484,6 +3503,12 @@ class _MissionControlScreenState extends State<MissionControlScreen>
                 : Text(_selectedOrganization!.name),
             onTap: () => Navigator.pop(sheetContext, 'workspaces'),
           ),
+          ListTile(
+            key: const ValueKey('mission-teams'),
+            leading: const Icon(HIcons.groups_2_outlined),
+            title: Text(strings.rtbTeamsTitle),
+            onTap: () => Navigator.pop(sheetContext, 'teams'),
+          ),
           // The server's profiles (create, clone, rename, delete): the one
           // screen of Ajustes, not a second list here.
           ListTile(
@@ -3515,6 +3540,25 @@ class _MissionControlScreenState extends State<MissionControlScreen>
           ),
         );
         if (mounted) unawaited(_load(refresh: true));
+      case 'teams':
+        await Navigator.of(context).push<void>(MaterialPageRoute<void>(
+          builder: (_) => TeamsScreen(
+            rosterNames: [for (final agent in _snapshot == null ? const <MissionAgent>[] : _projection(_snapshot!).agents) agent.profile.name],
+            loadTasks: () => loadTeamTasks(KanbanClient(widget.connection)),
+            onOpenChat: (name) {
+              final snapshot = _snapshot;
+              if (snapshot == null) return false;
+              final wanted = name.toLowerCase();
+              for (final agent in _projection(snapshot).agents) {
+                if (agent.profile.name.toLowerCase() == wanted) {
+                  unawaited(_openChat(agent));
+                  return true;
+                }
+              }
+              return false;
+            },
+          ),
+        ));
       case 'board':
         await _openTasks();
       case 'workspaces':

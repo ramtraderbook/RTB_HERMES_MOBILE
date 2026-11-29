@@ -11,6 +11,7 @@ import 'support/remove_test_dir.dart';
 void main() {
   DashboardClient dashboard(http.Client client) => DashboardClient(
     host: 'hermes.local',
+    useHttps: true,
     manualToken: 'session-token',
     httpClientOverride: client,
   );
@@ -111,6 +112,7 @@ void main() {
     final transport = _RedirectingClient();
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       basicUser: 'admin',
       basicPass: 'secret',
       httpClientOverride: transport,

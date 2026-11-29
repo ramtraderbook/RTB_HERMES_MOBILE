@@ -90,6 +90,7 @@ class _Server {
 
 DashboardClient _dashboard(_Server server) => DashboardClient(
   host: 'hermes.local',
+  useHttps: true,
   manualToken: 'token',
   httpClientOverride: MockClient(server.handle),
 );
@@ -100,6 +101,7 @@ final _connection = SavedConnection(
   host: 'hermes.local',
   port: 8642,
   apiKey: '',
+  useHttps: true,
 );
 
 /// A section heading, whatever case the theme paints it in.

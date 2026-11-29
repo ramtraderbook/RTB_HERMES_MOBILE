@@ -419,9 +419,9 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      'native_voice_consent::http://hermes-demo.local:9119::profile=perfil-voz':
+      'native_voice_consent::https://hermes-demo.local:9119::profile=perfil-voz':
           'accepted',
-      'native_voice_mode_v1::http://hermes-demo.local:9119::profile=perfil-voz':
+      'native_voice_mode_v1::https://hermes-demo.local:9119::profile=perfil-voz':
           'server',
       'voice_sherpa_model': 'parakeet-v3',
     });
@@ -432,6 +432,7 @@ void main() {
     final requests = <http.Request>[];
     final dashboard = DashboardClient(
       host: 'hermes-demo.local',
+      useHttps: true,
       manualToken: 'test-token',
       httpClientOverride: MockClient((request) async {
         requests.add(request);
@@ -495,7 +496,7 @@ void main() {
       host: 'hermes-demo.local',
       port: 8642,
       apiKey: '',
-      dashboardUrl: 'http://hermes-demo.local:9119',
+      dashboardUrl: 'https://hermes-demo.local:9119',
     );
 
     await tester.pumpWidget(
@@ -692,8 +693,8 @@ void main() {
     Locale locale = const Locale('es'),
   }) async {
     SharedPreferences.setMockInitialValues({
-      'native_voice_consent::http://hermes-demo.local:9119': 'accepted',
-      'native_voice_mode_v1::http://hermes-demo.local:9119': 'server',
+      'native_voice_consent::https://hermes-demo.local:9119': 'accepted',
+      'native_voice_mode_v1::https://hermes-demo.local:9119': 'server',
     });
     FlutterSecureStorage.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -701,6 +702,7 @@ void main() {
     addTearDown(voice.dispose);
     final dashboard = DashboardClient(
       host: 'hermes-demo.local',
+      useHttps: true,
       manualToken: 'test-token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/api/config') {
@@ -744,7 +746,7 @@ void main() {
           host: 'hermes-demo.local',
           port: 8642,
           apiKey: 'test-key',
-          dashboardUrl: 'http://hermes-demo.local:9119',
+          dashboardUrl: 'https://hermes-demo.local:9119',
         ),
         preferences: prefs,
         dashboardClientFactory: (_) => dashboard,
@@ -934,9 +936,9 @@ void main() {
     }) async {
       final suffix = profile == null ? '' : '::profile=$profile';
       SharedPreferences.setMockInitialValues({
-        'native_voice_consent::http://hermes-demo.local:9119$suffix':
+        'native_voice_consent::https://hermes-demo.local:9119$suffix':
             'accepted',
-        'native_voice_mode_v1::http://hermes-demo.local:9119$suffix': 'server',
+        'native_voice_mode_v1::https://hermes-demo.local:9119$suffix': 'server',
       });
       FlutterSecureStorage.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -946,6 +948,7 @@ void main() {
       var keyStored = false;
       final dashboard = DashboardClient(
         host: 'hermes-demo.local',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           final path = request.url.path;
@@ -991,7 +994,7 @@ void main() {
             host: 'hermes-demo.local',
             port: 8642,
             apiKey: 'test-key',
-            dashboardUrl: 'http://hermes-demo.local:9119',
+            dashboardUrl: 'https://hermes-demo.local:9119',
             readOnly: readOnly,
           ),
           preferences: prefs,
@@ -1126,8 +1129,8 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      'native_voice_consent::http://auth.local:9119': 'accepted',
-      'native_voice_mode_v1::http://auth.local:9119': 'server',
+      'native_voice_consent::https://auth.local:9119': 'accepted',
+      'native_voice_mode_v1::https://auth.local:9119': 'server',
     });
     FlutterSecureStorage.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -1135,6 +1138,7 @@ void main() {
     addTearDown(voice.dispose);
     final dashboard = DashboardClient(
       host: 'auth.local',
+      useHttps: true,
       httpClientOverride: MockClient((_) async => http.Response('{}', 401)),
     );
     addTearDown(dashboard.close);
@@ -1144,7 +1148,7 @@ void main() {
       host: 'auth.local',
       port: 8642,
       apiKey: '',
-      dashboardUrl: 'http://auth.local:9119',
+      dashboardUrl: 'https://auth.local:9119',
     );
 
     await tester.pumpWidget(
@@ -1182,8 +1186,8 @@ void main() {
     tester,
   ) async {
     SharedPreferences.setMockInitialValues({
-      'native_voice_consent::http://legacy.local:9119': 'accepted',
-      'native_voice_mode_v1::http://legacy.local:9119': 'server',
+      'native_voice_consent::https://legacy.local:9119': 'accepted',
+      'native_voice_mode_v1::https://legacy.local:9119': 'server',
     });
     FlutterSecureStorage.setMockInitialValues({});
     final prefs = await SharedPreferences.getInstance();
@@ -1191,6 +1195,7 @@ void main() {
     addTearDown(voice.dispose);
     final dashboard = DashboardClient(
       host: 'legacy.local',
+      useHttps: true,
       manualToken: 'test-token',
       httpClientOverride: MockClient((_) async => http.Response('{}', 404)),
     );
@@ -1201,7 +1206,7 @@ void main() {
       host: 'legacy.local',
       port: 8642,
       apiKey: '',
-      dashboardUrl: 'http://legacy.local:9119',
+      dashboardUrl: 'https://legacy.local:9119',
     );
 
     await tester.pumpWidget(
@@ -1247,6 +1252,7 @@ void main() {
     );
     final dashboard = DashboardClient(
       host: 'hermes-demo.local',
+      useHttps: true,
       manualToken: 'test-token',
       httpClientOverride: httpClient,
     );
@@ -1257,7 +1263,7 @@ void main() {
       host: 'hermes-demo.local',
       port: 8642,
       apiKey: '',
-      dashboardUrl: 'http://hermes-demo.local:9119',
+      dashboardUrl: 'https://hermes-demo.local:9119',
     );
 
     await tester.pumpWidget(
@@ -1281,8 +1287,8 @@ void main() {
       HermesSpeechStreamEvidence.debugClear();
       addTearDown(HermesSpeechStreamEvidence.debugClear);
       SharedPreferences.setMockInitialValues({
-        'native_voice_consent::http://hermes-demo.local:9119': 'accepted',
-        'native_voice_mode_v1::http://hermes-demo.local:9119': 'server',
+        'native_voice_consent::https://hermes-demo.local:9119': 'accepted',
+        'native_voice_mode_v1::https://hermes-demo.local:9119': 'server',
       });
       FlutterSecureStorage.setMockInitialValues({});
       final prefs = await SharedPreferences.getInstance();
@@ -1307,11 +1313,12 @@ void main() {
         sanitizeHermesServerVoiceConfig(config, schema),
       );
       HermesSpeechStreamEvidence.notePcmObserved(
-        'http://hermes-demo.local:9119',
+        'https://hermes-demo.local:9119',
         ttsConfigurationSignature: signatureA,
       );
       final dashboard = DashboardClient(
         host: 'hermes-demo.local',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: MockClient((request) async {
           if (request.url.path == '/api/config/schema') {
@@ -1334,7 +1341,7 @@ void main() {
         host: 'hermes-demo.local',
         port: 8642,
         apiKey: '',
-        dashboardUrl: 'http://hermes-demo.local:9119',
+        dashboardUrl: 'https://hermes-demo.local:9119',
       );
 
       await tester.pumpWidget(
@@ -1466,6 +1473,7 @@ void main() {
       transports.add(transport);
       final client = DashboardClient(
         host: 'hermes-demo.local',
+        useHttps: true,
         manualToken: 'test-token',
         httpClientOverride: transport,
       );
@@ -1484,7 +1492,7 @@ void main() {
       host: 'hermes-demo.local',
       port: 8642,
       apiKey: 'test-key',
-      dashboardUrl: 'http://hermes-demo.local:9119',
+      dashboardUrl: 'https://hermes-demo.local:9119',
     );
     final screenKey = GlobalKey();
     await tester.pumpWidget(
@@ -1549,6 +1557,7 @@ void main() {
     addTearDown(voice.dispose);
     final dashboard = DashboardClient(
       host: 'hermes-demo.local',
+      useHttps: true,
       manualToken: 'test-token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/api/config') {
@@ -1585,7 +1594,7 @@ void main() {
       host: 'hermes-demo.local',
       port: 8642,
       apiKey: '',
-      dashboardUrl: 'http://hermes-demo.local:9119',
+      dashboardUrl: 'https://hermes-demo.local:9119',
     );
 
     await tester.pumpWidget(
@@ -1597,8 +1606,8 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    const consentKey = 'native_voice_consent::http://hermes-demo.local:9119';
-    const modeKey = 'native_voice_mode_v1::http://hermes-demo.local:9119';
+    const consentKey = 'native_voice_consent::https://hermes-demo.local:9119';
+    const modeKey = 'native_voice_mode_v1::https://hermes-demo.local:9119';
     final serverVoice = find.byKey(const ValueKey('voice_server_summary_card'));
     expect(mainListCopy(tester)[1], 'En este teléfono');
 
@@ -1986,6 +1995,7 @@ void main() {
     };
     final dashboard = DashboardClient(
       host: 'hermes-demo.local',
+      useHttps: true,
       manualToken: 'test-token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'GET' &&
@@ -2044,7 +2054,7 @@ void main() {
       host: 'hermes-demo.local',
       port: 8642,
       apiKey: '',
-      dashboardUrl: 'http://hermes-demo.local:9119',
+      dashboardUrl: 'https://hermes-demo.local:9119',
     );
     await tester.pumpWidget(
       host(

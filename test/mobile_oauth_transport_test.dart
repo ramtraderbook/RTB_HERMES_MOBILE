@@ -515,24 +515,33 @@ void main() {
   );
 
   test(
-    'private HTTP has zero launch or exchange without explicit consent',
+    'private HTTP has zero launch or exchange even with legacy consent',
     () async {
       var launches = 0;
+      var clientCreations = 0;
       final login = MobileOAuthLogin(
         openBrowser: (_) async {
           launches++;
           return true;
         },
+        clientFactory: () {
+          clientCreations++;
+          throw StateError('HTTP client must not be created');
+        },
       );
-      await expectLater(
-        login.run(
-          connectionId: 'A',
-          baseUrl: 'http://10.0.0.2:9119',
-          authorityCurrent: () => true,
-        ),
-        throwsA(isA<MobileOAuthException>()),
-      );
+      for (final consent in [false, true]) {
+        await expectLater(
+          login.run(
+            connectionId: 'A',
+            baseUrl: 'http://10.0.0.2:9119',
+            authorityCurrent: () => true,
+            allowPrivateHttp: consent,
+          ),
+          throwsA(isA<MobileOAuthException>()),
+        );
+      }
       expect(launches, 0);
+      expect(clientCreations, 0);
     },
   );
 

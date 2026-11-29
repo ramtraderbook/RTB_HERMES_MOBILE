@@ -301,7 +301,7 @@ void main() {
     );
 
     testWidgets(
-      '$language: S manual private credentials cannot be tested before consent',
+      '$language: S manual private credentials are refused and nothing is sent',
       (tester) async {
         final manager = await onboardingManager();
         final diagnostics = OnboardingDiagnostics();
@@ -332,11 +332,19 @@ void main() {
         }
         FocusManager.instance.primaryFocus?.unfocus();
         await tester.pumpAndSettle();
+        final refused = find.byKey(const ValueKey('instance-http-refused'));
+        await revealEditorControl(tester, refused);
+        expect(find.byKey(const ValueKey('instance-http-consent')), findsNothing);
+        expect(
+          find.text(
+            Strings.of(
+              tester.element(find.byType(InstanceEditScreen)),
+            ).rtbPrivateHttpRefused,
+          ),
+          findsOneWidget,
+        );
         await tapOnboarding(tester, 'instance-test');
         expect(diagnostics.calls, 0);
-        await tapOnboarding(tester, 'instance-http-consent');
-        await tapOnboarding(tester, 'instance-test');
-        expect(diagnostics.calls, 1);
       },
     );
 
@@ -655,6 +663,119 @@ void main() {
       await tester.pumpWidget(const SizedBox.shrink());
     });
   }
+
+  testWidgets(
+    'private HTTP Save persists nothing, dashboard or gateway',
+    (tester) async {
+      Future<void> refused(SavedConnection prefill) async {
+        final manager = await onboardingManager();
+        final diagnostics = OnboardingDiagnostics();
+        await tester.pumpWidget(
+          onboardingHost(
+            InstanceEditScreen(
+              simpleConnect: false,
+              connManager: manager,
+              diagnostics: diagnostics,
+              prefill: prefill,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        final save = tester.widget<HermesPrimaryButton>(
+          find.byKey(const ValueKey('instance-save')),
+        );
+        expect(save.onTap, isNull);
+        final banner = find.byKey(const ValueKey('instance-http-refused'));
+        await revealEditorControl(tester, banner);
+        expect(banner, findsOneWidget);
+        await tapOnboarding(tester, 'instance-save');
+        await tapOnboarding(tester, 'instance-test');
+        expect(diagnostics.calls, 0);
+        expect(manager.getConnections(), isEmpty);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+
+      await refused(
+        SavedConnection(
+          id: '',
+          label: 'Synthetic',
+          host: '192.168.1.20',
+          port: 8642,
+          apiKey: '',
+          dashboardUrl: 'https://dash.example',
+        ),
+      );
+      await refused(
+        SavedConnection(
+          id: '',
+          label: 'Synthetic',
+          host: 'dash.example',
+          port: 443,
+          apiKey: '',
+          useHttps: true,
+          dashboardUrl: 'http://192.168.1.20:9119',
+        ),
+      );
+    },
+  );
+
+  testWidgets(
+    'stored private HTTP with empty fields is refused and sends zero probes',
+    (tester) async {
+      final manager = await onboardingManager();
+      final diagnostics = OnboardingDiagnostics();
+      final connection = SavedConnection(
+        id: 'stored-lan',
+        label: 'LAN',
+        host: '192.168.1.20',
+        port: 8642,
+        apiKey: 'stored-gateway-key',
+      );
+      await manager.upsertConnection(connection);
+      await manager.setDashboardSecrets(
+        connection.id,
+        username: 'stored-owner',
+        password: 'stored-password',
+      );
+      await tester.pumpWidget(
+        onboardingHost(
+          InstanceEditScreen(
+            simpleConnect: false,
+            connManager: manager,
+            initial: connection,
+            diagnostics: diagnostics,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final banner = find.byKey(const ValueKey('instance-http-refused'));
+      await revealEditorControl(tester, banner);
+      expect(
+        find.text(
+          Strings.of(
+            tester.element(find.byType(InstanceEditScreen)),
+          ).rtbPrivateHttpRefused,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        tester
+            .widget<HermesPrimaryButton>(
+              find.byKey(const ValueKey('instance-save')),
+            )
+            .onTap,
+        isNull,
+      );
+      await tapOnboarding(tester, 'instance-test');
+      await tapOnboarding(tester, 'instance-save');
+      expect(diagnostics.calls, 0);
+      expect(manager.getConnections().single.gatewayUrl, connection.gatewayUrl);
+      expect(
+        (await manager.getDashboardSecrets(connection.id)).password,
+        'stored-password',
+      );
+    },
+  );
 }
 
 class _PrivateDiagnostic extends OnboardingDiagnostics {

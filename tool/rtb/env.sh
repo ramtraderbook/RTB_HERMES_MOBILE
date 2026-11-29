@@ -2,7 +2,8 @@
 # Everything lives under the gitignored repo-local .toolchain/. Nothing here touches machine/user
 # PATH or registry, so production services (Hermes, RTB-Flow, RTB-MT5) keep resolving the same binaries.
 RTB_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-TC="$RTB_ROOT/.toolchain"
+# The local gate may select the installed toolchain from the same Git clone.
+TC="${RTB_TOOLCHAIN_DIR:-$RTB_ROOT/.toolchain}"
 export JAVA_HOME="$TC/jdk"
 export ANDROID_HOME="$TC/android-sdk"
 export ANDROID_SDK_ROOT="$ANDROID_HOME"

@@ -386,6 +386,20 @@ class SavedConnection {
 
   String get dashboardHost => dashboardUri?.host ?? host;
 
+  /// Saved mount prefix (`/hermes`), empty when the Dashboard is at the origin.
+  ///
+  /// DashboardClient.lazy keeps this on its base URL. Scheme, host and port
+  /// alone would send REST and the Kanban socket to `/api/...` at the root.
+  String get dashboardBasePath {
+    var path = dashboardUri?.path ?? '';
+    if (path.isEmpty || path == '/') return '';
+    while (path.endsWith('/')) {
+      path = path.substring(0, path.length - 1);
+    }
+    if (path.isEmpty || path == '/') return '';
+    return path.startsWith('/') ? path : '/$path';
+  }
+
   /// Parses [input] as a URI and extracts host, port, and HTTPS flag.
   ///
   /// When the user provides an explicit port inside the URL (e.g.

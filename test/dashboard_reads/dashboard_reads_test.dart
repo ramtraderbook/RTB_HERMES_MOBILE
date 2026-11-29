@@ -109,7 +109,7 @@ final class _Hermes {
 SavedConnection _connection() => SavedConnection(
   id: 'c1',
   label: 'QA',
-  host: '127.0.0.2',
+  host: '127.0.0.1',
   port: 8642,
   apiKey: 'test-key',
   kind: InstanceKind.vps,
@@ -199,7 +199,7 @@ void main() {
       );
       await manager.saveConnection(
         'QA',
-        '127.0.0.2',
+        '127.0.0.1',
         8642,
         'test-key',
         kind: InstanceKind.vps,

@@ -233,8 +233,12 @@ class MobileOAuthLogin {
     if (_disposed || _abort != null || !authorityCurrent()) {
       throw const MobileOAuthException();
     }
-    final base = Uri.parse(TransportPrivacy.requireAllowed(baseUrl));
-    if (!['https', 'http'].contains(base.scheme) ||
+    // Keep the typed sign-in failure: rejecting an address is not a raw
+    // argument error for the screen, and no browser or exchange has started.
+    final base = Uri.tryParse(baseUrl);
+    if (base == null ||
+        !TransportPrivacy.isRtbAllowed(baseUrl) ||
+        !['https', 'http'].contains(base.scheme) ||
         base.host.isEmpty ||
         base.userInfo.isNotEmpty ||
         base.hasQuery ||

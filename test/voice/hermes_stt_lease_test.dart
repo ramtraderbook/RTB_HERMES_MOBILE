@@ -226,6 +226,7 @@ void main() {
   test('DashboardClient.setSttLease posts Desktop body and profile', () async {
     final requests = <http.Request>[];
     final dashboard = DashboardClient(
+      useHttps: true,
       host: '192.168.1.20',
       port: 9119,
       manualToken: 'test-token',

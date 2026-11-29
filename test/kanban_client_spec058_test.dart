@@ -19,6 +19,7 @@ void main() {
   test('legacy sin /boards conserva fallback de board activo', () async {
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         expect(request.url.path, '/api/plugins/kanban/boards');
@@ -37,6 +38,7 @@ void main() {
       final requests = <http.Request>[];
       final dashboard = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'session-token',
         httpClientOverride: MockClient((request) async {
           requests.add(request);

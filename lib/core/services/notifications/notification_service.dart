@@ -12,6 +12,7 @@ import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'quiet_policy.dart';
 
 import '../../utils/markdown_clipboard.dart';
 import '../../widgets/bot_face_identity.dart';
@@ -2139,6 +2140,7 @@ class NotificationService
     final t = NotifL10n.of(_prefs);
     _pendingDisplays[identity.eventKey] = _DurableDisplay(
       kind: NotificationKind.run,
+      failure: !ok,
       title: ok ? t.runCompleted : t.runFailed,
       body: title,
       targetSessionId: sessionId,
@@ -2620,6 +2622,7 @@ class NotificationService
     final t = NotifL10n.of(_prefs);
     return _show(
       kind: NotificationKind.localAgent,
+      failure: phase == 'failed',
       id: eventNotificationId(
         base: 7000,
         span: 512,
@@ -2653,6 +2656,7 @@ class NotificationService
     final t = NotifL10n.of(_prefs);
     return _show(
       kind: NotificationKind.localAgent,
+      failure: isError,
       id: eventNotificationId(
         base: 7600,
         span: 512,
@@ -3417,6 +3421,7 @@ class NotificationService
           ? await _faces.neutralGlyphPath()
           : null,
       rich: display.rich,
+      failure: display.failure,
       title: display.title,
       body: display.body,
       ongoingFeel: display.ongoingFeel,
@@ -3443,8 +3448,9 @@ class NotificationService
   static RichCardSpec _defaultRichSpec(
     NotificationKind kind,
     String title,
-    String body,
-  ) {
+    String body, {
+    bool failure = false,
+  }) {
     final line = body.trim().isEmpty || body.length > 80
         ? title
         : '$title · ${body.trim()}';
@@ -3452,6 +3458,8 @@ class NotificationService
       line: line,
       state: kind == NotificationKind.approval
           ? BotFaceBitmapState.needsYou
+          : failure
+          ? BotFaceBitmapState.failed
           : BotFaceBitmapState.idle,
     );
   }
@@ -3607,6 +3615,7 @@ class NotificationService
     String? largeIconPath,
     RichCardSpec? rich,
     _ChatReadScope? readScope,
+    bool failure = false,
   }) async {
     final ledger = _chatReadSync;
     // Fences the address: no ledger cancel lands on this post.
@@ -3627,6 +3636,7 @@ class NotificationService
         compact: compact,
         largeIconPath: largeIconPath,
         rich: rich,
+        failure: failure,
       );
       if (ledger != null && outcome == _ShowOutcome.alertShown) {
         if (readScope == null) {
@@ -3662,8 +3672,10 @@ class NotificationService
     bool compact = false,
     String? largeIconPath,
     RichCardSpec? rich,
+    bool failure = false,
   }) async {
     await _ensurePlatformInitialized();
+    final quietProfile = _decodePayload(payload)?.profile;
     // Cada return false registra el motivo: es el único modo de saber por qué un
     // aviso no aparece cuando la app está en 2º plano (sin UI que observar).
     if (!enabled) {
@@ -3769,7 +3781,7 @@ class NotificationService
         body: displayBody,
         redact: redact,
         payload: payload,
-        spec: rich ?? _defaultRichSpec(kind, title, body),
+        spec: rich ?? _defaultRichSpec(kind, title, body, failure: failure),
       );
       if (posted) {
         _log('${kind.name} MOSTRADA rica (id=$id, fg=$appInForeground)');
@@ -3784,10 +3796,23 @@ class NotificationService
         ? subText.trim()
         : t.brand;
 
+    // Owner silence (phone-only): a muted bot or quiet hours post the card
+    // without sound or vibration; it is never dropped. Approvals and
+    // failures / needs-you states keep alerting.
+    final mustAlert = isApproval ||
+        failure ||
+        rich?.state == BotFaceBitmapState.failed ||
+        rich?.state == BotFaceBitmapState.needsYou;
+    final silenced = !mustAlert &&
+        QuietPolicy(_prefs).isQuiet(
+          profile: rich?.muteProfile ?? rich?.retryProfile ?? rich?.faceProfile ?? quietProfile,
+          now: DateTime.now(),
+        );
     final details = AndroidNotificationDetails(
       ch.id,
       ch.name,
       channelDescription: ch.desc,
+      silent: silenced,
       importance: ongoingFeel ? Importance.max : ch.importance,
       priority: ongoingFeel ? Priority.max : ch.priority,
       icon: 'ic_stat_hermes',
@@ -4012,8 +4037,11 @@ class _DurableDisplay {
     this.botRoutine,
     this.neutralAvatar = false,
     this.rich,
+    this.failure = false,
   });
 
+  /// A failed outcome: never silenced by the owner's quiet settings.
+  final bool failure;
   final NotificationKind kind;
   final String title;
   final String body;

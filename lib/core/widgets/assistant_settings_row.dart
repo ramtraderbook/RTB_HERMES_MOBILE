@@ -11,6 +11,10 @@ import '../../l10n/app_localizations.dart';
 import '../design/list.dart';
 import '../design/tokens.dart';
 
+/// RTB ships the three device assistant services with android:enabled=false.
+/// Voice settings must not offer [AssistantSettingsGroup] on any platform.
+bool rtbShowsDeviceAssistantSettings(bool isAndroid) => false;
+
 class AssistantSettingsGroup extends StatefulWidget {
   const AssistantSettingsGroup({
     required this.load,

@@ -24,6 +24,7 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 
+import '../../utils/transport_privacy.dart';
 import '../connection_manager.dart';
 
 /// Opens the live session of one dictation take, or resolves to null when
@@ -138,8 +139,11 @@ class HermesDictationStreamClient {
   }) async {
     final HermesDictationSocket socket;
     try {
+      TransportPrivacy.requireAllowed(dashboardBaseUrl);
       final credentials = await auth().timeout(openTimeout);
-      socket = _connector(buildUri(credentials), credentials.headers);
+      final uri = buildUri(credentials);
+      TransportPrivacy.requireAllowed(uri.toString());
+      socket = _connector(uri, credentials.headers);
     } catch (_) {
       return null;
     }

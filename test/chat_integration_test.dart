@@ -1983,7 +1983,7 @@ void main() {
         const mobileSessionId = 'sess-steer-navigation-mobile';
         const storedSessionId = 'sess-steer-navigation-server';
         ApiClient api() => testApiClient(
-          baseUrl: _remoteConn().baseUrl,
+          baseUrl: _remoteConn().baseUrl.replaceFirst('http:', 'https:'),
           httpClient: MockClient((request) async {
             if (request.method == 'GET' &&
                 request.url.path == '/api/sessions/$storedSessionId/messages') {

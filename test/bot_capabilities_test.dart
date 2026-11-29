@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/design/list.dart';
 import 'package:hermes_android/core/screens/bot_create_screen.dart';
 import 'package:hermes_android/core/screens/bot_profile_settings_screen.dart';
+import 'package:hermes_android/core/services/tui_gateway_client.dart';
 import 'package:hermes_android/core/widgets/bot_capabilities.dart';
 import 'package:hermes_android/core/widgets/hermes_ui.dart';
 
@@ -82,6 +83,22 @@ void main() {
       expect(find.byType(CheckboxListTile), findsNothing);
       expect(find.byType(Checkbox), findsNothing);
       expect(find.byType(HermesSwitchTile), findsNWidgets(3));
+      expect(
+        tester
+            .widget<HermesSwitchTile>(
+              find.byKey(const ValueKey('bot-create-skill-skill-0')),
+            )
+            .value,
+        isFalse,
+      );
+      expect(
+        tester
+            .widget<HermesSwitchTile>(
+              find.byKey(const ValueKey('bot-create-skill-skill-2')),
+            )
+            .value,
+        isFalse,
+      );
       expect(find.text('TRABAJO'), findsOneWidget);
       expect(find.text('Descripción de la skill 0'), findsOneWidget);
       expect(
@@ -130,9 +147,9 @@ void main() {
       expect(find.text('Escribe el nombre para crear el perfil'), findsNothing);
       await tester.tap(find.byKey(const ValueKey('bot-create-submit')));
       await pumpModelUi(tester);
-      expect(gateway.disabledSkillWrites, hasLength(1));
-      expect(gateway.disabledSkillWrites.single.$1, 'inbox');
-      expect(gateway.disabledSkillWrites.single.$2, ['skill-0', 'skill-1']);
+      expect(gateway.disabledSkillWrites, isEmpty);
+      expect(FreshCreateKeepSkills.peek(gateway), ['skill-0']);
+      expect(FreshCreateKeepSkills.peek(gateway), isNot(contains('skill-1')));
       expect(gateway.configures, hasLength(1));
       expect(gateway.configures.single.$1, 'inbox');
       expect(gateway.configures.single.$2, {
@@ -225,7 +242,7 @@ void main() {
       await tester.pump();
       expect(find.text('Sin resultados'), findsOneWidget);
       await _close(tester);
-      expect(_row(tester, 'bot-create-skills-row').value, '11 de 13');
+      expect(_row(tester, 'bot-create-skills-row').value, '1 de 13');
       expect(tester.takeException(), isNull);
     },
   );

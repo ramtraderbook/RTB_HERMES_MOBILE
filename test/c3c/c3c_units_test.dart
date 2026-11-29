@@ -32,6 +32,7 @@ ModelActiveInfo _info(String model, String provider) => ModelActiveInfo(
 DashboardClient _client(Future<http.Response> Function(http.Request) handler) =>
     DashboardClient(
       host: '192.168.1.20',
+      useHttps: true,
       manualToken: 'synthetic-token',
       httpClientOverride: MockClient(handler),
     );

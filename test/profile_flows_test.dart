@@ -24,6 +24,7 @@ void main() {
             connManager: connManager,
             rosterRegistry: BotRosterRegistry(),
             clientOverride: server.client,
+            profileExportOverride: (_) async {},
           ),
         ),
       ]),
@@ -46,6 +47,20 @@ void main() {
     expect(find.byType(BotCreateScreen), findsOneWidget);
   });
 
+  testWidgets('rename opens the impact sheet before any PATCH', (tester) async {
+    final (_, server) = await pumpProfiles(tester);
+    await tester.tap(find.byKey(const ValueKey('profile-more-ops')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('profile-rename')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('f3-rename-impact')), findsOneWidget);
+    expect(
+      find.textContaining('gateway stops for up to 10 s'),
+      findsOneWidget,
+    );
+    expect(server.mutations, 0);
+  });
+
   testWidgets('delete uses the shared confirmation and leaves the deleted '
       'active profile', (tester) async {
     final (connManager, server) = await pumpProfiles(tester);
@@ -54,11 +69,9 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('profile-delete')));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('profile-delete-confirm')),
-      findsOneWidget,
-    );
-    await tester.tap(find.byKey(const ValueKey('profile-delete-confirm-yes')));
+    expect(find.byKey(const ValueKey('f3-delete-dialog')), findsOneWidget);
+    await tester.enterText(find.byKey(const ValueKey('f3-delete-typed')), 'ops');
+    await tester.tap(find.byKey(const ValueKey('f3-delete-confirm')));
     await tester.pump();
     await tester.pump();
     expect(server.mutations, 1);

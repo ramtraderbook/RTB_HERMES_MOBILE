@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/services/cron_repository.dart';
 import 'package:hermes_android/core/screens/cron_screen.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 
@@ -62,6 +63,7 @@ void main() {
     Map<String, dynamic>? createdBody;
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/api/cron/jobs') {
@@ -165,10 +167,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(createdBody, isNotNull);
-    expect(createdBody!['prompt'], 'Summarize the day');
+    // F7 S4: the app prefixes its safety rule to every saved routine prompt.
+    expect(createdBody!['prompt'], CronRepository.withSafetyRule('Summarize the day'));
     expect(createdBody!['schedule'], '0 9 * * *');
     expect(createdBody!['deliver'], 'local');
-    expect(createdBody!.containsKey('name'), isFalse);
+    // F7: an unnamed routine is named from the user's text, not the safety rule.
+    expect(createdBody!['name'], 'Summarize the day');
     expect(createdBody!.containsKey('no_agent'), isFalse);
     expect(createdBody!.containsKey('model'), isFalse);
     expect(tester.takeException(), isNull);
@@ -185,6 +189,7 @@ void main() {
     final requestedProfiles = <String?>[];
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/api/cron/jobs') {
@@ -281,6 +286,7 @@ void main() {
     addTearDown(events.close);
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'token',
       httpClientOverride: MockClient((request) async {
         if (request.method == 'GET' && request.url.path == '/api/cron/jobs') {

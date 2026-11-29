@@ -2421,7 +2421,7 @@ class _VoiceSettingsScreenState extends State<VoiceSettingsScreen>
                 ),
               ],
             ),
-            if (Platform.isAndroid)
+            if (rtbShowsDeviceAssistantSettings(Platform.isAndroid))
               AssistantSettingsGroup(
                 load: PlatformRichNotifications().assistantIsDefault,
                 openSettings: PlatformRichNotifications().openAssistantSettings,

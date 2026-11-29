@@ -23,3 +23,6 @@ const bool rtbAllowPetdexRemote = false;
 /// Nous Cloud onboarding and warmup hosts (D-04: never a mandatory path; the
 /// owner may re-enable it later by explicit decision).
 const bool rtbAllowNousCloud = false;
+
+/// Cleartext network transports are disabled (spec §5.1).
+const bool rtbAllowCleartext = false;

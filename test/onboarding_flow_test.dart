@@ -456,7 +456,7 @@ void main() {
     );
 
     testWidgets(
-      '$language: private HTTP credentials require explicit consent',
+      '$language: private HTTP credentials are refused and nothing is sent',
       (tester) async {
         final manager = await onboardingManager();
         final diagnostics = OnboardingDiagnostics();
@@ -487,9 +487,87 @@ void main() {
           isNull,
         );
         expect(diagnostics.calls, 0);
-        await tapOnboarding(tester, 'pairing-http-consent');
+        expect(
+          find.byKey(const ValueKey('pairing-http-consent')),
+          findsNothing,
+        );
+        expect(
+          find.text(onboardingStrings(tester).rtbPrivateHttpRefused),
+          findsOneWidget,
+        );
         await tapOnboarding(tester, 'onboarding-confirm');
-        expect(diagnostics.calls, 1);
+        expect(diagnostics.calls, 0);
+        expect(manager.getConnections(), isEmpty);
+      },
+    );
+
+    testWidgets(
+      '$language: v1 QR without login to private HTTP is refused',
+      (tester) async {
+        final manager = await onboardingManager();
+        final diagnostics = OnboardingDiagnostics();
+        Future<void> open(PairingLink link) async {
+          await tester.pumpWidget(
+            host(
+              OnboardingScreen(
+                simpleConnectEnabled: false,
+                connManager: manager,
+                onDone: () {},
+                diagnostics: diagnostics,
+                initialLink: link,
+              ),
+            ),
+          );
+          await tester.pumpAndSettle();
+        }
+
+        await open(
+          const PairingLink(
+            host: '192.168.1.50',
+            port: 8642,
+            token: 'synthetic-key',
+          ),
+        );
+        expect(
+          find.byKey(const ValueKey('pairing-http-refused')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<OnbPrimary>(
+                find.byKey(const ValueKey('onboarding-confirm')),
+              )
+              .onTap,
+          isNull,
+        );
+        await tapOnboarding(tester, 'onboarding-confirm');
+        expect(diagnostics.calls, 0);
+        expect(manager.getConnections(), isEmpty);
+
+        // HTTPS dashboard, private HTTP gateway: still refused, nothing saved.
+        await open(
+          const PairingLink(
+            host: '192.168.1.50',
+            port: 8642,
+            token: 'synthetic-key',
+            dashboardUrl: 'https://dash.example',
+          ),
+        );
+        expect(
+          find.byKey(const ValueKey('pairing-http-refused')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<OnbPrimary>(
+                find.byKey(const ValueKey('onboarding-confirm')),
+              )
+              .onTap,
+          isNull,
+        );
+        await tapOnboarding(tester, 'onboarding-confirm');
+        expect(diagnostics.calls, 0);
+        expect(manager.getConnections(), isEmpty);
       },
     );
 

@@ -32,6 +32,7 @@ class _Transport {
 
   late final client = DashboardClient(
     host: 'keys.example.test',
+    useHttps: true,
     manualToken: 'synthetic-key-identity',
     httpClientOverride: MockClient((request) async {
       requests.add(request);
@@ -165,6 +166,7 @@ void main() {
     label: 'Synthetic keys',
     host: 'keys.example.test',
     port: 8642,
+    useHttps: true,
     apiKey: 'synth...ys',
     kind: InstanceKind.vps,
     readOnly: readOnly,

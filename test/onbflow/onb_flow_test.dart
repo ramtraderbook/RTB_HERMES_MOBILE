@@ -8,6 +8,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/screens/onboarding/connect_method_cards.dart';
 import 'package:hermes_android/core/screens/onboarding/manual_connect_page.dart';
 import 'package:hermes_android/core/screens/onboarding/onboarding_scanner.dart';
 import 'package:hermes_android/core/screens/onboarding_screen.dart';
@@ -90,18 +91,22 @@ void main() {
     expect(find.byType(QrScanView), findsOneWidget);
   });
 
-  testWidgets('large text and the open Fold keep all three ways reachable', skip: true /* RTB: Nous Cloud is disabled by rtbAllowNousCloud (lib/rtb/rtb_policy.dart) */, (
+  testWidgets('large text and the open Fold keep the offered ways reachable', (
     tester,
   ) async {
+    const keyOf = {
+      ConnectWay.nous: 'onboarding-way-nous',
+      ConnectWay.manual: 'onboarding-manual',
+      ConnectWay.scan: 'onboarding-scan',
+      ConnectWay.ssh: 'onboarding-way-ssh',
+    };
     for (final size in [const Size(320, 640), const Size(840, 700)]) {
       await _open(tester, 'en', size: size);
-      for (final k in [
-        'onboarding-manual',
-        'onboarding-way-nous',
-        'onboarding-scan',
-      ]) {
+      for (final way in ConnectWayCards.order) {
+        final k = keyOf[way]!;
         expect(find.byKey(ValueKey(k)), findsOneWidget, reason: '$size $k');
       }
+      expect(find.byKey(const ValueKey('onboarding-way-nous')), findsNothing);
       expect(tester.takeException(), isNull);
     }
   });

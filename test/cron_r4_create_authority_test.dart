@@ -20,6 +20,7 @@ void main() {
   }) {
     return DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'synthetic-token',
       httpClientOverride: MockClient((request) async {
         final path = request.url.path;

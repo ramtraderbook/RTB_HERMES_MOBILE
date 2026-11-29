@@ -97,6 +97,17 @@ void main() {
     expect(sent, [Uri.parse('https://hermes.example/api/health')]);
   });
 
+  test('warmup refuses private HTTP without sending a probe', () async {
+    final sent = <Uri>[];
+    final client = MockClient((request) async {
+      sent.add(request.url);
+      return http.Response('', 200);
+    });
+    addTearDown(client.close);
+    expect(await dashboardHealthOk(client, 'http://192.168.1.20:9119'), isFalse);
+    expect(sent, isEmpty);
+  });
+
   group('bounded wait', () {
     test('503 for 20 s then 200: starting, then ready, probes bounded', () async {
       final c = _Clock();

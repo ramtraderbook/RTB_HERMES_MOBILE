@@ -130,6 +130,7 @@ void main() {
     final events = StreamController<KanbanEvent>.broadcast();
     addTearDown(events.close);
     final dashboard = DashboardClient(
+      useHttps: true,
       host: 'hermes.local',
       manualToken: 'session-token',
       httpClientOverride: buildClient(onBoardRead: onBoardRead),

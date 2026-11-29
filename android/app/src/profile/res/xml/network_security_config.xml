@@ -1,16 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  PROFILE network security config.
+  PROFILE network security config (RTB Hermes Mobile).
 
-  Replica la política de release para que la APK qaProfile mida el producto
-  real con gateways self-hosted en LAN/Tailscale. Android no permite expresar
-  rangos CIDR aquí; TransportPrivacy.requireAllowed sigue bloqueando HTTP/WS
-  público antes de usar credenciales, prompts o audio.
+  RTB policy (spec §5.1): HTTPS/WSS only. Cleartext is allowed only to
+  127.0.0.1 and localhost (SSH tunnels). LAN, Tailscale (100.64.0.0/10),
+  .ts.net, .local and public hosts must use HTTPS; the app refuses them
+  where an address is entered (TransportPrivacy.isRtbAllowed).
+  The qaProfile APK mirrors release exactly (test/qa_profile_network_policy_test.dart).
 -->
 <network-security-config>
-    <base-config cleartextTrafficPermitted="true">
+    <base-config cleartextTrafficPermitted="false">
         <trust-anchors>
             <certificates src="system" />
         </trust-anchors>
     </base-config>
+    <!-- RTB (spec §5.1): cleartext only to the phone's own loopback, used by
+         SSH port forwarding (the tunnel itself is encrypted). -->
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
 </network-security-config>

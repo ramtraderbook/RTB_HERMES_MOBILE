@@ -34,6 +34,7 @@ void main() {
     boardReads = [];
     final dashboard = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       manualToken: 'session-token',
       httpClientOverride: MockClient((request) async {
         final path = request.url.path;

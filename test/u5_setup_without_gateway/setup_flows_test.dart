@@ -163,7 +163,9 @@ void main() {
         onboardingHost(GatewayManagerScreen(connManager: manager)),
       );
       await tester.pump(const Duration(seconds: 1));
-      await tester.tap(find.text('lan'));
+      // RTB policy: HTTP is allowed only to 127.0.0.1/localhost, so the
+      // cleartext 'lan' connection cannot be saved; rename the HTTPS one.
+      await tester.tap(find.text('proxy'));
       await tester.pumpAndSettle();
       await tapOnboarding(tester, 'instance-test');
       expect(await snapshot(), before);
@@ -171,11 +173,11 @@ void main() {
       await tapOnboarding(tester, 'instance-save');
       await tester.pumpWidget(const SizedBox.shrink());
     }, () => hosts);
-    final lan = manager.getConnections().firstWhere((c) => c.id == 'lan');
-    expect(lan.label, 'N');
+    final proxy = manager.getConnections().firstWhere((c) => c.id == 'proxy');
+    expect(proxy.label, 'N');
     expect(
-      (lan.host, lan.port, lan.useHttps, lan.apiKey),
-      ('hermes.local', 8642, false, 'legacy-lan-key'),
+      (proxy.host, proxy.port, proxy.useHttps, proxy.apiKey),
+      ('hermes.example.test', 443, true, 'legacy-proxy-key'),
     );
     expect(hosts.byHost.keys.where((k) => k.endsWith(':8642')), isEmpty);
   });

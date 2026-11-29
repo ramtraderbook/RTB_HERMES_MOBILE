@@ -1,0 +1,8 @@
+name: rtb_memory_bridge
+version: 0.1.0
+description: Collective memory bridge tools
+provides_tools:
+  - memory_publish
+  - memory_search
+  - memory_get
+  - memory_status

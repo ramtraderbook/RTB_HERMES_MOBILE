@@ -39,7 +39,7 @@ class _InstantPlayback implements TtsAudioPlayback {
   }
 }
 
-const _base = 'http://hermes-demo.local:9119';
+const _base = 'https://hermes-demo.local:9119';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -60,6 +60,7 @@ void main() {
   DashboardClient dashboard(SavedConnection _) {
     final client = DashboardClient(
       host: 'hermes-demo.local',
+      useHttps: true,
       manualToken: 'test-token',
       httpClientOverride: MockClient((request) async {
         requests.add(request);

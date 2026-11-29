@@ -270,6 +270,7 @@ class FakeLocalModelsServer {
 
 DashboardClient fakeDashboard(FakeLocalModelsServer server) => DashboardClient(
   host: 'hermes.local',
+  useHttps: true,
   port: 9119,
   manualToken: 'dashboard-token',
   httpClientOverride: server.client,

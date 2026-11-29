@@ -40,6 +40,7 @@ DashboardClient _client(_Dashboard server, {String host = 'dash.local'}) {
   final client = DashboardClient(
     host: host,
     port: 9119,
+    useHttps: true,
     httpClientOverride: server.client(),
   );
   addTearDown(client.close);

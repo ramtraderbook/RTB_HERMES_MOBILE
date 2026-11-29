@@ -1,5 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/utils/transport_privacy.dart';
+import 'package:hermes_android/core/utils/api_error.dart';
+import 'package:hermes_android/l10n/app_localizations_en.dart';
 
 void main() {
   group('TransportPrivacy.classify · secure', () {
@@ -183,6 +185,52 @@ void main() {
   });
 
   group('TransportPrivacy.requireAllowed', () {
+    test('classifies scheme-relative authorities before enforcing policy', () {
+      const public = '//8.8.8.8:8642';
+      const private = '//192.168.1.5:8642';
+      const loopback = '//127.0.0.1:9119';
+      expect(
+        TransportPrivacy.classify(public),
+        TransportPrivacyClass.publicCleartext,
+      );
+      expect(
+        () => TransportPrivacy.requireAllowed(public),
+        throwsArgumentError,
+      );
+      expect(
+        TransportPrivacy.classify(private),
+        TransportPrivacyClass.privateCleartext,
+      );
+      expect(
+        () => TransportPrivacy.requireAllowed(private),
+        throwsArgumentError,
+      );
+      expect(TransportPrivacy.requireNotPublicCleartext(private), private);
+      expect(
+        TransportPrivacy.classify(loopback),
+        TransportPrivacyClass.privateCleartext,
+      );
+      expect(TransportPrivacy.requireAllowed(loopback), loopback);
+      expect(TransportPrivacy.requireAllowed(''), '');
+    });
+
+    test('public cleartext error gives loopback-only guidance and localizes', () {
+      try {
+        TransportPrivacy.requireAllowed('http://8.8.8.8:8642');
+        fail('Expected an ArgumentError');
+      } on ArgumentError catch (error) {
+        expect(
+          error.message,
+          'HTTP/WS público bloqueado: configura HTTPS/WSS. HTTP/WS solo está permitido en el loopback del dispositivo (localhost / 127.0.0.1).',
+        );
+        expect(error.message, isNot(contains('privada')));
+        expect(error.message, isNot(contains('Tailscale')));
+        expect(
+          localizedApiError(StringsEn(), error),
+          'Public HTTP/WS is blocked: configure HTTPS/WSS. Plain HTTP/WS is only allowed to the device’s own loopback (localhost / 127.0.0.1).',
+        );
+      }
+    });
     test('bloquea HTTP público', () {
       expect(
         () => TransportPrivacy.requireAllowed('http://8.8.8.8:8642'),
@@ -190,14 +238,18 @@ void main() {
       );
     });
 
-    test('permite HTTPS y HTTP privado/Tailscale', () {
+    test('preserves HTTPS and allows cleartext only on approved loopback', () {
       expect(
         TransportPrivacy.requireAllowed('https://hermes.example.com'),
         'https://hermes.example.com',
       );
       expect(
-        TransportPrivacy.requireAllowed('http://100.100.50.7:8642'),
-        'http://100.100.50.7:8642',
+        TransportPrivacy.requireAllowed('http://127.0.0.1:8642'),
+        'http://127.0.0.1:8642',
+      );
+      expect(
+        () => TransportPrivacy.requireAllowed('http://100.100.50.7:8642'),
+        throwsArgumentError,
       );
     });
   });

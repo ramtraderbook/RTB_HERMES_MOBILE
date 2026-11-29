@@ -27,3 +27,27 @@ Baseline: Hermes 8545feeb1a53fc73375dfa98cf65cafadba66bf0 (v0.23.4-298, 2026-11-
 | SSH terminal (optional admin) | CLI is local shell | SSH server | ssh_session_service.dart, screens/ssh_terminal_screen.dart, ssh_dashboard_tunnel.dart | SSH credentials | SSH | code-verified | nativo | off by default | Dashboard only | optional SSH check | separate administrative access |
 | Server update/apply | Desktop/CLI `hermes update` | hermes_cli/web_routers/actions.py:247 POST /api/hermes/update | connection_manager.dart:4199 checkUpdate, :4208 applyUpdate | Dashboard | HTTPS REST | code-verified | no soportado | disabled by decision; strip apply | manual controlled maintenance | verify no apply control | upstream implements update; never execute during audit |
 | API server 8642 | CLI `hermes gateway` config | gateway/platforms/api_server.py: loopback 8642, API_SERVER_KEY, /v1 runs, SSE, idempotency | lib/core/models/connection.dart:471 defaults to port 8642 | API_SERVER_KEY | HTTP + SSE | code-verified | no soportado | not used; always set Dashboard URL explicitly | fail closed | connection configuration check | distinct from Dashboard |
+
+## RTB evidence (F0–F7)
+
+The table above supplies `desktop/cli`, `native_api`, `console` and limitations; the mappings below identify RTB evidence, not proof of live operation. Live-device checks remain pending the owner's phone test. Test paths identify coverage candidates, not tests run for this documentation change.
+
+| Capability row | RTB phase / commit or test | Limitations |
+|---|---|---|
+| Connection/auth; capability discovery | F0–F2: `e2f48de`, `8440a04` | Live connection and effective capabilities pending. |
+| Profiles list/create/describe/configure; profile archive | F3: `56d1090`, `test/f3/bots/profile_archive_delete_test.dart` | Archive is not server archive. |
+| Sessions/history/stream/resume; cancel/interrupt/receipt; approvals | F3: `test/f3/chat/s12_chat_authority_test.dart` | Individual cancellation and approval paths still need live checks. |
+| Bot-to-bot / mentions; rooms; large teams >6; Kanban | F6: `1b3a275`, `5b47317`, `test/f6/logical_teams_test.dart` | Large teams are not native rooms; live relay and Kanban pending. |
+| Model selection; tools/toolsets/MCP/skills admin | F3: `test/f3/bots/capability_editor_test.dart` | Provider and effective authorization need live checks. |
+| Cron/routines | F7: `bb50344` timezone, `c13bc24` create dedupe, `a5f9f32`/`6a2071c` Recent results, `71d027e` safety note; `test/f7/cron_timezone_test.dart`, `test/f7/cron_create_dedupe_test.dart`, `test/f7/recent_results_test.dart`, `test/f7/cron_safety_note_test.dart`, `test/cron_owner_profile_test.dart` | Live runs on the device pending the owner's phone test. |
+| Files/attachments; voice | F7 T4: existing behaviour verified in code and tests (see the F7 section below) | Voice and live device checks pending the owner's phone test. |
+| Native memory; Engram collective memory; historical Engram technical recall | F5: `3024751`, `test/f5/memory_bridge_client_test.dart` | Historical recall remains disabled; bridge permissions and live behavior need verification. |
+| Notifications | F7: `9e22475` per-bot silence and quiet hours, Recent results inbox for recovery on reopen | No instant delivery guarantee after force-stop or vendor battery limits; live device check pending. |
+| SSH terminal (optional admin); API server 8642 | F0–F2 baseline, no row-specific RTB test identified | Optional SSH and separate API server are not established as live-verified. |
+| Server update/apply | F1: `e759a59` | Apply remains disabled by decision. |
+
+
+### F7 attachments and notifications (S6, S7) — code evidence
+
+- Attachments: per-item limits by kind from `itemLimitFor` (`lib/core/services/attachment_uploader.dart:184-189`: images 25 MiB, embeddable text 256 KiB, other files 8 MiB) and an executable-extension blocklist (`:197-209`), stale partial copies removed (`:237`, `:326`); generated-file downloads are size-capped by kind with progress and cancellation (`lib/core/screens/chat_screen.dart:7234`); saving goes through the system picker to a location the owner chooses (`lib/core/services/save_to_device.dart`). Tests: `test/attachment_uploader_test.dart`, `test/attachment_card_test.dart`, `test/generated_media*_test.dart` (only the known Windows failure).
+- Notifications: lock-screen visibility private, secret when content is sensitive (`notification_service.dart` post path); stable FNV-1a ids; per-bot silence and quiet hours (`quiet_policy.dart`, never drops a notice; approvals and failures always alert). Live-device behaviour (Doze, vendor battery limits, force-stop) is pending the owner's phone test.

@@ -421,6 +421,7 @@ void main() {
       final requests = <http.Request>[];
       final client = DashboardClient(
         host: 'keys.example.test',
+        useHttps: true,
         manualToken: 'token',
         httpClientOverride: MockClient((request) async {
           requests.add(request);

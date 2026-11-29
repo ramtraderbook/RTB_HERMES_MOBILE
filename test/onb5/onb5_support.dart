@@ -16,7 +16,7 @@ String v2Link(String url, {String? pass}) =>
     '${pass == null ? '' : '&pass=${Uri.encodeQueryComponent(pass)}'}';
 
 /// A v2 code of a Hermes on the LAN over http with no password: the screen
-/// with the field AND the consent.
+/// with the field and an explicit refusal (no consent).
 final lanNoPassword = v2Link('http://192.168.1.20:9119');
 
 ValueChanged<String>? detect;

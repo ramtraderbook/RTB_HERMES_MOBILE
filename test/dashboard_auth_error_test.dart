@@ -15,6 +15,7 @@ Future<DashboardAuthException> passwordLoginFailure(
   DashboardClient.resetSharedPasswordSessionsForTesting();
   final client = DashboardClient(
     host: 'hermes.local',
+    useHttps: true,
     port: 9119,
     basicUser: 'admin',
     basicPass: 'secret',
@@ -59,6 +60,7 @@ void main() {
         var ticketRequests = 0;
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'legacy-test-token',
           httpClientOverride: MockClient((request) async {
             expect(request.url.path, '/api/auth/ws-ticket');
@@ -80,6 +82,7 @@ void main() {
       for (final status in const [401, 403]) {
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'legacy-test-token',
           httpClientOverride: MockClient(
             (_) async => http.Response('credentials rejected', status),
@@ -105,6 +108,7 @@ void main() {
     test('429 and 5xx become the same safe unavailable failure', () async {
       final limited = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'legacy-test-token',
         httpClientOverride: MockClient(
           (_) async => http.Response('rate-limited detail', 429),
@@ -112,6 +116,7 @@ void main() {
       );
       final unavailable = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         manualToken: 'legacy-test-token',
         httpClientOverride: MockClient(
           (_) async => http.Response('internal detail', 503),
@@ -150,6 +155,7 @@ void main() {
         const secret = 'ws-client-secret';
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'legacy-test-token',
           httpClientOverride: MockClient((request) async {
             throw http.ClientException(
@@ -193,6 +199,7 @@ void main() {
       const secret = 'legacy-token-discovery-secret';
       final client = DashboardClient(
         host: 'hermes.local',
+        useHttps: true,
         basicUser: 'admin',
         basicPass: 'password',
         httpClientOverride: MockClient((request) async {
@@ -250,6 +257,7 @@ void main() {
       () async {
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'legacy-test-token',
           httpClientOverride: MockClient((_) async {
             throw StateError('programmer invariant');
@@ -266,6 +274,7 @@ void main() {
       () async {
         final timedOut = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'legacy-test-token',
           httpClientOverride: MockClient(
             (_) async => throw TimeoutException('synthetic timeout detail'),
@@ -273,6 +282,7 @@ void main() {
         );
         final malformed = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'legacy-test-token',
           httpClientOverride: MockClient((_) async => http.Response('{}', 200)),
         );
@@ -311,6 +321,7 @@ void main() {
       for (final failure in failures) {
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'legacy-test-token',
           httpClientOverride: MockClient((_) async => throw failure),
         );
@@ -336,6 +347,7 @@ void main() {
       () async {
         final client = DashboardClient(
           host: 'hermes.local',
+          useHttps: true,
           manualToken: 'legacy-test-token',
           httpClientOverride: MockClient((_) async => http.Response('{}', 200)),
         );
@@ -366,6 +378,7 @@ void main() {
   test('loginRequired se produce por señal real del Dashboard', () async {
     final client = DashboardClient(
       host: 'hermes.local',
+      useHttps: true,
       port: 9119,
       httpClientOverride: MockClient((request) async {
         expect(request.url.path, '/');
