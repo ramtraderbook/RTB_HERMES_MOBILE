@@ -1393,15 +1393,14 @@ class KokoroTtsSetup {
     final ownClient = client == null;
     final httpClient = OriginBoundHttpClient(client);
     try {
-      final response = await httpClient
-          .get(
-            Uri.parse('$baseUrl/audio/voices'),
-            headers: {
-              'Accept': 'application/json',
-              if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
-            },
-          )
-          .timeout(const Duration(seconds: 10));
+      final response = await getSameOriginRedirects(
+        httpClient,
+        Uri.parse('$baseUrl/audio/voices'),
+        headers: {
+          'Accept': 'application/json',
+          if (apiKey.isNotEmpty) 'Authorization': 'Bearer $apiKey',
+        },
+      ).timeout(const Duration(seconds: 10));
       if (response.statusCode < 200 || response.statusCode >= 300) {
         throw TtsUserException(
           TtsUserError.kokoroUnavailable,

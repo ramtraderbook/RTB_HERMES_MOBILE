@@ -3,12 +3,10 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../utils/transport_privacy.dart';
 import 'connection_manager.dart';
 import 'hermes_update_monitor.dart';
 import 'origin_bound_http_client.dart';
-
-const _statusRedirectLimit = 5;
-const _statusRedirectCodes = {301, 302, 303, 307, 308};
 
 /// Public Dashboard status. A reverse proxy may canonicalize the path on
 /// the same HTTPS origin. Follow only that redirect, without credentials,
@@ -35,29 +33,10 @@ Future<Map<String, dynamic>?> _readStatus(
   OriginBoundHttpClient client,
   Uri origin,
 ) async {
-  var current = origin;
-  for (var redirects = 0; ; redirects++) {
-    final response = await client.get(current);
-    if (response.statusCode == 200) {
-      final data = jsonDecode(response.body);
-      return data is Map<String, dynamic> ? data : null;
-    }
-    if (origin.scheme != 'https' ||
-        redirects == _statusRedirectLimit ||
-        !_statusRedirectCodes.contains(response.statusCode)) {
-      return null;
-    }
-    final location = response.headers['location']?.trim();
-    if (location == null || location.isEmpty) return null;
-    final next = current.resolve(location);
-    if (next.scheme != 'https' ||
-        next.host != origin.host ||
-        next.port != origin.port ||
-        next.userInfo.isNotEmpty) {
-      return null;
-    }
-    current = next;
-  }
+  final response = await getSameOriginRedirects(client, origin);
+  if (response.statusCode != 200) return null;
+  final data = jsonDecode(response.body);
+  return data is Map<String, dynamic> ? data : null;
 }
 
 /// Data sources that follow a server update of [connection]. They use their

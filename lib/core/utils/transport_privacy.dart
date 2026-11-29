@@ -1,4 +1,34 @@
+import 'package:http/http.dart' as http;
+
 import '../../rtb/rtb_policy.dart';
+
+/// Follow only same-origin HTTPS GET redirects, retaining caller headers.
+/// The caller applies an overall deadline to the returned future.
+Future<http.Response> getSameOriginRedirects(
+  http.Client client,
+  Uri origin, {
+  Map<String, String>? headers,
+}) async {
+  var current = origin;
+  for (var redirects = 0; ; redirects++) {
+    final response = await client.get(current, headers: headers);
+    if (origin.scheme != 'https' ||
+        redirects == 5 ||
+        !const {301, 302, 303, 307, 308}.contains(response.statusCode)) {
+      return response;
+    }
+    final location = response.headers['location']?.trim();
+    if (location == null || location.isEmpty) return response;
+    final next = current.resolve(location);
+    if (next.scheme != 'https' ||
+        next.host != origin.host ||
+        next.port != origin.port ||
+        next.userInfo.isNotEmpty) {
+      return response;
+    }
+    current = next;
+  }
+}
 
 /// Clasificación de privacidad de transporte para la URL de un servidor
 /// Hermes (gateway o dashboard), usada para avisar al usuario cuando una
