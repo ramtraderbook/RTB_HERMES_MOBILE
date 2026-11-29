@@ -28,6 +28,31 @@ class _Playback implements TtsAudioPlayback {
 }
 
 void main() {
+  test('late POST 303 cannot start an authenticated GET', () async {
+    var now = DateTime.utc(2025);
+    final requests = <http.Request>[];
+    final playback = _Playback();
+    final client = MockClient((request) async {
+      requests.add(request);
+      now = now.add(const Duration(seconds: 45));
+      return http.Response('', 303, headers: {'location': '/audio'});
+    });
+    final engine = CustomHttpTtsEngine(
+      url: 'https://voice.example/speech',
+      bodyTemplate: '{}',
+      authHeaderName: 'Authorization',
+      authSecret: 'synthetic',
+      client: client,
+      playback: playback,
+      playbackFactory: _Playback.new,
+      now: () => now,
+    );
+    addTearDown(engine.dispose);
+    await expectLater(engine.speak('Hello'), throwsA(isA<TimeoutException>()));
+    expect(requests.map((request) => request.method), ['POST']);
+    expect(playback.played, isEmpty);
+  });
+
   test('POST redirect chain stops after five hops', () async {
     final requests = <http.Request>[];
     final playback = _Playback();

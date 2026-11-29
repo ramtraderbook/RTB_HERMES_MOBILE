@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -6,6 +8,58 @@ import 'package:hermes_android/core/utils/api_error.dart';
 import 'package:hermes_android/l10n/app_localizations_en.dart';
 
 void main() {
+  for (final invalid in [-1, 6]) {
+    test('rejects redirect limit $invalid without sending', () async {
+      var sends = 0;
+      final client = MockClient((request) async {
+        sends++;
+        return http.Response('', 200);
+      });
+      addTearDown(client.close);
+      await expectLater(
+        getSameOriginRedirects(
+          client,
+          Uri.parse('https://voice.example/'),
+          maxRedirects: invalid,
+        ),
+        throwsArgumentError,
+      );
+      expect(sends, 0);
+    });
+  }
+
+  for (final expiredInitially in [true, false]) {
+    test(
+      'deadline stops ${expiredInitially ? 'first send' : 'next hop'}',
+      () async {
+        final start = DateTime.utc(2025);
+        var now = start;
+        final requests = <http.Request>[];
+        final client = MockClient((request) async {
+          requests.add(request);
+          now = start.add(const Duration(seconds: 1));
+          return http.Response('', 302, headers: {'location': '/next'});
+        });
+        addTearDown(client.close);
+        await expectLater(
+          getSameOriginRedirects(
+            client,
+            Uri.parse('https://voice.example/start'),
+            deadline: expiredInitially
+                ? start
+                : start.add(const Duration(seconds: 1)),
+            now: () => now,
+          ),
+          throwsA(isA<TimeoutException>()),
+        );
+        expect(
+          requests.map((request) => request.url.path),
+          expiredInitially ? isEmpty : ['/start'],
+        );
+      },
+    );
+  }
+
   test('redirect helper disables automatic following on every hop', () async {
     final requests = <http.Request>[];
     final client = MockClient((request) async {

@@ -1750,6 +1750,7 @@ class CustomHttpTtsEngine implements TtsEngine {
   final String base64Path;
   final String mimeType;
   final http.Client _http;
+  final DateTime Function() _now;
   TtsAudioPlayback _player;
   final TtsAudioPlaybackFactory _playbackFactory;
   final _operations = _TtsOperationGate();
@@ -1769,7 +1770,9 @@ class CustomHttpTtsEngine implements TtsEngine {
     http.Client? client,
     TtsAudioPlayback? playback,
     TtsAudioPlaybackFactory? playbackFactory,
+    DateTime Function()? now,
   }) : url = _validateUrl(url),
+       _now = now ?? DateTime.now,
        _http = OriginBoundHttpClient(client),
        _player =
            playback ?? _resolveTtsPlaybackFactory(null, playbackFactory)(),
@@ -1998,6 +2001,7 @@ class CustomHttpTtsEngine implements TtsEngine {
   }
 
   Future<({Uint8List bytes, String mimeType})> _synthesize(String text) async {
+    final deadline = _now().add(const Duration(seconds: 45));
     final request = buildRequest(
       url: url,
       bodyTemplate: bodyTemplate,
@@ -2034,11 +2038,16 @@ class CustomHttpTtsEngine implements TtsEngine {
           next.userInfo.isNotEmpty) {
         return response;
       }
+      if (!_now().isBefore(deadline)) {
+        throw TimeoutException('Synthesis deadline expired');
+      }
       return getSameOriginRedirects(
         _http,
         next,
         headers: request.headers,
         maxRedirects: 4,
+        deadline: deadline,
+        now: _now,
       );
     }
 
