@@ -30,6 +30,7 @@
   "sBackToConnection": "接続に戻る",
   "sBadAddress": "アドレスが無効です。コンピューターのアドレスを貼り付けて再試行してください。",
   "sOriginChanged": "アドレスが変わりました。アクセス情報を分けて管理するため、このHermesを新しい接続として追加してください。",
+  "setRestoredHttpRepair": "HTTPS アドレスで新しい接続を追加し、再度サインインしてから、古い接続を削除してください。",
   "sSavedAccess": "アクセスを保存しました",
   "sChatConnected": "チャット接続済み",
   "sConnectionOptions": "{name}のオプション",

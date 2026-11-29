@@ -30,6 +30,7 @@
   "sBackToConnection": "Zurück zur Verbindung",
   "sBadAddress": "Die Adresse ist ungültig; füge die Adresse des Computers ein und versuche es erneut.",
   "sOriginChanged": "Die Adresse hat sich geändert; füge diesen Hermes als neue Verbindung hinzu, um seine Zugangsdaten getrennt zu halten.",
+  "setRestoredHttpRepair": "Füge eine neue Verbindung mit der HTTPS-Adresse hinzu, melde dich erneut an und entferne dann die alte Verbindung.",
   "sSavedAccess": "Zugang gespeichert",
   "sChatConnected": "Chat verbunden",
   "sConnectionOptions": "Optionen für {name}",

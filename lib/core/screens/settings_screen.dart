@@ -1694,9 +1694,19 @@ class _ActiveModelTile extends StatefulWidget {
   State<_ActiveModelTile> createState() => _ActiveModelTileState();
 }
 
+String _restoredHttpGuidance(Strings strings, String url) {
+  final publicBlocked =
+      TransportPrivacy.classify(url) == TransportPrivacyClass.publicCleartext;
+  return '${publicBlocked ? strings.transportPublicBlocked : strings.rtbPrivateHttpRefused} ${strings.setRestoredHttpRepair}';
+}
+
 class _ActiveModelTileState extends State<_ActiveModelTile>
     with ActiveProfileFollower<_ActiveModelTile> {
-  late final DashboardClient _client;
+  DashboardClient? _cachedClient;
+  DashboardClient get _client =>
+      _cachedClient ??= DashboardClient.lazy(widget.connection);
+  bool get _transportBlocked =>
+      !TransportPrivacy.isRtbAllowed(widget.connection.effectiveDashboardUrl);
   // null = pending or failed; empty = confirmed absence of configuration.
   String? _model;
   bool _modelLoadFailed = false;
@@ -1705,7 +1715,6 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
   @override
   void initState() {
     super.initState();
-    _client = DashboardClient.lazy(widget.connection);
     followActiveProfile(widget.profileScope);
     _load();
   }
@@ -1721,7 +1730,7 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
 
   @override
   void dispose() {
-    _client.close();
+    _cachedClient?.close();
     super.dispose();
   }
 
@@ -1730,7 +1739,7 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
   /// info/auxiliary reads together and prefers info, including empty info.
   /// This single tile can publish valid config while the live probe is pending.
   Future<void> _load() async {
-    if (!mounted) return;
+    if (!mounted || _transportBlocked) return;
     // Returning from Models can reload the same profile without changing its
     // epoch. Only the newest load owns publication from either source.
     final generation = ++_loadGeneration;
@@ -1786,20 +1795,28 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
     return HermesNavRow(
       icon: HIcons.smart_toy_outlined,
       title: Strings.of(context).setActiveModelLabel,
-      subtitle: _modelLoadFailed
+      subtitle: _transportBlocked
+          ? _restoredHttpGuidance(
+              Strings.of(context),
+              widget.connection.effectiveDashboardUrl,
+            )
+          : _modelLoadFailed
           ? Strings.of(context).mdlLoadError
           : _model == ''
           ? Strings.of(context).mdlNoActiveModelTitle
           : _model,
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ModelsScreen(
-            connection: widget.connection,
-            profileScope: widget.profileScope,
+      onTap: () {
+        if (_transportBlocked) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ModelsScreen(
+              connection: widget.connection,
+              profileScope: widget.profileScope,
+            ),
           ),
-        ),
-      ).then((_) => _load()),
+        ).then((_) => _load());
+      },
     );
   }
 }
@@ -3163,14 +3180,9 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
       final dashboardUrl = _connection.effectiveDashboardUrl;
       final policyBlocked =
           e is ArgumentError && !TransportPrivacy.isRtbAllowed(dashboardUrl);
-      final publicBlocked =
-          policyBlocked &&
-          TransportPrivacy.classify(dashboardUrl) ==
-              TransportPrivacyClass.publicCleartext;
-      final privateBlocked = policyBlocked && !publicBlocked;
       setState(() {
-        _error = publicBlocked || privateBlocked
-            ? '${publicBlocked ? strings.transportPublicBlocked : strings.rtbPrivateHttpRefused} ${strings.sOriginChanged}'
+        _error = policyBlocked
+            ? _restoredHttpGuidance(strings, dashboardUrl)
             : s.contains('401')
             ? Strings.of(context).setDashTokenNote
             : s.contains('SocketException') || s.contains('timed out')

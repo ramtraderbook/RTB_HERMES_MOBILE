@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -11,12 +13,17 @@ import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
-  for (final address in [
-    'http://192.168.1.10:9119',
-    'http://example.com:9119',
-    'https://example.com:9119',
+  const repair =
+      'Add a new connection with the HTTPS address, sign in again, then remove the old one.';
+  for (final scenario in [
+    ('http://192.168.1.10:9119', 'private', 500),
+    ('http://example.com:9119', 'public', 500),
+    ('https://example.com:9119', 'unauthorized', 401),
+    ('https://example.com:9119', 'unreachable', 0),
+    ('https://example.com:9119', 'server error', 500),
+    ('http://example.com:9119', 'chat', 500),
   ]) {
-    testWidgets('status guidance for $address', (tester) async {
+    testWidgets('status guidance ${scenario.$2}', (tester) async {
       SharedPreferences.setMockInitialValues({});
       final secure = <String, String>{};
       TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
@@ -42,7 +49,7 @@ void main() {
         port: 8642,
         apiKey: 'synthetic',
         dashboardAuthMode: AuthMode.sessionToken,
-        dashboardUrl: address,
+        dashboardUrl: scenario.$1,
       );
       await manager.upsertConnection(connection);
       await manager.setDashboardSecrets(
@@ -56,7 +63,8 @@ void main() {
       final requests = <http.Request>[];
       final client = MockClient((request) async {
         requests.add(request);
-        return http.Response('{}', 500);
+        if (scenario.$3 == 0) throw const SocketException('synthetic');
+        return http.Response('{}', scenario.$3);
       });
       await http.runWithClient(() async {
         await tester.pumpWidget(
@@ -70,20 +78,36 @@ void main() {
         );
         await tester.pumpAndSettle();
         final s = Strings.of(tester.element(find.byType(SettingsScreen)));
+        final section = scenario.$2 == 'chat'
+            ? SettingsSection.chat
+            : SettingsSection.system;
         await tester.tap(
-          find.byKey(
-            ValueKey('settings-category-${SettingsSection.system.name}'),
-          ),
+          find.byKey(ValueKey('settings-category-${section.name}')),
         );
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 100));
-        if (address.startsWith('http:')) {
-          expect(find.textContaining('HTTPS'), findsWidgets);
-          expect(find.textContaining(s.sOriginChanged), findsOneWidget);
-          expect(find.text(s.setStatusCheckError), findsNothing);
+        if (scenario.$2 == 'public' || scenario.$2 == 'private') {
+          final expected = scenario.$2 == 'public'
+              ? s.transportPublicBlocked
+              : s.rtbPrivateHttpRefused;
+          final other = scenario.$2 == 'public'
+              ? s.rtbPrivateHttpRefused
+              : s.transportPublicBlocked;
+          expect(find.text('$expected $repair'), findsOneWidget);
+          expect(find.textContaining(other), findsNothing);
+          expect(find.textContaining(s.sOriginChanged), findsNothing);
+          expect(requests, isEmpty);
+        } else if (scenario.$2 == 'chat') {
+          expect(tester.takeException(), isNull);
+          expect(find.textContaining(s.transportPublicBlocked), findsOneWidget);
           expect(requests, isEmpty);
         } else {
-          expect(find.text(s.setStatusCheckError), findsOneWidget);
+          final expected = switch (scenario.$2) {
+            'unauthorized' => s.setDashTokenNote,
+            'unreachable' => s.setServerUnreachable,
+            _ => s.setStatusCheckError,
+          };
+          expect(find.text(expected), findsOneWidget);
           expect(requests, isNotEmpty);
         }
         await tester.pumpWidget(const SizedBox.shrink());

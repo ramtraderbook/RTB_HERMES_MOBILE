@@ -30,6 +30,7 @@
   "sBackToConnection": "Voltar para a conexão",
   "sBadAddress": "O endereço não é válido; cole o endereço do computador e tente de novo.",
   "sOriginChanged": "O endereço mudou; adicione este Hermes como uma nova conexão para manter os acessos separados.",
+  "setRestoredHttpRepair": "Adicione uma nova conexão com o endereço HTTPS, entre novamente e depois remova a conexão antiga.",
   "sSavedAccess": "Acesso salvo",
   "sChatConnected": "Chat conectado",
   "sConnectionOptions": "Opções de {name}",

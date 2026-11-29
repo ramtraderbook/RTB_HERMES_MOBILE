@@ -30,6 +30,7 @@
   "sBackToConnection": "연결로 돌아가기",
   "sBadAddress": "주소가 올바르지 않습니다. 컴퓨터 주소를 붙여넣고 다시 시도해 주세요.",
   "sOriginChanged": "주소가 변경되었습니다. 접근 정보를 분리해서 유지하려면 이 Hermes를 새 연결로 추가해 주세요.",
+  "setRestoredHttpRepair": "HTTPS 주소로 새 연결을 추가하고 다시 로그인한 다음 기존 연결을 삭제하세요.",
   "sSavedAccess": "접근 정보 저장됨",
   "sChatConnected": "채팅 연결됨",
   "sConnectionOptions": "{name} 옵션",
