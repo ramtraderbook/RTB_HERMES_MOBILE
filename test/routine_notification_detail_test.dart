@@ -22,6 +22,8 @@ class FakeDashboard extends DashboardClient {
   int historyCalls = 0;
   int? finishedAt = 1010;
   int jobCount = 1;
+  Completer<void>? listingGate;
+  Completer<void>? listingEntered;
   Future<Map<String, dynamic>> Function()? runs;
   @override
   Future<Map<String, dynamic>> apiGet(
@@ -33,6 +35,10 @@ class FakeDashboard extends DashboardClient {
       return await runs!();
     }
     if (endpoint.startsWith('cron/jobs')) {
+      if (listingGate != null) {
+        if (!listingEntered!.isCompleted) listingEntered!.complete();
+        await listingGate!.future;
+      }
       return {
         'jobs': [
           for (var index = 0; index < jobCount; index++)
@@ -50,6 +56,23 @@ class FakeDashboard extends DashboardClient {
       };
     }
     return {'sessions': []};
+  }
+}
+
+class ManualTimer implements Timer {
+  ManualTimer(this.callback);
+  final void Function() callback;
+  bool _active = true;
+  @override
+  bool get isActive => _active;
+  @override
+  int get tick => _active ? 0 : 1;
+  @override
+  void cancel() => _active = false;
+  void fire() {
+    if (!_active) return;
+    _active = false;
+    callback();
   }
 }
 
@@ -84,6 +107,7 @@ void main() {
   final messenger =
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
   late FakeDashboard dashboard;
+  late FakeDashboard otherDashboard;
   late SharedPreferences prefs;
   late NotificationService service;
   late BackgroundAutomationDiscovery discovery;
@@ -131,6 +155,7 @@ void main() {
     );
     prefs = await SharedPreferences.getInstance();
     dashboard = FakeDashboard();
+    otherDashboard = FakeDashboard();
     sink = Sink();
     notices = [];
     service = NotificationService(
@@ -143,7 +168,8 @@ void main() {
     service.setRichForTesting(sink);
     discovery = BackgroundAutomationDiscovery(
       dashboardClients: BackgroundDashboardClientCache(
-        create: (_) => dashboard,
+        create: (connection) =>
+            connection.id == 'test' ? dashboard : otherDashboard,
       ),
       discoveryBackoff: BackgroundDiscoveryBackoff(),
       sendToMain: (data) {
@@ -296,6 +322,14 @@ void main() {
       'batch posts once after one shared fake deadline (foreground=$foreground)',
       () async {
         await prefs.setBool(BackgroundListener.uiForegroundKey, foreground);
+        final second = SavedConnection(
+          id: 'second',
+          label: 'Second',
+          host: '127.0.0.1',
+          port: 8642,
+          apiKey: 'test',
+          dashboardUrl: 'http://127.0.0.1:9119',
+        );
         dashboard.jobCount = 3;
         final started = Completer<void>();
         final results = List.generate(
@@ -307,14 +341,23 @@ void main() {
           if (dashboard.historyCalls == 3) started.complete();
           return results[index].future;
         };
-        void Function()? deadline;
+        final deadlines = <void Function()>[];
         await runZoned(
           () async {
-            await discovery.discoverCronRuns(service, prefs, [connection]);
+            await discovery.discoverCronRuns(service, prefs, [
+              connection,
+              second,
+            ]);
             dashboard.status = 'failed';
+            otherDashboard.listingGate = Completer<void>();
+            otherDashboard.listingEntered = Completer<void>();
             final tick = discovery.discoverCronRuns(service, prefs, [
               connection,
+              second,
             ]);
+            await otherDashboard.listingEntered!.future.timeout(
+              const Duration(seconds: 5),
+            );
             await started.future.timeout(const Duration(seconds: 5));
             expect(sink.posts, isEmpty);
             expect(notices, isEmpty);
@@ -322,14 +365,25 @@ void main() {
               'runs': [rowAt(1005, 'first')],
             });
             await Future<void>.delayed(Duration.zero);
-            expect(deadline, isNotNull);
-            deadline!();
-            await tick;
+            expect(deadlines, hasLength(3));
+            for (final deadline in deadlines) {
+              deadline();
+            }
+            for (
+              var i = 0;
+              i < 100 && (foreground ? notices.length : sink.posts.length) < 3;
+              i++
+            ) {
+              await Future<void>.delayed(const Duration(milliseconds: 10));
+            }
             final shown = foreground
                 ? notices.map((n) => n.body).toList()
                 : sink.posts.map((p) => p['text'].toString()).toList();
             expect(shown, hasLength(3));
             expect(shown.where((text) => text.contains('first')), hasLength(1));
+            expect(otherDashboard.listingGate!.isCompleted, isFalse);
+            otherDashboard.listingGate!.complete();
+            await tick;
             results[1].complete({
               'runs': [rowAt(1005, 'late')],
             });
@@ -342,8 +396,9 @@ void main() {
           zoneSpecification: ZoneSpecification(
             createTimer: (self, parent, zone, duration, callback) {
               if (duration == const Duration(seconds: 2)) {
-                deadline = () => zone.run(callback);
-                return parent.createTimer(zone, const Duration(days: 1), () {});
+                final timer = ManualTimer(() => zone.run(callback));
+                deadlines.add(timer.fire);
+                return timer;
               }
               return parent.createTimer(zone, duration, callback);
             },
@@ -384,6 +439,34 @@ void main() {
       expect(notices.single.body, isNot(contains('private result')));
       expect(dashboard.historyCalls, 0);
       expect(sink.posts, isEmpty);
+    });
+  }
+  for (final key in [
+    'notif_routine_details',
+    'notif_hide_sensitive_content',
+    'app_lock_enabled',
+  ]) {
+    test('foreground insertion rechecks $key', () async {
+      await prefs.setBool(BackgroundListener.uiForegroundKey, true);
+      dashboard.runs = () async => {
+        'runs': [rowAt(1005, 'private result')],
+      };
+      await discovery.discoverCronRuns(service, prefs, [connection]);
+      final gate = Completer<void>();
+      final entered = Completer<void>();
+      service.beforeForegroundDiscoveryForTest = () {
+        entered.complete();
+        return gate.future;
+      };
+      dashboard.status = 'failed';
+      final tick = discovery.discoverCronRuns(service, prefs, [connection]);
+      await entered.future.timeout(const Duration(seconds: 3));
+      await prefs.setBool(key, key != 'notif_routine_details');
+      gate.complete();
+      await tick;
+      expect(notices, hasLength(1));
+      expect(notices.single.title, 'Nueva actividad en Hermes');
+      expect(notices.single.body, 'Toca para verla');
     });
   }
   test('multiline result is flattened and bounded', () async {

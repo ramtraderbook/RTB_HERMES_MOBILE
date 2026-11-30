@@ -1069,6 +1069,9 @@ class NotificationService
     );
   }
 
+  @visibleForTesting
+  Future<void> Function()? beforeForegroundDiscoveryForTest;
+
   Future<bool> deliverDiscoveryBatch({
     required String scopeKey,
     required String connId,
@@ -1159,6 +1162,8 @@ class NotificationService
     }
 
     try {
+      final gate = beforeForegroundDiscoveryForTest;
+      if (suppressByPolicy && events.isNotEmpty && gate != null) await gate();
       return await _delivery.ingestDiscovery(
         scopeKey: scopeKey,
         suppressByPolicy: suppressByPolicy,

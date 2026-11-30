@@ -2106,14 +2106,7 @@ class BackgroundAutomationDiscovery {
     final ids = {for (final connection in targets) connection.id};
     _cronChanges.retain(ids);
     _cronSeen.removeWhere((id, _) => !ids.contains(id));
-    final deferred =
-        <
-          ({
-            String connId,
-            Future<String?> Function() fetch,
-            Future<void> Function(String?) deliver,
-          })
-        >[];
+    final pendingDeliveries = <Future<void>>[];
     for (final connection in targets) {
       if (!_discoveryBackoff.allowsBackgroundAttempt(
         connection.id,
@@ -2388,6 +2381,7 @@ class BackgroundAutomationDiscovery {
                 'fg=$uiForeground baseline=${initialBaseline[group] ?? true}',
           );
           Future<void> deliver(String? result) async {
+            Future<void>? forwarding;
             final details = notif.showRoutineDetails;
             final event = DurableDiscoveryNotification(
               identity: identity,
@@ -2422,9 +2416,32 @@ class BackgroundAutomationDiscovery {
               suppressByPolicy: uiForeground && !notif.evenInForeground,
               suppressEventsWhenVersionUnchanged: true,
               suppressInitialEvents: initialBaseline[group] ?? true,
-              onForegroundSuppressed: (events) =>
-                  _forwardForegroundNotices(connection.id, events),
+              onForegroundSuppressed: (events) {
+                forwarding = () async {
+                  final detailsAllowed = await prefs.reload().then(
+                    (_) => notif.showRoutineDetails,
+                    onError: (_) => false,
+                  );
+                  _forwardForegroundNotices(
+                    connection.id,
+                    detailsAllowed
+                        ? events
+                        : [
+                            DurableDiscoveryNotification(
+                              identity: event.identity,
+                              destinationKind: event.destinationKind,
+                              kind: event.kind,
+                              title: t.privateTitle,
+                              body: t.privateBody,
+                              sessionId: event.sessionId,
+                              jobId: event.jobId,
+                            ),
+                          ],
+                  );
+                }();
+              },
             );
+            await forwarding;
           }
 
           if (jobAllowed &&
@@ -2433,19 +2450,26 @@ class BackgroundAutomationDiscovery {
               execution.finishedAt != null &&
               !(initialBaseline[group] ?? true) &&
               !await notif.hasDiscoveryEvent(identity)) {
-            deferred.add((
-              connId: connection.id,
-              fetch: () => notif.showRoutineDetails
-                  ? CronRunsClient.executionPreview(
-                      apiGet: dashboard.apiGet,
-                      jobId: execution.jobId,
-                      profile: normalizedProfile,
-                      claimedAt: execution.claimedAt,
-                      finishedAt: execution.finishedAt,
-                    )
-                  : Future<String?>.value(null),
-              deliver: deliver,
-            ));
+            final read = notif.showRoutineDetails
+                ? CronRunsClient.executionPreview(
+                    apiGet: dashboard.apiGet,
+                    jobId: execution.jobId,
+                    profile: normalizedProfile,
+                    claimedAt: execution.claimedAt,
+                    finishedAt: execution.finishedAt,
+                  )
+                : Future<String?>.value(null);
+            pendingDeliveries.add(() async {
+              try {
+                final result = await read.timeout(
+                  const Duration(seconds: 2),
+                  onTimeout: () => null,
+                );
+                await deliver(result);
+              } catch (_) {
+                _cronChanges.readFailed(connection.id);
+              }
+            }());
           } else {
             await deliver(null);
           }
@@ -2460,31 +2484,7 @@ class BackgroundAutomationDiscovery {
         }
       }
     }
-    if (deferred.isNotEmpty) {
-      final results = List<String?>.filled(deferred.length, null);
-      var open = true;
-      final timeout = Completer<void>();
-      final timer = Timer(const Duration(seconds: 2), () {
-        open = false;
-        timeout.complete();
-      });
-      final reads = [
-        for (var i = 0; i < deferred.length; i++)
-          deferred[i].fetch().then((result) {
-            if (open) results[i] = result;
-          }),
-      ];
-      await Future.any([Future.wait(reads), timeout.future]);
-      open = false;
-      timer.cancel();
-      for (var i = 0; i < deferred.length; i++) {
-        try {
-          await deferred[i].deliver(results[i]);
-        } catch (_) {
-          _cronChanges.readFailed(deferred[i].connId);
-        }
-      }
-    }
+    await Future.wait(pendingDeliveries);
     return true;
   }
 
