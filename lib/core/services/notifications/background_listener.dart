@@ -2106,6 +2106,14 @@ class BackgroundAutomationDiscovery {
     final ids = {for (final connection in targets) connection.id};
     _cronChanges.retain(ids);
     _cronSeen.removeWhere((id, _) => !ids.contains(id));
+    final deferred =
+        <
+          ({
+            String connId,
+            Future<String?> Function() fetch,
+            Future<void> Function(String?) deliver,
+          })
+        >[];
     for (final connection in targets) {
       if (!_discoveryBackoff.allowsBackgroundAttempt(
         connection.id,
@@ -2379,98 +2387,68 @@ class BackgroundAutomationDiscovery {
                 'cron job=${execution.jobId} policyAllows=$jobAllowed '
                 'fg=$uiForeground baseline=${initialBaseline[group] ?? true}',
           );
-          final event = DurableDiscoveryNotification(
-            identity: identity,
-            destinationKind: 'cron_terminal',
-            kind: NotificationKind.run,
-            title: execution.ok ? t.cronCompleted : t.cronFailed,
-            body: NotificationService.compactAutomationPreview(
-              preview,
-              fallback: chatTitle,
-            ),
-            sessionId: destination?.sessionId,
-            jobId: destination == null ? execution.jobId : null,
-            subText: NotificationService.compactSessionLabel(chatTitle),
-            rich: NotificationService.cronRichSpec(
-              t: t,
-              title: notif.showRoutineDetails ? execution.title : chatTitle,
-              ok: execution.ok,
-              jobId: execution.jobId,
-              profile: normalizedProfile,
-              preview: notif.showRoutineDetails ? null : preview,
-            ),
-          );
-          var inserted = false;
-          var foregroundForwarded = false;
-          final suppressed = await notif.deliverDiscoveryBatch(
-            scopeKey: cursor.scopeKey,
-            connId: connection.id,
-            profile: normalizedProfile,
-            sourceKind: 'cron',
-            objectId: cursor.objectId,
-            lastState: 'snapshot',
-            sourceVersion: version,
-            events: <DurableDiscoveryNotification>[if (jobAllowed) event],
-            onInserted: () => inserted = true,
-            suppressByPolicy: uiForeground && !notif.evenInForeground,
-            suppressEventsWhenVersionUnchanged: true,
-            suppressInitialEvents: initialBaseline[group] ?? true,
-            onForegroundSuppressed: (events) {
-              foregroundForwarded = events.isNotEmpty;
-              _forwardForegroundNotices(connection.id, events);
-            },
-          );
-          if ((inserted || foregroundForwarded) &&
-              jobAllowed &&
-              notif.showRoutineDetails) {
-            unawaited(() async {
-              final result = await CronRunsClient.executionPreview(
-                apiGet: dashboard.apiGet,
+          Future<void> deliver(String? result) async {
+            final details = notif.showRoutineDetails;
+            final event = DurableDiscoveryNotification(
+              identity: identity,
+              destinationKind: 'cron_terminal',
+              kind: NotificationKind.run,
+              title: execution.ok ? t.cronCompleted : t.cronFailed,
+              body: NotificationService.compactAutomationPreview(
+                details ? result : preview,
+                fallback: chatTitle,
+              ),
+              sessionId: destination?.sessionId,
+              jobId: destination == null ? execution.jobId : null,
+              subText: NotificationService.compactSessionLabel(chatTitle),
+              rich: NotificationService.cronRichSpec(
+                t: t,
+                title: details ? execution.title : chatTitle,
+                ok: execution.ok,
                 jobId: execution.jobId,
                 profile: normalizedProfile,
-                claimedAt: execution.claimedAt,
-                finishedAt: execution.finishedAt,
-              );
-              if (result == null || !notif.showRoutineDetails) return;
-              if (foregroundForwarded) {
-                if (prefs.getBool(BackgroundListener.uiForegroundKey) != true) {
-                  return;
-                }
-                _forwardForegroundNotices(connection.id, [
-                  DurableDiscoveryNotification(
-                    identity: event.identity,
-                    destinationKind: event.destinationKind,
-                    kind: event.kind,
-                    title: event.title,
-                    body: NotificationService.compactAutomationPreview(
-                      result,
-                      fallback: chatTitle,
-                    ),
-                    sessionId: event.sessionId,
-                    jobId: event.jobId,
-                  ),
-                ]);
-                return;
-              }
-              try {
-                await notif.updateRoutinePreview(
-                  event,
-                  NotificationService.cronRichSpec(
-                    t: t,
-                    title: execution.title,
-                    ok: execution.ok,
-                    jobId: execution.jobId,
-                    profile: normalizedProfile,
-                    preview: result,
-                    quiet: true,
-                  ),
-                );
-              } catch (_) {}
-            }());
+                preview: details ? result : preview,
+              ),
+            );
+            await notif.deliverDiscoveryBatch(
+              scopeKey: cursor.scopeKey,
+              connId: connection.id,
+              profile: normalizedProfile,
+              sourceKind: 'cron',
+              objectId: cursor.objectId,
+              lastState: 'snapshot',
+              sourceVersion: version,
+              events: <DurableDiscoveryNotification>[if (jobAllowed) event],
+              suppressByPolicy: uiForeground && !notif.evenInForeground,
+              suppressEventsWhenVersionUnchanged: true,
+              suppressInitialEvents: initialBaseline[group] ?? true,
+              onForegroundSuppressed: (events) =>
+                  _forwardForegroundNotices(connection.id, events),
+            );
           }
-          notifTrace(
-            () => 'cron job=${execution.jobId} suppressed=$suppressed',
-          );
+
+          if (jobAllowed &&
+              notif.showRoutineDetails &&
+              execution.claimedAt != null &&
+              execution.finishedAt != null &&
+              !(initialBaseline[group] ?? true) &&
+              !await notif.hasDiscoveryEvent(identity)) {
+            deferred.add((
+              connId: connection.id,
+              fetch: () => notif.showRoutineDetails
+                  ? CronRunsClient.executionPreview(
+                      apiGet: dashboard.apiGet,
+                      jobId: execution.jobId,
+                      profile: normalizedProfile,
+                      claimedAt: execution.claimedAt,
+                      finishedAt: execution.finishedAt,
+                    )
+                  : Future<String?>.value(null),
+              deliver: deliver,
+            ));
+          } else {
+            await deliver(null);
+          }
         }
       } catch (error) {
         _cronChanges.readFailed(connection.id);
@@ -2479,6 +2457,31 @@ class BackgroundAutomationDiscovery {
           debugPrint(
             '[hermes-notif] cron processing falló (${error.runtimeType})',
           );
+        }
+      }
+    }
+    if (deferred.isNotEmpty) {
+      final results = List<String?>.filled(deferred.length, null);
+      var open = true;
+      final timeout = Completer<void>();
+      final timer = Timer(const Duration(seconds: 2), () {
+        open = false;
+        timeout.complete();
+      });
+      final reads = [
+        for (var i = 0; i < deferred.length; i++)
+          deferred[i].fetch().then((result) {
+            if (open) results[i] = result;
+          }),
+      ];
+      await Future.any([Future.wait(reads), timeout.future]);
+      open = false;
+      timer.cancel();
+      for (var i = 0; i < deferred.length; i++) {
+        try {
+          await deferred[i].deliver(results[i]);
+        } catch (_) {
+          _cronChanges.readFailed(deferred[i].connId);
         }
       }
     }

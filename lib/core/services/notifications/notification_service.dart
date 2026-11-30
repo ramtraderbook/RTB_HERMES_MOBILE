@@ -1088,7 +1088,6 @@ class NotificationService
     /// foreground), so the caller can surface an in-app notice instead.
     void Function(List<DurableDiscoveryNotification> events)?
     onForegroundSuppressed,
-    void Function()? onInserted,
   }) async {
     final displayKeys = <String>{};
     final eventsByKey = <String, DurableDiscoveryNotification>{};
@@ -1174,7 +1173,6 @@ class NotificationService
         suppressInitialEvents: suppressInitialEvents,
         onInserted: (keys, initialSuppressed) {
           if (initialSuppressed || keys.isEmpty) return;
-          if (!suppressByPolicy) onInserted?.call();
           if (suppressByPolicy && onForegroundSuppressed != null) {
             final fresh = <DurableDiscoveryNotification>[
               for (final key in keys) ?eventsByKey[key],
@@ -1190,46 +1188,9 @@ class NotificationService
     }
   }
 
-  Future<void> updateRoutinePreview(
-    DurableDiscoveryNotification event,
-    RichCardSpec rich,
-  ) async {
-    final record = await _delivery.store.eventByKey(event.identity.eventKey);
-    if (record == null ||
-        record.status != DeliveryStatus.presented ||
-        record.presentationSurface != 'alert' ||
-        !showRoutineDetails) {
-      return;
-    }
-    final android = _plugin
-        .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin
-        >();
-    try {
-      final active = await android?.getActiveNotifications();
-      if (active == null ||
-          !active.any(
-            (n) => n.id == record.androidId && n.tag == record.androidTag,
-          )) {
-        return;
-      }
-    } catch (_) {
-      return;
-    }
-    if (!showRoutineDetails) return;
-    _pendingDisplays[event.identity.eventKey] = _DurableDisplay(
-      kind: event.kind,
-      title: event.title,
-      body: event.body,
-      subText: event.subText,
-      rich: rich,
-      neutralAvatar: true,
-    );
-    try {
-      await show(record);
-    } finally {
-      _pendingDisplays.remove(event.identity.eventKey);
-    }
+  Future<bool> hasDiscoveryEvent(NotificationEventIdentity identity) async {
+    await _delivery.store.open();
+    return await _delivery.store.eventByKey(identity.eventKey) != null;
   }
 
   // ── Ajustes (persistidos) ───────────────────────────────────────────────
@@ -2421,7 +2382,6 @@ class NotificationService
     required String jobId,
     String? profile,
     String? preview,
-    bool quiet = false,
   }) {
     final job = compactSessionLabel(title);
     final id = jobId.trim().isEmpty ? null : jobId.trim();
@@ -2435,7 +2395,6 @@ class NotificationService
     return ok
         ? RichCardSpec(
             line: line,
-            quiet: quiet,
             state: BotFaceBitmapState.done,
             openLabel: t.actViewResult,
             conversationTitle: job.isEmpty ? null : job,
@@ -2446,7 +2405,6 @@ class NotificationService
           )
         : RichCardSpec(
             line: line,
-            quiet: quiet,
             state: BotFaceBitmapState.failed,
             retryJobId: id,
             retryProfile: profile == 'default' ? null : profile,
@@ -3891,16 +3849,15 @@ class NotificationService
         rich?.state == BotFaceBitmapState.failed ||
         rich?.state == BotFaceBitmapState.needsYou;
     final silenced =
-        (effectiveRoutineDetail && rich?.quiet == true) ||
-        (!mustAlert &&
-            QuietPolicy(_prefs).isQuiet(
-              profile:
-                  rich?.muteProfile ??
-                  rich?.retryProfile ??
-                  rich?.faceProfile ??
-                  quietProfile,
-              now: DateTime.now(),
-            ));
+        !mustAlert &&
+        QuietPolicy(_prefs).isQuiet(
+          profile:
+              rich?.muteProfile ??
+              rich?.retryProfile ??
+              rich?.faceProfile ??
+              quietProfile,
+          now: DateTime.now(),
+        );
     final details = AndroidNotificationDetails(
       ch.id,
       ch.name,
