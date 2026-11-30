@@ -65,8 +65,8 @@ class CronRunsClient {
             id is String &&
             id.isNotEmpty &&
             time is num &&
-            time >= claimedAt - 2 &&
-            time <= finishedAt + 5) {
+            time >= claimedAt &&
+            time <= finishedAt) {
           matches[id] = row;
         }
       }

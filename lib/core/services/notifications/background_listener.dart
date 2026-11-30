@@ -2379,18 +2379,28 @@ class BackgroundAutomationDiscovery {
                 'cron job=${execution.jobId} policyAllows=$jobAllowed '
                 'fg=$uiForeground baseline=${initialBaseline[group] ?? true}',
           );
-          String? routinePreview;
-          if (jobAllowed && notif.showRoutineDetails) {
-            routinePreview = await CronRunsClient.executionPreview(
-              apiGet: dashboard.apiGet,
+          final event = DurableDiscoveryNotification(
+            identity: identity,
+            destinationKind: 'cron_terminal',
+            kind: NotificationKind.run,
+            title: execution.ok ? t.cronCompleted : t.cronFailed,
+            body: NotificationService.compactAutomationPreview(
+              preview,
+              fallback: chatTitle,
+            ),
+            sessionId: destination?.sessionId,
+            jobId: destination == null ? execution.jobId : null,
+            subText: NotificationService.compactSessionLabel(chatTitle),
+            rich: NotificationService.cronRichSpec(
+              t: t,
+              title: notif.showRoutineDetails ? execution.title : chatTitle,
+              ok: execution.ok,
               jobId: execution.jobId,
               profile: normalizedProfile,
-              claimedAt: execution.claimedAt,
-              finishedAt:
-                  execution.finishedAt ??
-                  DateTime.now().millisecondsSinceEpoch / 1000,
-            );
-          }
+              preview: notif.showRoutineDetails ? null : preview,
+            ),
+          );
+          var inserted = false;
           final suppressed = await notif.deliverDiscoveryBatch(
             scopeKey: cursor.scopeKey,
             connId: connection.id,
@@ -2399,40 +2409,41 @@ class BackgroundAutomationDiscovery {
             objectId: cursor.objectId,
             lastState: 'snapshot',
             sourceVersion: version,
-            events: <DurableDiscoveryNotification>[
-              if (jobAllowed)
-                DurableDiscoveryNotification(
-                  identity: identity,
-                  destinationKind: 'cron_terminal',
-                  kind: NotificationKind.run,
-                  title: execution.ok ? t.cronCompleted : t.cronFailed,
-                  body: NotificationService.compactAutomationPreview(
-                    preview,
-                    fallback: chatTitle,
-                  ),
-                  sessionId: destination?.sessionId,
-                  jobId: destination == null ? execution.jobId : null,
-                  subText: NotificationService.compactSessionLabel(chatTitle),
-                  rich: NotificationService.cronRichSpec(
-                    t: t,
-                    title: notif.showRoutineDetails
-                        ? execution.title
-                        : chatTitle,
-                    ok: execution.ok,
-                    jobId: execution.jobId,
-                    profile: normalizedProfile,
-                    preview: notif.showRoutineDetails
-                        ? routinePreview
-                        : preview,
-                  ),
-                ),
-            ],
+            events: <DurableDiscoveryNotification>[if (jobAllowed) event],
+            onInserted: () => inserted = true,
             suppressByPolicy: uiForeground && !notif.evenInForeground,
             suppressEventsWhenVersionUnchanged: true,
             suppressInitialEvents: initialBaseline[group] ?? true,
             onForegroundSuppressed: (events) =>
                 _forwardForegroundNotices(connection.id, events),
           );
+          if (inserted && jobAllowed && notif.showRoutineDetails) {
+            unawaited(() async {
+              final result = await CronRunsClient.executionPreview(
+                apiGet: dashboard.apiGet,
+                jobId: execution.jobId,
+                profile: normalizedProfile,
+                claimedAt: execution.claimedAt,
+                finishedAt:
+                    execution.finishedAt ??
+                    DateTime.now().millisecondsSinceEpoch / 1000,
+              );
+              if (result == null || !notif.showRoutineDetails) return;
+              try {
+                await notif.updateRoutinePreview(
+                  event,
+                  NotificationService.cronRichSpec(
+                    t: t,
+                    title: execution.title,
+                    ok: execution.ok,
+                    jobId: execution.jobId,
+                    profile: normalizedProfile,
+                    preview: result,
+                  ),
+                );
+              } catch (_) {}
+            }());
+          }
           notifTrace(
             () => 'cron job=${execution.jobId} suppressed=$suppressed',
           );

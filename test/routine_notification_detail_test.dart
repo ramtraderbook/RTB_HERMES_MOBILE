@@ -50,9 +50,11 @@ class FakeDashboard extends DashboardClient {
 
 class Sink implements RichNotificationSink {
   final posts = <Map<String, Object?>>[];
+  final updated = Completer<void>();
   @override
   Future<bool> postConversation(Map<String, Object?> args) async {
     posts.add(args);
+    if (posts.length == 2 && !updated.isCompleted) updated.complete();
     return true;
   }
 
@@ -101,6 +103,7 @@ void main() {
       'app_locale': 'es',
       'notif_perm_requested': true,
       'notif_background_listen': true,
+      'notif_hide_sensitive_content': false,
     });
     messenger.setMockMethodCallHandler(
       channel,
@@ -139,12 +142,17 @@ void main() {
       NotificationService.setAutomationNotificationsEnabledForTest(false);
     });
   });
-  Future<Map<String, Object?>> notify({String status = 'failed'}) async {
+  Future<Map<String, Object?>> notify({
+    String status = 'failed',
+    bool expectUpdate = false,
+  }) async {
     await discovery.discoverCronRuns(service, prefs, [connection]);
     dashboard.status = status;
     await discovery.discoverCronRuns(service, prefs, [connection]);
-    expect(sink.posts, hasLength(1));
-    return sink.posts.single;
+    if (expectUpdate) {
+      await sink.updated.future.timeout(const Duration(seconds: 2));
+    }
+    return sink.posts.last;
   }
 
   test('default shows private routine detail and generic public', () async {
@@ -159,15 +167,19 @@ void main() {
         },
       ],
     };
-    final row = await notify();
+    final row = await notify(expectUpdate: true);
     expect(row['title'], 'RTB-FLOW data');
     expect(row['text'], 'Falló · First Second');
     expect(row['publicTitle'], 'Tareas programadas');
     expect(row['publicText'], 'Nueva actividad');
   });
-  for (final key in ['notif_routine_details', 'app_lock_enabled']) {
+  for (final key in [
+    'notif_routine_details',
+    'app_lock_enabled',
+    'notif_hide_sensitive_content',
+  ]) {
     test('$key keeps generic notification', () async {
-      await prefs.setBool(key, key == 'app_lock_enabled');
+      await prefs.setBool(key, key != 'notif_routine_details');
       service.forceHideSensitiveContent = key == 'app_lock_enabled';
       dashboard.runs = () async => throw StateError('must not fetch');
       final row = await notify();
@@ -183,9 +195,18 @@ void main() {
       final row = await notify();
       expect(row['title'], 'RTB-FLOW data');
       expect(row['text'], 'Falló');
+      if (slow) await Future<void>.delayed(const Duration(milliseconds: 3100));
+      expect(sink.posts, hasLength(1));
     });
   }
+  Map<String, Object> rowAt(int time, String preview) => {
+    'id': '$time',
+    'source': 'cron_output',
+    'ended_at': time,
+    'preview': preview,
+  };
   for (final rows in [
+    for (final time in [999, 1011]) [rowAt(time, 'wrong')],
     [
       {
         'id': 'cron_output:job:old',
@@ -210,7 +231,7 @@ void main() {
     ],
   ]) {
     test(
-      'ambiguous or unmatched history never supplies a preview (${rows.length})',
+      'ambiguous or unmatched history never supplies a preview (${rows.first['id']})',
       () async {
         dashboard.runs = () async => {'runs': rows};
         final row = await notify();
@@ -219,6 +240,29 @@ void main() {
       },
     );
   }
+  test(
+    'status is posted before history completes and updated at same address',
+    () async {
+      final pending = Completer<Map<String, dynamic>>();
+      dashboard.runs = () => pending.future;
+      await discovery.discoverCronRuns(service, prefs, [connection]);
+      dashboard.status = 'failed';
+      final tick = discovery.discoverCronRuns(service, prefs, [connection]);
+      for (var i = 0; i < 100 && sink.posts.isEmpty; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(sink.posts, hasLength(1));
+      expect(sink.posts.single['text'], 'Falló');
+      pending.complete({
+        'runs': [rowAt(1005, 'result')],
+      });
+      await tick;
+      await sink.updated.future.timeout(const Duration(seconds: 2));
+      expect(sink.posts.last['text'], 'Falló · result');
+      expect(sink.posts.last['id'], sink.posts.first['id']);
+      expect(sink.posts.last['tag'], sink.posts.first['tag']);
+    },
+  );
   test('multiline result is flattened and bounded', () async {
     dashboard.runs = () async => {
       'runs': [
@@ -231,7 +275,7 @@ void main() {
         },
       ],
     };
-    final row = await notify();
+    final row = await notify(expectUpdate: true);
     final text = row['text']! as String;
     expect(text, startsWith('Falló · hello long'));
     expect(text, isNot(contains('\n')));

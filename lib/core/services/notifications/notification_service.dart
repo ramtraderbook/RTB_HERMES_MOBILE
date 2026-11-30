@@ -1088,6 +1088,7 @@ class NotificationService
     /// foreground), so the caller can surface an in-app notice instead.
     void Function(List<DurableDiscoveryNotification> events)?
     onForegroundSuppressed,
+    void Function()? onInserted,
   }) async {
     final displayKeys = <String>{};
     final eventsByKey = <String, DurableDiscoveryNotification>{};
@@ -1171,20 +1172,47 @@ class NotificationService
             versionEventsByPreviousSnapshot ||
             suppressEventsWhenVersionUnchanged,
         suppressInitialEvents: suppressInitialEvents,
-        onInserted: onForegroundSuppressed == null || !suppressByPolicy
-            ? null
-            : (keys, initialSuppressed) {
-                if (initialSuppressed || keys.isEmpty) return;
-                final fresh = <DurableDiscoveryNotification>[
-                  for (final key in keys) ?eventsByKey[key],
-                ];
-                if (fresh.isNotEmpty) onForegroundSuppressed(fresh);
-              },
+        onInserted: (keys, initialSuppressed) {
+          if (initialSuppressed || keys.isEmpty) return;
+          if (!suppressByPolicy) onInserted?.call();
+          if (suppressByPolicy && onForegroundSuppressed != null) {
+            final fresh = <DurableDiscoveryNotification>[
+              for (final key in keys) ?eventsByKey[key],
+            ];
+            if (fresh.isNotEmpty) onForegroundSuppressed(fresh);
+          }
+        },
       );
     } finally {
       for (final key in displayKeys) {
         _pendingDisplays.remove(key);
       }
+    }
+  }
+
+  Future<void> updateRoutinePreview(
+    DurableDiscoveryNotification event,
+    RichCardSpec rich,
+  ) async {
+    final record = await _delivery.store.eventByKey(event.identity.eventKey);
+    if (record == null ||
+        record.status != DeliveryStatus.presented ||
+        record.presentationSurface != 'alert' ||
+        !showRoutineDetails) {
+      return;
+    }
+    _pendingDisplays[event.identity.eventKey] = _DurableDisplay(
+      kind: event.kind,
+      title: event.title,
+      body: event.body,
+      subText: event.subText,
+      rich: rich,
+      neutralAvatar: true,
+    );
+    try {
+      await show(record);
+    } finally {
+      _pendingDisplays.remove(event.identity.eventKey);
     }
   }
 
@@ -1261,7 +1289,7 @@ class NotificationService
       _prefs.getBool('notif_routine_details') ?? true;
   bool get showRoutineDetails =>
       routineDetailsEnabled &&
-      !forceHideSensitiveContent &&
+      !hideSensitiveContent &&
       _prefs.getBool('app_lock_enabled') != true;
   Future<void> setShowRoutineDetails(bool value) =>
       _prefs.setBool('notif_routine_details', value);

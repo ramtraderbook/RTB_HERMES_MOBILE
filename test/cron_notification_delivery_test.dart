@@ -377,7 +377,6 @@ void main() {
         'notif_perm_requested': true,
         'notif_background_listen': true,
         'notif_hide_sensitive_content': true,
-        'notif_routine_details': false,
       });
       final prefs = await SharedPreferences.getInstance();
       final service = testService(prefs)..appInForeground = false;
