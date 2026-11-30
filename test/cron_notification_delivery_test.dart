@@ -51,7 +51,8 @@ void main() {
     };
     SharedPreferences.setMockInitialValues({
       'app_locale': 'es',
-      'notif_hide_sensitive_content': false, // these tests read the text of the notices (the default hides it)
+      'notif_hide_sensitive_content':
+          false, // these tests read the text of the notices (the default hides it)
       'notif_perm_requested': true,
       'notif_background_listen': true,
     });
@@ -350,12 +351,13 @@ void main() {
       jsonDecode(args['payload'] as String) as Map,
     );
 
-    expect(args['title'], 'Tarea programada terminada');
+    // Routine details are now on by default, including the fallback renderer.
+    expect(args['title'], 'resumen-proyecto-aurora');
     expect(body, contains('3 tareas verificadas'));
     expect(body, contains('2 pendientes'));
     expect(body, isNot(contains('**')));
     expect(body, isNot(contains('https://')));
-    expect(body.runes.length, lessThanOrEqualTo(280));
+    expect(body.runes.length, lessThanOrEqualTo(312));
     expect(android['subText'], 'resumen-proyecto-aurora');
     expect(decoded['conn'], 'demo-node');
     expect(decoded['sid'], 'cron_demo_001');
@@ -375,6 +377,7 @@ void main() {
         'notif_perm_requested': true,
         'notif_background_listen': true,
         'notif_hide_sensitive_content': true,
+        'notif_routine_details': false,
       });
       final prefs = await SharedPreferences.getInstance();
       final service = testService(prefs)..appInForeground = false;

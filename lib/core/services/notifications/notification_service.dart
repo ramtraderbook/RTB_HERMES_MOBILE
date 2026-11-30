@@ -1257,6 +1257,15 @@ class NotificationService
   bool get notifyRuns => _prefs.getBool(_kRuns) ?? true;
   Future<void> setNotifyRuns(bool v) => _prefs.setBool(_kRuns, v);
 
+  bool get routineDetailsEnabled =>
+      _prefs.getBool('notif_routine_details') ?? true;
+  bool get showRoutineDetails =>
+      routineDetailsEnabled &&
+      !forceHideSensitiveContent &&
+      _prefs.getBool('app_lock_enabled') != true;
+  Future<void> setShowRoutineDetails(bool value) =>
+      _prefs.setBool('notif_routine_details', value);
+
   CronNoticeMode get cronNoticeMode => CronNoticePolicy.read(_prefs);
   Future<void> setCronNoticeMode(CronNoticeMode mode) =>
       _prefs.setString(CronNoticePolicy.preferenceKey, mode.name);
@@ -2373,9 +2382,9 @@ class NotificationService
     final id = jobId.trim().isEmpty ? null : jobId.trim();
     final owner = profile?.trim().isNotEmpty == true ? profile!.trim() : null;
     // The state, then what the run said first (never the job's name again).
-    final said = firstLinePlain(preview, max: 140);
+    final said = plainNotificationText(preview, max: 300);
     final line = [
-      t.cronHead(ok),
+      t.message(ok ? 'routineStatusCompleted' : 'routineStatusFailed'),
       if (said.isNotEmpty && said != job) said,
     ].join(' · ');
     return ok
@@ -3401,8 +3410,13 @@ class NotificationService
           payload: durablePayload,
         );
     final routine = display.botRoutine;
+    final routineDetail =
+        event.destinationKind == 'cron_terminal' &&
+        display.rich != null &&
+        showRoutineDetails;
     final routineSession = display.targetSessionId ?? event.sessionId;
     if (routine != null &&
+        !routineDetail &&
         routineSession != null &&
         routineSession.isNotEmpty &&
         _richEligible(routineSession)) {
@@ -3430,6 +3444,9 @@ class NotificationService
       targetSessionId: display.targetSessionId ?? event.sessionId,
       subText: display.subText,
       actions: display.actions,
+      routineDetail: routineDetail,
+      routineGeneric:
+          event.destinationKind == 'cron_terminal' && !routineDetail,
     );
     return switch (outcome) {
       _ShowOutcome.alertShown => DeliveryPresentation.alert,
@@ -3499,6 +3516,7 @@ class NotificationService
     required bool redact,
     required String? payload,
     required RichCardSpec spec,
+    bool routineDetail = false,
   }) async {
     final open = _decodePayload(payload);
     final connId = open?.connId;
@@ -3548,6 +3566,7 @@ class NotificationService
                 (spec.state == BotFaceBitmapState.failed ||
                     spec.state == BotFaceBitmapState.needsYou),
             hideSensitive: redact,
+            genericPublic: routineDetail,
             // Only the Bot that owns it: a neutral row needs no picture.
             largeIconPath: owned ? await _richFace(connId, spec) : null,
           ),
@@ -3616,6 +3635,8 @@ class NotificationService
     RichCardSpec? rich,
     _ChatReadScope? readScope,
     bool failure = false,
+    bool routineDetail = false,
+    bool routineGeneric = false,
   }) async {
     final ledger = _chatReadSync;
     // Fences the address: no ledger cancel lands on this post.
@@ -3637,6 +3658,8 @@ class NotificationService
         largeIconPath: largeIconPath,
         rich: rich,
         failure: failure,
+        routineDetail: routineDetail,
+        routineGeneric: routineGeneric,
       );
       if (ledger != null && outcome == _ShowOutcome.alertShown) {
         if (readScope == null) {
@@ -3673,6 +3696,8 @@ class NotificationService
     String? largeIconPath,
     RichCardSpec? rich,
     bool failure = false,
+    bool routineDetail = false,
+    bool routineGeneric = false,
   }) async {
     await _ensurePlatformInitialized();
     final quietProfile = _decodePayload(payload)?.profile;
@@ -3737,11 +3762,22 @@ class NotificationService
     // payload que tocar el cuerpo (sin manejo extra en segundo plano).
     final t = NotifL10n.of(_prefs);
     final isApproval = kind == NotificationKind.approval;
-    final redact = hideSensitiveContent || isApproval;
+    final redact =
+        routineGeneric ||
+        (!routineDetail && hideSensitiveContent) ||
+        isApproval;
     // Approval titles are fixed generic copy; preserve that useful signal while
     // redacting every body/preview and keeping lock-screen visibility secret.
-    final displayTitle = isApproval ? title : (redact ? t.privateTitle : title);
-    final displayBody = redact ? t.privateBody : body;
+    final displayTitle = routineDetail && rich != null
+        ? (rich.conversationTitle ?? title)
+        : isApproval
+        ? title
+        : (redact ? t.privateTitle : title);
+    final displayBody = routineDetail && rich != null
+        ? rich.line
+        : redact
+        ? t.privateBody
+        : body;
     final effectiveActions = compact
         ? null
         : redact
@@ -3782,6 +3818,7 @@ class NotificationService
         redact: redact,
         payload: payload,
         spec: rich ?? _defaultRichSpec(kind, title, body, failure: failure),
+        routineDetail: routineDetail,
       );
       if (posted) {
         _log('${kind.name} MOSTRADA rica (id=$id, fg=$appInForeground)');
@@ -3799,13 +3836,19 @@ class NotificationService
     // Owner silence (phone-only): a muted bot or quiet hours post the card
     // without sound or vibration; it is never dropped. Approvals and
     // failures / needs-you states keep alerting.
-    final mustAlert = isApproval ||
+    final mustAlert =
+        isApproval ||
         failure ||
         rich?.state == BotFaceBitmapState.failed ||
         rich?.state == BotFaceBitmapState.needsYou;
-    final silenced = !mustAlert &&
+    final silenced =
+        !mustAlert &&
         QuietPolicy(_prefs).isQuiet(
-          profile: rich?.muteProfile ?? rich?.retryProfile ?? rich?.faceProfile ?? quietProfile,
+          profile:
+              rich?.muteProfile ??
+              rich?.retryProfile ??
+              rich?.faceProfile ??
+              quietProfile,
           now: DateTime.now(),
         );
     final details = AndroidNotificationDetails(

@@ -1,4 +1,6 @@
 const Map<String, String> notifKo = {
+  "routineStatusCompleted": "완료",
+  "routineStatusFailed": "실패",
   "privateTitle": "Hermes의 새 활동",
   "privateBody": "눌러서 확인하세요",
   "groupSummaryCount": "최근 알림 {n}개",

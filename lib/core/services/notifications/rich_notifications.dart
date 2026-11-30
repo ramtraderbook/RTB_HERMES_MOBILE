@@ -98,7 +98,9 @@ extension BotNotificationCopy on NotifL10n {
     final and = message('_joinNames');
     if (unique.length == 2) {
       return message('joinNamesPair', {
-        'first': unique[0], 'conjunction': and, 'second': unique[1],
+        'first': unique[0],
+        'conjunction': and,
+        'second': unique[1],
       });
     }
     final head = unique.length < 2
@@ -108,20 +110,20 @@ extension BotNotificationCopy on NotifL10n {
     return message('_joinNames2', {'head': head, 'rest': rest});
   }
 
-  String memberFailed(String who) =>
-      message('memberFailed', {'who': who});
+  String memberFailed(String who) => message('memberFailed', {'who': who});
   // Console has no room retry (the card only offers Dismiss), so this copy
   // must not promise one.
   String get roomBlocked => message('roomBlocked');
-  String isWorking(String who) =>
-      message('isWorking', {'who': who});
-  String isThinking(String who) =>
-      message('isThinking', {'who': who});
+  String isWorking(String who) => message('isWorking', {'who': who});
+  String isThinking(String who) => message('isThinking', {'who': who});
   String roundReplied(int done, int total) =>
       message('roundReplied', {'done': done, 'total': total});
   String get roomWorking => message('roomWorking');
   String get thinking => message('thinking');
-  String roundWorking(int round, int working, int total) => message('roundWorking', {'round': round, 'total': total, 'working': working});
+  String roundWorking(int round, int working, int total) => message(
+    'roundWorking',
+    {'round': round, 'total': total, 'working': working},
+  );
   String botFinished(String bot, String firstLine) => firstLine.isEmpty
       ? message('botFinished', {'bot': bot})
       : message('botFinished2', {'bot': bot, 'firstLine': firstLine});
@@ -160,14 +162,12 @@ extension BotNotificationCopy on NotifL10n {
     'waiting' => message('goalHead3'),
     _ => message('goalHead4'),
   };
-  String get confirmAlreadyAnswered =>
-      message('confirmAlreadyAnswered');
+  String get confirmAlreadyAnswered => message('confirmAlreadyAnswered');
 
   /// Stop on the live row of a chat turn, and its answer when the turn had
   /// already ended.
   String get actStopTurn => message('actStopTurn');
-  String get confirmAlreadyFinished =>
-      message('confirmAlreadyFinished');
+  String get confirmAlreadyFinished => message('confirmAlreadyFinished');
 
   /// On a chat's finished reply: the card goes and the chat stops showing
   /// as unread.
@@ -181,8 +181,7 @@ extension BotNotificationCopy on NotifL10n {
 
   /// An approval that left the pending list: answered here, on another
   /// device, or withdrawn by a stop. The watcher cannot tell which.
-  String get confirmNoLongerPending =>
-      message('confirmNoLongerPending');
+  String get confirmNoLongerPending => message('confirmNoLongerPending');
   String get confirmFailed => message('confirmFailed');
 
   /// A reply that could not be delivered; the text waits in the composer.
@@ -205,7 +204,8 @@ extension BotNotificationCopy on NotifL10n {
   String routineDone(String routine, String line) => line.isEmpty
       ? message('routineDone', {'routine': routine})
       : message('routineDone2', {'line': line, 'routine': routine});
-  String routineFailed(String routine) => message('routineFailed', {'routine': routine});
+  String routineFailed(String routine) =>
+      message('routineFailed', {'routine': routine});
 
   // Generic Hermes cards (cron / kanban / runs / chats without a Bot).
   String get actViewResult => message('actViewResult');
@@ -235,15 +235,16 @@ extension BotNotificationCopy on NotifL10n {
       'done' => message('kanbanHead3'),
       'blocked' when eventKinds.contains('gave_up') => message('kanbanHead4'),
       'blocked' => message('kanbanHead5'),
-      'triage' when eventKinds.contains('block_loop_detected') => message('kanbanHead6'),
+      'triage' when eventKinds.contains('block_loop_detected') => message(
+        'kanbanHead6',
+      ),
       'triage' => message('kanbanHead7'),
       _ => message('kanbanHead8'),
     };
   }
 
   /// State of a scheduled job's run, said under the job's own name.
-  String cronHead(bool ok) =>
-      ok ? message('cronHead') : message('cronHead2');
+  String cronHead(bool ok) => ok ? message('cronHead') : message('cronHead2');
 
   // Lock-screen lines: the state, never names, commands or messages.
   String get publicDone => message('publicDone');
@@ -275,10 +276,8 @@ extension BotNotificationCopy on NotifL10n {
       : message('inlineReplied2', {'after': after, 'who': who});
   String inlineTyping(String who) => message('inlineTyping', {'who': who});
   String inlineWaiting(String who) => message('inlineWaiting', {'who': who});
-  String inlineNeedsYou(String who) =>
-      message('inlineNeedsYou', {'who': who});
-  String inlineFailed(String who) =>
-      message('inlineFailed', {'who': who});
+  String inlineNeedsYou(String who) => message('inlineNeedsYou', {'who': who});
+  String inlineFailed(String who) => message('inlineFailed', {'who': who});
 
   /// Lock-safe state word of a quiet card in the grouped summary line.
   String summaryState(int accent) => switch (accent) {
@@ -884,7 +883,9 @@ class RichNotificationBuilder {
       chatTitle: chatTitle,
       hideSensitive: hideSensitive,
     );
-    final named = hideSensitive ? '' : plainNotificationText(chatTitle, max: 80);
+    final named = hideSensitive
+        ? ''
+        : plainNotificationText(chatTitle, max: 80);
     final args = conversation(
       tag: tag ?? '',
       conversationId: conversationId,
@@ -997,6 +998,7 @@ class RichNotificationBuilder {
     NotificationActionPayload? action,
     bool alert = false,
     bool hideSensitive = false,
+    bool genericPublic = false,
     String? largeIconPath,
   }) => {
     'style': 'row',
@@ -1012,12 +1014,14 @@ class RichNotificationBuilder {
         if (a.id == 'open' || (!hideSensitive && action != null)) a.toMap(),
     ],
     'publicTitle': source,
-    'publicText': switch (accent) {
-      RichAccent.done => t.publicDone,
-      RichAccent.failed => t.publicFailed,
-      RichAccent.needsYou => t.publicNeedsYou,
-      _ => t.newActivity,
-    },
+    'publicText': genericPublic
+        ? t.newActivity
+        : switch (accent) {
+            RichAccent.done => t.publicDone,
+            RichAccent.failed => t.publicFailed,
+            RichAccent.needsYou => t.publicNeedsYou,
+            _ => t.newActivity,
+          },
     'openPayload': open.toPayload(),
     'actionPayload': ?action?.encode(),
     'largeIconPath': ?largeIconPath,

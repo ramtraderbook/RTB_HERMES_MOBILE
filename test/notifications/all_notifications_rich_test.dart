@@ -38,7 +38,8 @@ void main() {
     calls = [];
     SharedPreferences.setMockInitialValues({
       'app_locale': 'es',
-      'notif_hide_sensitive_content': false, // these tests read the text of the notices (the default hides it)
+      'notif_hide_sensitive_content':
+          false, // these tests read the text of the notices (the default hides it)
       'notif_perm_requested': true,
       'notif_background_listen': true,
       'notif_cron_results': true,
@@ -250,7 +251,7 @@ void main() {
     final row = sink.posts.single;
     expect(row['style'], 'row');
     expect(row['title'], 'QA aviso Console 2');
-    expect(row['text'], 'Terminó · 3 novedades hoy');
+    expect(row['text'], 'Completada · 3 novedades hoy una dos');
     expect(row['subText'], 'Tareas programadas');
     expect(row.containsKey('largeIconPath'), isFalse);
     expect(row['accent'], RichAccent.done);

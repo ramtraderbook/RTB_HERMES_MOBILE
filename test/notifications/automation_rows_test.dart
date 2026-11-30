@@ -114,7 +114,7 @@ void main() {
         preview: '**3 novedades** hoy\n- una\n- dos',
       );
       expect(ok.row, isTrue);
-      expect(ok.line, 'Terminó · 3 novedades hoy');
+      expect(ok.line, 'Completada · 3 novedades hoy una dos');
       expect(ok.conversationTitle, 'Resumen de noticias');
       expect(ok.muteJobId, 'j');
       expect(ok.conversationKey, isNull);
@@ -128,7 +128,7 @@ void main() {
             jobId: 'j',
             preview: preview,
           ).line,
-          'Terminó',
+          'Completada',
         );
       }
       final failed = NotificationService.cronRichSpec(

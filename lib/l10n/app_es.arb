@@ -1,5 +1,7 @@
 {
   "@@locale": "es",
+  "notifRoutineDetailsTitle": "Mostrar detalles de rutinas",
+  "notifRoutineDetailsSub": "Muestra el nombre, estado y resumen; se ocultan con App Lock.",
   "identityStepPetSelection": "No se pudo activar la mascota",
   "identityStepPetVerification": "No se pudo verificar la mascota",
   "identityStepMaterialization": "No se pudo preparar el avatar de la mascota",

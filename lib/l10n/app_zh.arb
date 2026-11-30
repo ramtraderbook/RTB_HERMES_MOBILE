@@ -1,5 +1,7 @@
 {
   "@@locale": "zh",
+  "notifRoutineDetailsTitle": "显示例行任务详情",
+  "notifRoutineDetailsSub": "显示名称、状态和摘要；应用锁启用时隐藏。",
   "identityStepPetSelection": "无法启用宠物",
   "identityStepPetVerification": "无法验证宠物",
   "identityStepMaterialization": "无法准备宠物头像",

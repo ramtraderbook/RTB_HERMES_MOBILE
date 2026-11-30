@@ -494,6 +494,18 @@ class _NotificationSettingsScreenState
       _eventSwitch(
         colors,
         enabled: on,
+        icon: HIcons.visibility_outlined,
+        title: s.notifRoutineDetailsTitle,
+        subtitle: s.notifRoutineDetailsSub,
+        value: notif.routineDetailsEnabled,
+        onChanged: (v) async {
+          await notif.setShowRoutineDetails(v);
+          if (mounted) setState(() {});
+        },
+      ),
+      _eventSwitch(
+        colors,
+        enabled: on,
         icon: HIcons.view_kanban_outlined,
         title: s.pekKanbanSwitchTitle,
         subtitle: s.pekKanbanSwitchSub,

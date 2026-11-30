@@ -296,7 +296,8 @@ void main() {
         calls = [];
         SharedPreferences.setMockInitialValues({
           'app_locale': 'es',
-          'notif_hide_sensitive_content': false, // these tests read the text of the notices (the default hides it)
+          'notif_hide_sensitive_content':
+              false, // these tests read the text of the notices (the default hides it)
           'notif_perm_requested': true,
           'notif_background_listen': true,
         });
@@ -440,7 +441,8 @@ void main() {
             )!.route,
             NotificationActionRoute.cron,
           );
-          expect(card['publicText'], 'No pudo terminar');
+          // Routine details now have a generic lock-screen public version.
+          expect(card['publicText'], 'Nueva actividad');
           expect(calls.where((c) => c.method == 'show'), isEmpty);
         },
       );

@@ -1,5 +1,7 @@
 {
   "@@locale": "de",
+  "notifRoutineDetailsTitle": "Routinedetails anzeigen",
+  "notifRoutineDetailsSub": "Name, Status und Zusammenfassung anzeigen; bei App-Sperre verborgen.",
   "identityStepPetSelection": "Haustier konnte nicht aktiviert werden",
   "identityStepPetVerification": "Haustier konnte nicht überprüft werden",
   "identityStepMaterialization": "Haustieravatar konnte nicht vorbereitet werden",

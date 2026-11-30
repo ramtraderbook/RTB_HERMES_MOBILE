@@ -22,6 +22,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../models/cron_job.dart';
 import '../../models/kanban.dart';
 import '../connection_manager.dart';
+import '../cron_runs_client.dart';
 import '../kanban_watch_board.dart';
 import '../launcher_widget_cron.dart';
 import '../launcher_widget_tasks.dart';
@@ -923,7 +924,9 @@ class BackgroundCronWatch {
   /// every listed job, a job that has never run included: such a job has no
   /// execution yet, but its profile still decides whether `cron.changed`
   /// covers the listing.
-  static Future<({List<CronExecutionSnapshot> executions, Set<String> profiles})?>
+  static Future<
+    ({List<CronExecutionSnapshot> executions, Set<String> profiles})?
+  >
   loadListing(
     Future<Map<String, dynamic>> Function(String endpoint) apiGet,
   ) async {
@@ -2376,6 +2379,18 @@ class BackgroundAutomationDiscovery {
                 'cron job=${execution.jobId} policyAllows=$jobAllowed '
                 'fg=$uiForeground baseline=${initialBaseline[group] ?? true}',
           );
+          String? routinePreview;
+          if (jobAllowed && notif.showRoutineDetails) {
+            routinePreview = await CronRunsClient.executionPreview(
+              apiGet: dashboard.apiGet,
+              jobId: execution.jobId,
+              profile: normalizedProfile,
+              claimedAt: execution.claimedAt,
+              finishedAt:
+                  execution.finishedAt ??
+                  DateTime.now().millisecondsSinceEpoch / 1000,
+            );
+          }
           final suppressed = await notif.deliverDiscoveryBatch(
             scopeKey: cursor.scopeKey,
             connId: connection.id,
@@ -2398,24 +2413,18 @@ class BackgroundAutomationDiscovery {
                   sessionId: destination?.sessionId,
                   jobId: destination == null ? execution.jobId : null,
                   subText: NotificationService.compactSessionLabel(chatTitle),
-                  rich: execution.ownerBot != null
-                      ? null
-                      : NotificationService.cronRichSpec(
-                          t: t,
-                          title: chatTitle,
-                          ok: execution.ok,
-                          jobId: execution.jobId,
-                          profile: normalizedProfile,
-                          preview: preview,
-                        ),
-                  botRoutine: execution.ownerBot == null
-                      ? null
-                      : BotRoutineDisplay(
-                          profile: execution.ownerBot!,
-                          routineTitle: execution.title,
-                          ok: execution.ok,
-                          summary: preview ?? '',
-                        ),
+                  rich: NotificationService.cronRichSpec(
+                    t: t,
+                    title: notif.showRoutineDetails
+                        ? execution.title
+                        : chatTitle,
+                    ok: execution.ok,
+                    jobId: execution.jobId,
+                    profile: normalizedProfile,
+                    preview: notif.showRoutineDetails
+                        ? routinePreview
+                        : preview,
+                  ),
                 ),
             ],
             suppressByPolicy: uiForeground && !notif.evenInForeground,

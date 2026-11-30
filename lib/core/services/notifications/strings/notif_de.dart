@@ -1,5 +1,7 @@
 // German notification copy.
 const Map<String, String> notifDe = {
+  "routineStatusCompleted": "Abgeschlossen",
+  "routineStatusFailed": "Fehlgeschlagen",
   "privateTitle": "Neue Aktivität in Hermes",
   "privateBody": "Zum Ansehen tippen",
   "groupSummaryCount": "Letzte Hinweise: {n}",
@@ -49,13 +51,16 @@ const Map<String, String> notifDe = {
   "replyFailedBody": "Der Agent konnte die Aufgabe nicht abschließen.",
   "localInstalled": "Lokaler Hermes installiert",
   "localInstallError": "Fehler beim Installieren des lokalen Hermes",
-  "localInstalledBody": "Der lokale Hermes-Agent wurde auf dem Gerät installiert.",
-  "localInstallErrorBody": "Die Installation konnte nicht abgeschlossen werden.",
+  "localInstalledBody":
+      "Der lokale Hermes-Agent wurde auf dem Gerät installiert.",
+  "localInstallErrorBody":
+      "Die Installation konnte nicht abgeschlossen werden.",
   "localRemoved": "Lokaler Hermes entfernt",
   "localRemoveError": "Fehler beim Entfernen des lokalen Hermes",
   "localRemovedBody": "Der lokale Hermes-Agent wurde vom Gerät entfernt.",
   "localRemoveErrorBody": "Einige Dateien konnten nicht entfernt werden.",
-  "testBody": "Benachrichtigungen funktionieren. Ich melde mich, wenn Hermes fertig ist oder dich braucht.",
+  "testBody":
+      "Benachrichtigungen funktionieren. Ich melde mich, wenn Hermes fertig ist oder dich braucht.",
   "actOpen": "Öffnen",
   "bgChannel": "Hintergrunddienst",
   "bgChannelDesc": "Hält Hermes bei geschlossener App aktiv",
@@ -130,7 +135,8 @@ const Map<String, String> notifDe = {
   "_joinNames": "und",
   "_joinNames2": "{head} und {rest} mehr",
   "memberFailed": "{who} wurde nicht fertig",
-  "roomBlocked": "Eine Antwort in diesem Raum ist fehlgeschlagen · zum Ansehen öffnen",
+  "roomBlocked":
+      "Eine Antwort in diesem Raum ist fehlgeschlagen · zum Ansehen öffnen",
   "isWorking": "{who} arbeitet…",
   "isThinking": "{who} denkt nach…",
   "roundReplied": "Antworten: {done} von {total}",
