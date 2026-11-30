@@ -19,6 +19,7 @@ import 'support/remove_test_dir.dart';
 class FakeDashboard extends DashboardClient {
   FakeDashboard() : super(host: '127.0.0.1', port: 1, manualToken: 'unused');
   String status = 'running';
+  int historyCalls = 0;
   Future<Map<String, dynamic>> Function()? runs;
   @override
   Future<Map<String, dynamic>> apiGet(
@@ -26,6 +27,7 @@ class FakeDashboard extends DashboardClient {
     bool retried = false,
   }) async {
     if (endpoint.startsWith('cron/jobs/') && endpoint.contains('/runs')) {
+      historyCalls++;
       return await runs!();
     }
     if (endpoint.startsWith('cron/jobs')) {
@@ -85,6 +87,8 @@ void main() {
   late NotificationService service;
   late BackgroundAutomationDiscovery discovery;
   late Sink sink;
+  late List<InAppNotice> notices;
+  late Completer<void> foregroundUpdated;
   final connection = SavedConnection(
     id: 'test',
     label: 'Test',
@@ -119,6 +123,8 @@ void main() {
     prefs = await SharedPreferences.getInstance();
     dashboard = FakeDashboard();
     sink = Sink();
+    notices = [];
+    foregroundUpdated = Completer<void>();
     service = NotificationService(
       prefs,
       deliveryStore: NotificationDeliveryStore(
@@ -132,7 +138,13 @@ void main() {
         create: (_) => dashboard,
       ),
       discoveryBackoff: BackgroundDiscoveryBackoff(),
-      sendToMain: (_) {},
+      sendToMain: (data) {
+        final notice = BackgroundListener.automationNoticeFromData(data);
+        if (notice != null) notices.add(notice);
+        if (notices.length == 2 && !foregroundUpdated.isCompleted) {
+          foregroundUpdated.complete();
+        }
+      },
     );
     addTearDown(() async {
       discovery.close();
@@ -185,6 +197,7 @@ void main() {
       final row = await notify();
       expect(row['title'], 'Tareas programadas');
       expect(row['text'], 'Nueva actividad');
+      expect(dashboard.historyCalls, 0);
     });
   }
   for (final slow in [false, true]) {
@@ -263,6 +276,46 @@ void main() {
       expect(sink.posts.last['tag'], sink.posts.first['tag']);
     },
   );
+  test('foreground forwards status first then matched preview', () async {
+    await prefs.setBool(BackgroundListener.uiForegroundKey, true);
+    final pending = Completer<Map<String, dynamic>>();
+    dashboard.runs = () => pending.future;
+    await discovery.discoverCronRuns(service, prefs, [connection]);
+    dashboard.status = 'failed';
+    await discovery.discoverCronRuns(service, prefs, [connection]);
+    expect(notices, hasLength(1));
+    expect(notices.single.title, 'Falló una tarea programada');
+    expect(notices.single.body, isNot(contains('matched result')));
+    expect(sink.posts, isEmpty);
+    pending.complete({
+      'runs': [rowAt(1005, 'matched result')],
+    });
+    await foregroundUpdated.future.timeout(const Duration(seconds: 2));
+    expect(notices, hasLength(2));
+    expect(notices.last.body, contains('matched result'));
+    expect(notices.last.open.jobId, notices.first.open.jobId);
+    expect(dashboard.historyCalls, 1);
+  });
+  for (final key in [
+    'notif_routine_details',
+    'app_lock_enabled',
+    'notif_hide_sensitive_content',
+  ]) {
+    test('foreground $key skips history', () async {
+      await prefs.setBool(BackgroundListener.uiForegroundKey, true);
+      await prefs.setBool(key, key != 'notif_routine_details');
+      dashboard.runs = () async => {
+        'runs': [rowAt(1005, 'private result')],
+      };
+      await discovery.discoverCronRuns(service, prefs, [connection]);
+      dashboard.status = 'failed';
+      await discovery.discoverCronRuns(service, prefs, [connection]);
+      expect(notices, hasLength(1));
+      expect(notices.single.body, isNot(contains('private result')));
+      expect(dashboard.historyCalls, 0);
+      expect(sink.posts, isEmpty);
+    });
+  }
   test('multiline result is flattened and bounded', () async {
     dashboard.runs = () async => {
       'runs': [

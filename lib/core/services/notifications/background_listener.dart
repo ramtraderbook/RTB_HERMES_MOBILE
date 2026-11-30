@@ -2401,6 +2401,7 @@ class BackgroundAutomationDiscovery {
             ),
           );
           var inserted = false;
+          var foregroundForwarded = false;
           final suppressed = await notif.deliverDiscoveryBatch(
             scopeKey: cursor.scopeKey,
             connId: connection.id,
@@ -2414,10 +2415,14 @@ class BackgroundAutomationDiscovery {
             suppressByPolicy: uiForeground && !notif.evenInForeground,
             suppressEventsWhenVersionUnchanged: true,
             suppressInitialEvents: initialBaseline[group] ?? true,
-            onForegroundSuppressed: (events) =>
-                _forwardForegroundNotices(connection.id, events),
+            onForegroundSuppressed: (events) {
+              foregroundForwarded = events.isNotEmpty;
+              _forwardForegroundNotices(connection.id, events);
+            },
           );
-          if (inserted && jobAllowed && notif.showRoutineDetails) {
+          if ((inserted || foregroundForwarded) &&
+              jobAllowed &&
+              notif.showRoutineDetails) {
             unawaited(() async {
               final result = await CronRunsClient.executionPreview(
                 apiGet: dashboard.apiGet,
@@ -2429,6 +2434,26 @@ class BackgroundAutomationDiscovery {
                     DateTime.now().millisecondsSinceEpoch / 1000,
               );
               if (result == null || !notif.showRoutineDetails) return;
+              if (foregroundForwarded) {
+                if (prefs.getBool(BackgroundListener.uiForegroundKey) != true) {
+                  return;
+                }
+                _forwardForegroundNotices(connection.id, [
+                  DurableDiscoveryNotification(
+                    identity: event.identity,
+                    destinationKind: event.destinationKind,
+                    kind: event.kind,
+                    title: event.title,
+                    body: NotificationService.compactAutomationPreview(
+                      result,
+                      fallback: chatTitle,
+                    ),
+                    sessionId: event.sessionId,
+                    jobId: event.jobId,
+                  ),
+                ]);
+                return;
+              }
               try {
                 await notif.updateRoutinePreview(
                   event,
