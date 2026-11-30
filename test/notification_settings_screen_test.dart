@@ -229,6 +229,7 @@ void main() {
         s.nrdDoneTitle,
         s.notifLocalAgentResultsTitle,
         s.notifRunsTitle,
+        s.notifRoutineDetailsTitle,
         s.pekKanbanSwitchTitle,
         s.notifForegroundTitle,
       ]);
@@ -246,15 +247,21 @@ void main() {
       await tester.pump();
       final saved = await SharedPreferences.getInstance();
       expect(saved.getString(CronNoticePolicy.preferenceKey), 'failuresOnly');
+      final routine = find.text(s.notifRoutineDetailsTitle);
+      expect(routine, findsOneWidget);
+      expect(saved.getBool('notif_routine_details'), isNull);
+      await tester.tap(routine);
+      await tester.pump();
+      expect(saved.getBool('notif_routine_details'), isFalse);
+      await tester.tap(routine);
+      await tester.pump();
+      expect(saved.getBool('notif_routine_details'), isTrue);
       expect(find.byKey(const ValueKey('notif-advanced-toggle')), findsNothing);
       expect(
         find.byKey(const ValueKey('notif-fixed-card-settings')),
         findsNothing,
       );
-      expect(
-        find.byKey(const ValueKey('notif-closed-app-note')),
-        findsNothing,
-      );
+      expect(find.byKey(const ValueKey('notif-closed-app-note')), findsNothing);
       // Live Updates of the open app keep their system-settings row (an
       // Android-only row: dart:io decides, not the target platform override).
       expect(

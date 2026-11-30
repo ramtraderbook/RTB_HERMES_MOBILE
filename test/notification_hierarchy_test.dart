@@ -51,7 +51,8 @@ void main() {
     tray = <int, Map<String, dynamic>>{};
     SharedPreferences.setMockInitialValues({
       'app_locale': 'es',
-      'notif_hide_sensitive_content': false, // these tests read the text of the notices (the default hides it)
+      'notif_hide_sensitive_content':
+          false, // these tests read the text of the notices (the default hides it)
       'notif_perm_requested': true,
       'notif_background_listen': true,
     });
@@ -244,8 +245,10 @@ void main() {
 
     final shown = shownArgs(groupSummary: false);
     expect(shown, hasLength(2));
-    expect(shown.first['title'], 'Tarea programada terminada');
-    expect(shown.last['title'], 'Falló una tarea programada');
+    expect(shown.first['title'], 'Fichaje diario');
+    expect(shown.first['body'], 'Completada');
+    expect(shown.last['title'], 'Fichaje diario');
+    expect(shown.last['body'], 'Falló');
     expect(shown.first['id'], isNot(shown.last['id']));
   });
 

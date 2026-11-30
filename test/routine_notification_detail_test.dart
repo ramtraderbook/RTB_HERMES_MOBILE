@@ -24,6 +24,7 @@ class FakeDashboard extends DashboardClient {
   int jobCount = 1;
   Completer<void>? listingGate;
   Completer<void>? listingEntered;
+  List<Map<String, dynamic>> sessions = [];
   Future<Map<String, dynamic>> Function()? runs;
   @override
   Future<Map<String, dynamic>> apiGet(
@@ -55,7 +56,7 @@ class FakeDashboard extends DashboardClient {
         ],
       };
     }
-    return {'sessions': []};
+    return {'sessions': sessions};
   }
 }
 
@@ -193,6 +194,41 @@ void main() {
     return sink.posts.single;
   }
 
+  for (final hasHistory in [false, true]) {
+    test(
+      'bound session summary takes precedence over history ($hasHistory)',
+      () async {
+        dashboard.sessions = [
+          {
+            'id': 'cron_job_19700101_001645',
+            'source': 'cron',
+            'started_at': 1005,
+            'ended_at': 1008,
+            'last_active': 1008,
+            'is_active': false,
+            'profile': 'default',
+            'last_assistant_preview': 'Session result',
+          },
+        ];
+        dashboard.runs = () async => {
+          'runs': [
+            if (hasHistory)
+              {
+                'id': 'output',
+                'source': 'cron_output',
+                'ended_at': 1005,
+                'preview': 'History result',
+              },
+          ],
+        };
+        final row = await notify();
+        expect(row['title'], 'RTB-FLOW data');
+        expect(row['text'], 'Falló · Session result');
+        expect(row['text'], isNot(contains('History result')));
+        expect(sink.posts, hasLength(1));
+      },
+    );
+  }
   test('default shows private routine detail and generic public', () async {
     dashboard.runs = () async => {
       'runs': [

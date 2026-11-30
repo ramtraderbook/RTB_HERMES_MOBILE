@@ -2381,6 +2381,7 @@ class BackgroundAutomationDiscovery {
                 'fg=$uiForeground baseline=${initialBaseline[group] ?? true}',
           );
           Future<void> deliver(String? result) async {
+            result = preview ?? result;
             Future<void>? forwarding;
             final details = notif.showRoutineDetails;
             final event = DurableDiscoveryNotification(
@@ -2445,6 +2446,7 @@ class BackgroundAutomationDiscovery {
           }
 
           if (jobAllowed &&
+              preview == null &&
               notif.showRoutineDetails &&
               execution.claimedAt != null &&
               execution.finishedAt != null &&
