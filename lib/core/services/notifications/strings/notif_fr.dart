@@ -1,4 +1,6 @@
 const Map<String, String> notifFr = {
+  "routineStatusCompleted": "Terminée",
+  "routineStatusFailed": "Échec",
   "privateTitle": "Nouvelle activité Hermes",
   "privateBody": "Appuie pour voir",
   "groupSummaryCount": "Alertes récentes : {n}",
@@ -54,7 +56,8 @@ const Map<String, String> notifFr = {
   "localRemoveError": "Erreur de suppression de Hermes local",
   "localRemovedBody": "L’agent Hermes local a été supprimé de l’appareil.",
   "localRemoveErrorBody": "Certains fichiers n’ont pas pu être supprimés.",
-  "testBody": "Les notifications fonctionnent. Je te préviendrai quand Hermes aura terminé ou aura besoin de toi.",
+  "testBody":
+      "Les notifications fonctionnent. Je te préviendrai quand Hermes aura terminé ou aura besoin de toi.",
   "actOpen": "Ouvrir",
   "bgChannel": "Service en arrière-plan",
   "bgChannelDesc": "Garde Hermes actif quand l’application est fermée",
@@ -71,7 +74,8 @@ const Map<String, String> notifFr = {
   "vError": "Erreur du mode vocal",
   "voiceActive": "Continue à parler · appuie pour ouvrir Hermes",
   "voicePaused": "Conversation en pause · appuie sur Continuer ou ouvre Hermes",
-  "voiceWaitingApproval": "Hermes attend ton autorisation · appuie sur Vérifier",
+  "voiceWaitingApproval":
+      "Hermes attend ton autorisation · appuie sur Vérifier",
   "voiceOpenHintActive": "Continue à parler · appuie pour ouvrir Hermes",
   "voiceOpenHintPaused": "Appuie sur Continuer ou pour ouvrir Hermes",
   "voiceOpenHintApproval": "Appuie sur Vérifier pour autoriser dans Hermes",

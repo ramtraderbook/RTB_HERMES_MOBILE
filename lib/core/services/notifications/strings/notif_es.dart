@@ -1,4 +1,6 @@
 const Map<String, String> notifEs = {
+  "routineStatusCompleted": "Completada",
+  "routineStatusFailed": "Falló",
   "privateTitle": "Nueva actividad en Hermes",
   "privateBody": "Toca para verla",
   "groupSummaryCount": "{n} avisos recientes",
@@ -54,7 +56,8 @@ const Map<String, String> notifEs = {
   "localRemoveError": "Error al eliminar Hermes local",
   "localRemovedBody": "El agente Hermes local se eliminó del dispositivo.",
   "localRemoveErrorBody": "No se pudieron eliminar algunos archivos.",
-  "testBody": "Las notificaciones funcionan. Te avisaré cuando Hermes termine o te necesite.",
+  "testBody":
+      "Las notificaciones funcionan. Te avisaré cuando Hermes termine o te necesite.",
   "actOpen": "Abrir",
   "bgChannel": "Servicio en segundo plano",
   "bgChannelDesc": "Mantiene a Hermes activo con la app cerrada",

@@ -33,6 +33,51 @@ class CronRunsUnavailable extends CronRunsResult {
 }
 
 class CronRunsClient {
+  /// Reads through the existing authenticated Dashboard client. A preview is
+  /// usable only when exactly one output row falls in the execution window.
+  static Future<String?> executionPreview({
+    required Future<Map<String, dynamic>> Function(String) apiGet,
+    required String jobId,
+    required String profile,
+    required double? claimedAt,
+    required double? finishedAt,
+  }) async {
+    if (claimedAt == null || finishedAt == null || finishedAt < claimedAt) {
+      return null;
+    }
+    try {
+      final query = Uri(
+        queryParameters: {
+          'limit': '20',
+          if (profile.isNotEmpty && profile != 'default') 'profile': profile,
+        },
+      ).query;
+      final data = await apiGet(
+        'cron/jobs/${Uri.encodeComponent(jobId)}/runs?$query',
+      ).timeout(const Duration(seconds: 3));
+      final rows = data['runs'] ?? data['data'];
+      if (rows is! List) return null;
+      final matches = <Map>[];
+      for (final row in rows.whereType<Map>()) {
+        final id = row['id'];
+        final time = row['ended_at'];
+        if (row['source'] == 'cron_output' &&
+            id is String &&
+            id.isNotEmpty &&
+            time is num &&
+            time >= claimedAt &&
+            time <= finishedAt) {
+          matches.add(row);
+        }
+      }
+      if (matches.length != 1) return null;
+      final preview = matches.single['preview'];
+      return preview is String && preview.trim().isNotEmpty ? preview : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   final String baseUrl;
   final http.Client _http;
   String? _token;

@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "notifRoutineDetailsTitle": "Show routine details",
+  "notifRoutineDetailsSub": "Show the name, status and summary; hidden when App Lock is enabled.",
   "identityStepPetSelection": "Could not activate pet",
   "identityStepPetVerification": "Could not verify pet",
   "identityStepMaterialization": "Could not prepare pet avatar",

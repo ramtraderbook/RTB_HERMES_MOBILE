@@ -22,6 +22,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../models/cron_job.dart';
 import '../../models/kanban.dart';
 import '../connection_manager.dart';
+import '../cron_runs_client.dart';
 import '../kanban_watch_board.dart';
 import '../launcher_widget_cron.dart';
 import '../launcher_widget_tasks.dart';
@@ -923,7 +924,9 @@ class BackgroundCronWatch {
   /// every listed job, a job that has never run included: such a job has no
   /// execution yet, but its profile still decides whether `cron.changed`
   /// covers the listing.
-  static Future<({List<CronExecutionSnapshot> executions, Set<String> profiles})?>
+  static Future<
+    ({List<CronExecutionSnapshot> executions, Set<String> profiles})?
+  >
   loadListing(
     Future<Map<String, dynamic>> Function(String endpoint) apiGet,
   ) async {
@@ -2103,6 +2106,7 @@ class BackgroundAutomationDiscovery {
     final ids = {for (final connection in targets) connection.id};
     _cronChanges.retain(ids);
     _cronSeen.removeWhere((id, _) => !ids.contains(id));
+    final pendingDeliveries = <Future<void>>[];
     for (final connection in targets) {
       if (!_discoveryBackoff.allowsBackgroundAttempt(
         connection.id,
@@ -2376,57 +2380,106 @@ class BackgroundAutomationDiscovery {
                 'cron job=${execution.jobId} policyAllows=$jobAllowed '
                 'fg=$uiForeground baseline=${initialBaseline[group] ?? true}',
           );
-          final suppressed = await notif.deliverDiscoveryBatch(
-            scopeKey: cursor.scopeKey,
-            connId: connection.id,
-            profile: normalizedProfile,
-            sourceKind: 'cron',
-            objectId: cursor.objectId,
-            lastState: 'snapshot',
-            sourceVersion: version,
-            events: <DurableDiscoveryNotification>[
-              if (jobAllowed)
-                DurableDiscoveryNotification(
-                  identity: identity,
-                  destinationKind: 'cron_terminal',
-                  kind: NotificationKind.run,
-                  title: execution.ok ? t.cronCompleted : t.cronFailed,
-                  body: NotificationService.compactAutomationPreview(
-                    preview,
-                    fallback: chatTitle,
-                  ),
-                  sessionId: destination?.sessionId,
-                  jobId: destination == null ? execution.jobId : null,
-                  subText: NotificationService.compactSessionLabel(chatTitle),
-                  rich: execution.ownerBot != null
-                      ? null
-                      : NotificationService.cronRichSpec(
-                          t: t,
-                          title: chatTitle,
-                          ok: execution.ok,
-                          jobId: execution.jobId,
-                          profile: normalizedProfile,
-                          preview: preview,
-                        ),
-                  botRoutine: execution.ownerBot == null
-                      ? null
-                      : BotRoutineDisplay(
-                          profile: execution.ownerBot!,
-                          routineTitle: execution.title,
-                          ok: execution.ok,
-                          summary: preview ?? '',
-                        ),
-                ),
-            ],
-            suppressByPolicy: uiForeground && !notif.evenInForeground,
-            suppressEventsWhenVersionUnchanged: true,
-            suppressInitialEvents: initialBaseline[group] ?? true,
-            onForegroundSuppressed: (events) =>
-                _forwardForegroundNotices(connection.id, events),
-          );
-          notifTrace(
-            () => 'cron job=${execution.jobId} suppressed=$suppressed',
-          );
+          Future<void> deliver(String? result) async {
+            result = preview ?? result;
+            Future<void>? forwarding;
+            final details = notif.showRoutineDetails;
+            final event = DurableDiscoveryNotification(
+              identity: identity,
+              destinationKind: 'cron_terminal',
+              kind: NotificationKind.run,
+              title: execution.ok ? t.cronCompleted : t.cronFailed,
+              body: NotificationService.compactAutomationPreview(
+                details ? result : preview,
+                fallback: chatTitle,
+              ),
+              sessionId: destination?.sessionId,
+              jobId: destination == null ? execution.jobId : null,
+              subText: NotificationService.compactSessionLabel(chatTitle),
+              rich: NotificationService.cronRichSpec(
+                t: t,
+                title: details ? execution.title : chatTitle,
+                ok: execution.ok,
+                jobId: execution.jobId,
+                profile: normalizedProfile,
+                preview: details ? result : preview,
+              ),
+            );
+            await notif.deliverDiscoveryBatch(
+              scopeKey: cursor.scopeKey,
+              connId: connection.id,
+              profile: normalizedProfile,
+              sourceKind: 'cron',
+              objectId: cursor.objectId,
+              lastState: 'snapshot',
+              sourceVersion: version,
+              events: <DurableDiscoveryNotification>[if (jobAllowed) event],
+              suppressByPolicy: uiForeground && !notif.evenInForeground,
+              suppressEventsWhenVersionUnchanged: true,
+              suppressInitialEvents: initialBaseline[group] ?? true,
+              onForegroundSuppressed: (events) {
+                forwarding = () async {
+                  final detailsAllowed = await prefs.reload().then(
+                    (_) => notif.showRoutineDetails,
+                    onError: (_) => false,
+                  );
+                  _forwardForegroundNotices(
+                    connection.id,
+                    detailsAllowed
+                        ? events
+                        : [
+                            DurableDiscoveryNotification(
+                              identity: event.identity,
+                              destinationKind: event.destinationKind,
+                              kind: event.kind,
+                              title: t.privateTitle,
+                              body: t.privateBody,
+                              sessionId: event.sessionId,
+                              jobId: event.jobId,
+                            ),
+                          ],
+                  );
+                }();
+              },
+            );
+            await forwarding;
+          }
+
+          if (jobAllowed &&
+              preview == null &&
+              notif.showRoutineDetails &&
+              execution.claimedAt != null &&
+              execution.finishedAt != null &&
+              !(initialBaseline[group] ?? true) &&
+              !await notif.hasDiscoveryEvent(identity)) {
+            final read = notif.showRoutineDetails
+                ? CronRunsClient.executionPreview(
+                    apiGet: dashboard.apiGet,
+                    jobId: execution.jobId,
+                    profile: normalizedProfile,
+                    claimedAt: execution.claimedAt,
+                    finishedAt: execution.finishedAt,
+                  )
+                : Future<String?>.value(null);
+            // Single-delivery invariant: each routine is posted exactly once,
+            // after at most this bounded wait for its summary. A summary that
+            // arrives later is dropped on purpose: Android cannot update a
+            // notification only if it is still shown, so a second post could
+            // revive a card the user already dismissed.
+            pendingDeliveries.add(() async {
+              try {
+                final result = await read.timeout(
+                  const Duration(seconds: 2),
+                  onTimeout: () => null,
+                );
+                await deliver(result);
+              } catch (_) {
+                _cronChanges.readFailed(connection.id);
+              }
+            }());
+          } else {
+            await deliver(null);
+          }
         }
       } catch (error) {
         _cronChanges.readFailed(connection.id);
@@ -2438,6 +2491,7 @@ class BackgroundAutomationDiscovery {
         }
       }
     }
+    await Future.wait(pendingDeliveries);
     return true;
   }
 

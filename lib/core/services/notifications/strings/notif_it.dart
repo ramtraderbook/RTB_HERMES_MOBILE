@@ -1,5 +1,7 @@
 // Italian notification messages.
 const Map<String, String> notifIt = {
+  "routineStatusCompleted": "Completata",
+  "routineStatusFailed": "Non riuscita",
   "privateTitle": "Nuova attività di Hermes",
   "privateBody": "Tocca per vederla",
   "groupSummaryCount": "{n} avvisi recenti",
@@ -49,13 +51,15 @@ const Map<String, String> notifIt = {
   "replyFailedBody": "L’agente non ha potuto completare l’attività.",
   "localInstalled": "Hermes locale installato",
   "localInstallError": "Errore durante l’installazione di Hermes locale",
-  "localInstalledBody": "L’agente Hermes locale è stato installato sul dispositivo.",
+  "localInstalledBody":
+      "L’agente Hermes locale è stato installato sul dispositivo.",
   "localInstallErrorBody": "Impossibile completare l’installazione.",
   "localRemoved": "Hermes locale rimosso",
   "localRemoveError": "Errore durante la rimozione di Hermes locale",
   "localRemovedBody": "L’agente Hermes locale è stato rimosso dal dispositivo.",
   "localRemoveErrorBody": "Impossibile rimuovere alcuni file.",
-  "testBody": "Le notifiche funzionano. Ti avviserò quando Hermes termina o ha bisogno di te.",
+  "testBody":
+      "Le notifiche funzionano. Ti avviserò quando Hermes termina o ha bisogno di te.",
   "actOpen": "Apri",
   "bgChannel": "Servizio in background",
   "bgChannelDesc": "Mantiene Hermes attivo quando l’app è chiusa",

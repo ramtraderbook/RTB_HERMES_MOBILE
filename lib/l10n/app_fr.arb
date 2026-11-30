@@ -1,5 +1,7 @@
 {
   "@@locale": "fr",
+  "notifRoutineDetailsTitle": "Afficher les détails des routines",
+  "notifRoutineDetailsSub": "Afficher le nom, l’état et le résumé ; masqués si App Lock est activé.",
   "identityStepPetSelection": "Impossible d’activer la mascotte",
   "identityStepPetVerification": "Impossible de vérifier la mascotte",
   "identityStepMaterialization": "Impossible de préparer l’avatar",
