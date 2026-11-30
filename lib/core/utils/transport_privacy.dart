@@ -1,25 +1,52 @@
+import 'dart:async';
+
 import 'package:http/http.dart' as http;
 
 import '../../rtb/rtb_policy.dart';
 
 /// Follow only same-origin HTTPS GET redirects, retaining caller headers.
-/// The caller applies an overall deadline to the returned future.
+/// [maxRedirects] must be between 0 and 5 inclusive, or an ArgumentError is
+/// thrown before sending. [deadline], if supplied, prevents sends at or after
+/// that instant; callers should also apply a timeout to the returned future.
 Future<http.Response> getSameOriginRedirects(
   http.Client client,
   Uri origin, {
   Map<String, String>? headers,
+  int maxRedirects = 5,
+  DateTime? deadline,
+  DateTime Function()? now,
+  bool Function()? expired,
+  bool Function()? cancelled,
 }) async {
+  if (maxRedirects < 0 || maxRedirects > 5) {
+    throw ArgumentError.value(maxRedirects, 'maxRedirects', 'Must be 0..5');
+  }
+  final clock = now ?? DateTime.now;
   var current = origin;
   for (var redirects = 0; ; redirects++) {
-    final response = await client.get(current, headers: headers);
+    if (cancelled?.call() == true) {
+      throw StateError('Redirect cancelled');
+    }
+    if (expired?.call() == true ||
+        (deadline != null && !clock().isBefore(deadline))) {
+      throw TimeoutException('Redirect deadline expired');
+    }
+    final request = http.Request('GET', current)..followRedirects = false;
+    if (headers != null) request.headers.addAll(headers);
+    final response = await http.Response.fromStream(await client.send(request));
     if (origin.scheme != 'https' ||
-        redirects == 5 ||
+        redirects >= maxRedirects ||
         !const {301, 302, 303, 307, 308}.contains(response.statusCode)) {
       return response;
     }
     final location = response.headers['location']?.trim();
     if (location == null || location.isEmpty) return response;
-    final next = current.resolve(location);
+    final Uri next;
+    try {
+      next = current.resolve(location);
+    } on FormatException {
+      return response;
+    }
     if (next.scheme != 'https' ||
         next.host != origin.host ||
         next.port != origin.port ||

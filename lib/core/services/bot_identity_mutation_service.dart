@@ -12,31 +12,71 @@ typedef MaterializeSelectedProfilePet =
 
 enum BotIdentityMutationStatus { applied, rolledBack, uncertain }
 
+enum BotIdentityMutationStep {
+  petSelection,
+  petVerification,
+  avatarMaterialization,
+  avatarUpload,
+  botMetadata,
+  compensation,
+}
+
+String _safeReason(Object error) {
+  final raw = error is TuiGatewayRpcError
+      ? error.message
+      : error is StateError
+      ? error.message.toString()
+      : error is FormatException
+      ? error.message
+      : 'Operation failed';
+  // Do not display messages containing potential credentials or remote addresses.
+  if (RegExp(
+    r'://|www\.|\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b(bearer|token|password|secret|credential|api.?key|authorization)\b|[a-z0-9_+/=-]{24,}',
+    caseSensitive: false,
+  ).hasMatch(raw)) {
+    return 'Operation failed';
+  }
+  final safe = raw.replaceAll(RegExp(r'[\x00-\x1f\x7f]'), ' ').trim();
+  if (safe.isEmpty) return 'Operation failed';
+  return safe.length > 120 ? '${safe.substring(0, 117)}...' : safe;
+}
+
 final class BotIdentityMutationResult {
   final BotIdentityMutationStatus status;
   final Object? failure;
   final Object? rollbackFailure;
+  final BotIdentityMutationStep? step;
+  String? get reason => failure == null ? null : _safeReason(failure!);
 
   const BotIdentityMutationResult._(
     this.status, {
     this.failure,
     this.rollbackFailure,
+    this.step,
   });
 
   const BotIdentityMutationResult.applied()
     : this._(BotIdentityMutationStatus.applied);
 
-  const BotIdentityMutationResult.rolledBack(Object failure)
-    : this._(BotIdentityMutationStatus.rolledBack, failure: failure);
+  const BotIdentityMutationResult.rolledBack(
+    Object failure, [
+    BotIdentityMutationStep? step,
+  ]) : this._(
+         BotIdentityMutationStatus.rolledBack,
+         failure: failure,
+         step: step,
+       );
 
   const BotIdentityMutationResult.uncertain(
     Object failure,
-    Object rollbackFailure,
-  ) : this._(
-        BotIdentityMutationStatus.uncertain,
-        failure: failure,
-        rollbackFailure: rollbackFailure,
-      );
+    Object rollbackFailure, [
+    BotIdentityMutationStep? step,
+  ]) : this._(
+         BotIdentityMutationStatus.uncertain,
+         failure: failure,
+         rollbackFailure: rollbackFailure,
+         step: step,
+       );
 }
 
 /// Applies the three server-side stores that make up one Bot Mode identity.
@@ -76,10 +116,19 @@ final class BotIdentityMutationService {
 
     final previousIdentity = _previousIdentity(profile, previousAvatar);
 
+    var step = BotIdentityMutationStep.petSelection;
     try {
       AgentProfileAvatar? targetAvatar;
       if (target case PetSpriteIdentity(:final slug)) {
-        final selected = await _selectAndVerify(profileName, slug);
+        if (!await selectPet(profileName, slug)) {
+          throw StateError('Hermes rejected pet selection');
+        }
+        step = BotIdentityMutationStep.petVerification;
+        final selected = await readPet(profileName);
+        if (!selected.enabled || selected.slug != slug) {
+          throw StateError('Hermes did not activate the selected pet');
+        }
+        step = BotIdentityMutationStep.avatarMaterialization;
         final visual = await materializeSelectedPet(profileName, selected);
         if (!visual.companion.isRemote ||
             !visual.companion.isValid ||
@@ -90,10 +139,17 @@ final class BotIdentityMutationService {
           visual.avatar.toDataUri(),
         );
       } else {
-        await _disableAndVerify(profileName);
+        if (!await disablePet(profileName)) {
+          throw StateError('Hermes rejected pet disable');
+        }
+        step = BotIdentityMutationStep.petVerification;
+        if ((await readPet(profileName)).enabled) {
+          throw StateError('Hermes kept a pet active');
+        }
         targetAvatar = target is ProfileImageIdentity ? target.avatar : null;
       }
 
+      step = BotIdentityMutationStep.avatarUpload;
       if (targetAvatar != null && !_sameAvatar(targetAvatar, previousAvatar)) {
         await assets.setProfileAvatar(
           profile: profileName,
@@ -103,6 +159,7 @@ final class BotIdentityMutationService {
         await assets.clearProfileAvatar(profileName);
       }
 
+      step = BotIdentityMutationStep.botMetadata;
       await assets.saveProfileBotMeta(
         profile: profileName,
         title: title,
@@ -128,9 +185,13 @@ final class BotIdentityMutationService {
           identity: previousIdentity,
         );
         await _restorePet(profileName, previousPet);
-        return BotIdentityMutationResult.rolledBack(failure);
+        return BotIdentityMutationResult.rolledBack(failure, step);
       } catch (rollbackFailure) {
-        return BotIdentityMutationResult.uncertain(failure, rollbackFailure);
+        return BotIdentityMutationResult.uncertain(
+          failure,
+          rollbackFailure,
+          step,
+        );
       }
     }
   }

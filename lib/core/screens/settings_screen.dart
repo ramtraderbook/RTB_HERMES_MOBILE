@@ -14,6 +14,7 @@ import 'cache_settings_screen.dart';
 import '../services/active_chat_service.dart';
 import '../services/chat_draft_store.dart';
 import '../services/connection_manager.dart';
+import '../utils/transport_privacy.dart';
 import '../services/active_profile_scope.dart';
 import '../widgets/profile_scope.dart';
 
@@ -1693,9 +1694,19 @@ class _ActiveModelTile extends StatefulWidget {
   State<_ActiveModelTile> createState() => _ActiveModelTileState();
 }
 
+String _restoredHttpGuidance(Strings strings, String url) {
+  final publicBlocked =
+      TransportPrivacy.classify(url) == TransportPrivacyClass.publicCleartext;
+  return '${publicBlocked ? strings.transportPublicBlocked : strings.rtbPrivateHttpRefused} ${strings.setRestoredHttpRepair}';
+}
+
 class _ActiveModelTileState extends State<_ActiveModelTile>
     with ActiveProfileFollower<_ActiveModelTile> {
-  late final DashboardClient _client;
+  DashboardClient? _cachedClient;
+  DashboardClient get _client =>
+      _cachedClient ??= DashboardClient.lazy(widget.connection);
+  bool get _transportBlocked =>
+      !TransportPrivacy.isRtbAllowed(widget.connection.effectiveDashboardUrl);
   // null = pending or failed; empty = confirmed absence of configuration.
   String? _model;
   bool _modelLoadFailed = false;
@@ -1704,7 +1715,6 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
   @override
   void initState() {
     super.initState();
-    _client = DashboardClient.lazy(widget.connection);
     followActiveProfile(widget.profileScope);
     _load();
   }
@@ -1720,7 +1730,7 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
 
   @override
   void dispose() {
-    _client.close();
+    _cachedClient?.close();
     super.dispose();
   }
 
@@ -1729,7 +1739,7 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
   /// info/auxiliary reads together and prefers info, including empty info.
   /// This single tile can publish valid config while the live probe is pending.
   Future<void> _load() async {
-    if (!mounted) return;
+    if (!mounted || _transportBlocked) return;
     // Returning from Models can reload the same profile without changing its
     // epoch. Only the newest load owns publication from either source.
     final generation = ++_loadGeneration;
@@ -1782,6 +1792,18 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
 
   @override
   Widget build(BuildContext context) {
+    if (_transportBlocked) {
+      return ListTile(
+        leading: const Icon(HIcons.smart_toy_outlined),
+        title: Text(Strings.of(context).setActiveModelLabel),
+        subtitle: Text(
+          _restoredHttpGuidance(
+            Strings.of(context),
+            widget.connection.effectiveDashboardUrl,
+          ),
+        ),
+      );
+    }
     return HermesNavRow(
       icon: HIcons.smart_toy_outlined,
       title: Strings.of(context).setActiveModelLabel,
@@ -1790,15 +1812,17 @@ class _ActiveModelTileState extends State<_ActiveModelTile>
           : _model == ''
           ? Strings.of(context).mdlNoActiveModelTitle
           : _model,
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => ModelsScreen(
-            connection: widget.connection,
-            profileScope: widget.profileScope,
+      onTap: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ModelsScreen(
+              connection: widget.connection,
+              profileScope: widget.profileScope,
+            ),
           ),
-        ),
-      ).then((_) => _load()),
+        ).then((_) => _load());
+      },
     );
   }
 }
@@ -3051,7 +3075,9 @@ class _MaintenanceSection extends StatefulWidget {
 
 class _MaintenanceSectionState extends State<_MaintenanceSection> {
   late SavedConnection _connection;
-  late DashboardClient _client;
+  DashboardClient? _cachedClient;
+  DashboardClient get _client =>
+      _cachedClient ??= DashboardClient.lazy(_connection);
   bool _loading = true;
   bool _busy = false; // actualizar o reiniciar en curso
   String? _error;
@@ -3080,7 +3106,6 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
   void initState() {
     super.initState();
     _connection = widget.connection;
-    _client = DashboardClient.lazy(_connection);
     HermesUpdatePreferences.enabled().then((v) {
       if (mounted) setState(() => _hermesAutoUpdate = v);
     });
@@ -3110,7 +3135,7 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
   @override
   void dispose() {
     _updateCap?.cancel();
-    _client.close();
+    _cachedClient?.close();
     super.dispose();
   }
 
@@ -3156,8 +3181,15 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
     } catch (e) {
       if (!mounted || generation != _refreshGeneration) return;
       final s = e.toString();
+      final strings = Strings.of(context);
+      // Classify the saved address itself instead of matching error text.
+      final dashboardUrl = _connection.effectiveDashboardUrl;
+      final policyBlocked =
+          e is ArgumentError && !TransportPrivacy.isRtbAllowed(dashboardUrl);
       setState(() {
-        _error = s.contains('401')
+        _error = policyBlocked
+            ? _restoredHttpGuidance(strings, dashboardUrl)
+            : s.contains('401')
             ? Strings.of(context).setDashTokenNote
             : s.contains('SocketException') || s.contains('timed out')
             ? Strings.of(context).setServerUnreachable
@@ -3240,8 +3272,8 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
       }
     }
     if (refreshed != null) _connection = refreshed;
-    _client.close();
-    _client = DashboardClient.lazy(_connection);
+    _cachedClient?.close();
+    _cachedClient = null;
     await _refresh(forceUpdate: true);
   }
 
@@ -3822,7 +3854,8 @@ class _MaintenanceSectionState extends State<_MaintenanceSection> {
         ],
         // La auto-actualización de Hermes va por el endpoint del dashboard, que
         // no aplica al agente local (ese se actualiza desde su propio panel).
-        if (rtbAllowServerUpdateApply && !widget.connection.onDeviceLoopback) ...[
+        if (rtbAllowServerUpdateApply &&
+            !widget.connection.onDeviceLoopback) ...[
           const SizedBox(height: _panelGap),
           _hermesAutoUpdateTile(colors),
         ],

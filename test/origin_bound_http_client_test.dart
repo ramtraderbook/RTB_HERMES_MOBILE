@@ -186,92 +186,112 @@ void main() {
     await client.get(Uri.parse('http://127.0.0.1:9131/api/fixture'));
     expect(hits, 2);
   });
-  test('restored private HTTP Dashboard is rejected without an HTTP send', () async {
-    final restored = SavedConnection.fromMap({
-      'id': 'restored-fixture',
-      'label': 'Old connection',
-      'host': '192.168.1.8',
-      'port': 8642,
-      'dashboard_url': 'http://192.168.1.8:9119',
-    });
-    expect(restored.effectiveDashboardUrl, 'http://192.168.1.8:9119');
-    const secureStorage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
-    final messenger = TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
-    messenger.setMockMethodCallHandler(secureStorage, (_) async => null);
-    addTearDown(() => messenger.setMockMethodCallHandler(secureStorage, null));
-    final urls = <Uri>[];
-    final inner = MockClient((request) async {
-      urls.add(request.url);
-      return http.Response(
-        request.url.path == '/'
-            ? 'window.__HERMES_SESSION_TOKEN__="fixture-token";'
-            : '{}',
-        200,
+  test(
+    'restored private HTTP Dashboard is rejected without an HTTP send',
+    () async {
+      final restored = SavedConnection.fromMap({
+        'id': 'restored-fixture',
+        'label': 'Old connection',
+        'host': '192.168.1.8',
+        'port': 8642,
+        'dashboard_url': 'http://192.168.1.8:9119',
+      });
+      expect(restored.effectiveDashboardUrl, 'http://192.168.1.8:9119');
+      const secureStorage = MethodChannel(
+        'plugins.it_nomads.com/flutter_secure_storage',
       );
-    });
-    addTearDown(inner.close);
-    // The old instance stays visible and editable. Construction is not I/O.
-    final dashboard = DashboardClient.lazy(restored, httpClientOverride: inner);
-    addTearDown(dashboard.close);
-    final gateway = ApiClient.forConnection(restored, httpClient: inner);
-    addTearDown(gateway.close);
-    await expectLater(dashboard.apiGet('profiles'), throwsArgumentError);
-    expect(await gateway.healthReachable(), isFalse);
-    expect(urls, isEmpty);
-    expect(restored.toMap()['dashboard_url'], 'http://192.168.1.8:9119');
-  });
-
-  test('untrusted TLS never sends a Dashboard request or retries in cleartext',
-      () => HttpOverrides.runZoned(() async {
-        final origin = await HttpServer.bindSecure(
-          InternetAddress.loopbackIPv4,
-          0,
-          tlsContext,
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(secureStorage, (_) async => null);
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(secureStorage, null),
+      );
+      final urls = <Uri>[];
+      final inner = MockClient((request) async {
+        urls.add(request.url);
+        return http.Response(
+          request.url.path == '/'
+              ? 'window.__HERMES_SESSION_TOKEN__="fixture-token";'
+              : '{}',
+          200,
         );
-        var hits = 0;
-        origin.listen((request) async {
-          hits++;
-          await request.response.close();
-        });
-        addTearDown(() => origin.close(force: true));
-        final dashboard = DashboardClient(
-          host: '127.0.0.1',
-          port: origin.port,
-          useHttps: true,
-          manualToken: 'synthetic-tls-token',
-        );
-        addTearDown(dashboard.close);
-        await expectLater(dashboard.apiGet('profiles'), throwsA(isA<HandshakeException>()));
-        expect(hits, 0);
-      }, createHttpClient: _Real().createHttpClient),
+      });
+      addTearDown(inner.close);
+      // The old instance stays visible and editable. Construction is not I/O.
+      final dashboard = DashboardClient.lazy(
+        restored,
+        httpClientOverride: inner,
+      );
+      addTearDown(dashboard.close);
+      // Production always attaches the Dashboard (the Gateway-only branch is
+      // being retired; see no_dashboard_client_ratchet_test.dart).
+      final gateway = ApiClient.forConnection(restored, httpClient: inner);
+      addTearDown(gateway.close);
+      await expectLater(dashboard.apiGet('profiles'), throwsArgumentError);
+      expect(await gateway.healthReachable(), isFalse);
+      expect(urls, isEmpty);
+      expect(restored.toMap()['dashboard_url'], 'http://192.168.1.8:9119');
+    },
   );
 
-  test('Dashboard WebSocket stops at an upgrade redirect',
-      () => HttpOverrides.runZoned(() async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    addTearDown(() => server.close(force: true));
-    final paths = <String>[];
-    server.listen((request) async {
-      paths.add(request.uri.path);
-      request.response.statusCode = paths.length == 1 ? 302 : 404;
-      if (paths.length == 1) {
-        request.response.headers.set(
-          HttpHeaders.locationHeader,
-          'http://127.0.0.1:${server.port}/other-route',
-        );
-      }
-      await request.response.close();
-    });
-    final dictation = HermesDictationStreamClient(
-      dashboardBaseUrl: 'http://127.0.0.1:${server.port}',
-      auth: () async => const DashboardWebSocketAuth(
-        queryName: 'ticket',
-        credential: 'fixture-ticket',
-      ),
-    );
-    expect(await dictation.open(sampleRate: 16000), isNull);
-    expect(paths, ['/api/audio/transcribe-stream']);
-  }, createHttpClient: _Real().createHttpClient));
+  test(
+    'untrusted TLS never sends a Dashboard request or retries in cleartext',
+    () => HttpOverrides.runZoned(() async {
+      final origin = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      var connections = 0;
+      origin.listen((socket) {
+        connections++;
+        SecureSocket.secureServer(socket, tlsContext)
+            .then((secure) {
+              secure.destroy();
+            })
+            .catchError((Object _) {});
+      });
+      addTearDown(origin.close);
+      final dashboard = DashboardClient(
+        host: '127.0.0.1',
+        port: origin.port,
+        useHttps: true,
+        manualToken: 'synthetic-tls-token',
+      );
+      addTearDown(dashboard.close);
+      await expectLater(
+        dashboard.apiGet('profiles'),
+        throwsA(isA<HandshakeException>()),
+      );
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(connections, 1);
+    }, createHttpClient: _Real().createHttpClient),
+  );
+
+  test(
+    'Dashboard WebSocket stops at an upgrade redirect',
+    () => HttpOverrides.runZoned(() async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      final paths = <String>[];
+      server.listen((request) async {
+        paths.add(request.uri.path);
+        request.response.statusCode = paths.length == 1 ? 302 : 404;
+        if (paths.length == 1) {
+          request.response.headers.set(
+            HttpHeaders.locationHeader,
+            'http://127.0.0.1:${server.port}/other-route',
+          );
+        }
+        await request.response.close();
+      });
+      final dictation = HermesDictationStreamClient(
+        dashboardBaseUrl: 'http://127.0.0.1:${server.port}',
+        auth: () async => const DashboardWebSocketAuth(
+          queryName: 'ticket',
+          credential: 'fixture-ticket',
+        ),
+      );
+      expect(await dictation.open(sampleRate: 16000), isNull);
+      expect(paths, ['/api/audio/transcribe-stream']);
+    }, createHttpClient: _Real().createHttpClient),
+  );
 
   for (final status in [301, 302, 303, 307, 308]) {
     for (final authenticated in [false, true]) {

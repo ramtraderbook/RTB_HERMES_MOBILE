@@ -60,6 +60,21 @@ class ProfilePetService {
     }
   }
 
+  /// Strict variants for identity transactions, which must report failures.
+  Future<ProfilePetInfo> readPetForSave(String profile) =>
+      _gateway.profilePetInfo(profile: profile);
+
+  Future<bool> selectPetForSave(String profile, String slug) async {
+    if (!allowWrites) throw StateError('Capability unavailable');
+    await _gateway.profilePetSelect(profile: profile, slug: slug);
+    return true;
+  }
+
+  Future<bool> disablePetForSave(String profile) async {
+    if (!allowWrites) throw StateError('Capability unavailable');
+    return _gateway.profilePetDisable(profile: profile);
+  }
+
   /// Galería adoptable del perfil. `null` solo cuando el gateway no tiene
   /// `pet.*` (`-32601`); una lectura que falla se propaga, para que quien la
   /// pinta pueda decirlo y ofrecer el reintento.

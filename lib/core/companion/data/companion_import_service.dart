@@ -148,7 +148,9 @@ class CompanionImportService {
     }
 
     final rowNames = info.stateRows;
-    if (rowNames.length != rows || rowNames.length > _maxGridAxis) {
+    if (rowNames.isEmpty ||
+        rowNames.length > rows ||
+        rowNames.length > _maxGridAxis) {
       throw CompanionImportException(
         'la taxonomía de filas remota no coincide con el atlas',
       );
@@ -207,7 +209,7 @@ class CompanionImportService {
     }
 
     final extraRows = <Map<String, dynamic>>[];
-    for (var row = 0; row < rows; row++) {
+    for (var row = 0; row < rowNames.length; row++) {
       if (usedRows.contains(row)) continue;
       final count = countFor(rowNames[row], row, rowNames[row]);
       if (count != null) {

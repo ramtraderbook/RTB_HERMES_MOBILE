@@ -1750,6 +1750,7 @@ class CustomHttpTtsEngine implements TtsEngine {
   final String base64Path;
   final String mimeType;
   final http.Client _http;
+  final Duration Function()? elapsed;
   TtsAudioPlayback _player;
   final TtsAudioPlaybackFactory _playbackFactory;
   final _operations = _TtsOperationGate();
@@ -1769,6 +1770,7 @@ class CustomHttpTtsEngine implements TtsEngine {
     http.Client? client,
     TtsAudioPlayback? playback,
     TtsAudioPlaybackFactory? playbackFactory,
+    this.elapsed,
   }) : url = _validateUrl(url),
        _http = OriginBoundHttpClient(client),
        _player =
@@ -1997,7 +1999,14 @@ class CustomHttpTtsEngine implements TtsEngine {
     return chunks;
   }
 
-  Future<({Uint8List bytes, String mimeType})> _synthesize(String text) async {
+  Future<({Uint8List bytes, String mimeType})> _synthesize(
+    String text,
+    bool Function() cancelled,
+  ) async {
+    final stopwatch = Stopwatch()..start();
+    final clock = elapsed ?? () => stopwatch.elapsed;
+    final start = clock();
+    bool expired() => clock() - start >= const Duration(seconds: 45);
     final request = buildRequest(
       url: url,
       bodyTemplate: bodyTemplate,
@@ -2009,9 +2018,53 @@ class CustomHttpTtsEngine implements TtsEngine {
       authSecret: authSecret,
       mimeType: mimeType,
     );
-    final response = await _http
-        .post(request.uri, headers: request.headers, body: request.body)
-        .timeout(const Duration(seconds: 45));
+    Future<http.Response> send() async {
+      if (expired()) throw TimeoutException('Synthesis deadline expired');
+      if (cancelled()) throw StateError('Synthesis cancelled');
+      final response = await _http.post(
+        request.uri,
+        headers: request.headers,
+        body: request.body,
+      );
+      final location = response.headers['location']?.trim();
+      if (response.statusCode != 303 ||
+          request.uri.scheme != 'https' ||
+          location == null ||
+          location.isEmpty) {
+        return response;
+      }
+      final Uri next;
+      try {
+        next = request.uri.resolve(location);
+      } on FormatException {
+        return response;
+      }
+      if (next.scheme != 'https' ||
+          next.host != request.uri.host ||
+          next.port != request.uri.port ||
+          next.userInfo.isNotEmpty) {
+        return response;
+      }
+      return getSameOriginRedirects(
+        _http,
+        next,
+        headers: Map.fromEntries(
+          request.headers.entries.where(
+            (entry) => !const {
+              'content-type',
+              'content-length',
+              'content-encoding',
+              'transfer-encoding',
+            }.contains(entry.key.toLowerCase()),
+          ),
+        ),
+        maxRedirects: 4,
+        expired: expired,
+        cancelled: cancelled,
+      );
+    }
+
+    final response = await send().timeout(const Duration(seconds: 45));
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw TtsUserException(
         TtsUserError.customHttpFailure,
@@ -2040,7 +2093,10 @@ class CustomHttpTtsEngine implements TtsEngine {
       if (!_operations.isCurrent(operation)) return;
       for (final chunk in _chunks(text)) {
         if (!_operations.isCurrent(operation)) break;
-        final audio = await _synthesize(chunk);
+        final audio = await _synthesize(
+          chunk,
+          () => !_operations.isCurrent(operation),
+        );
         if (!_operations.isCurrent(operation)) break;
         await playback.stop();
         if (!_operations.isCurrent(operation)) break;

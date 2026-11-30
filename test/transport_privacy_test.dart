@@ -1,9 +1,116 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:hermes_android/core/utils/transport_privacy.dart';
 import 'package:hermes_android/core/utils/api_error.dart';
 import 'package:hermes_android/l10n/app_localizations_en.dart';
 
 void main() {
+  for (final cap in [0, 5]) {
+    test('redirect limit $cap boundary', () async {
+      final requests = <http.Request>[];
+      final client = MockClient((request) async {
+        requests.add(request);
+        return http.Response(
+          '',
+          302,
+          headers: {'location': '/next${requests.length}'},
+        );
+      });
+      addTearDown(client.close);
+      final response = await getSameOriginRedirects(
+        client,
+        Uri.parse('https://voice.example/start'),
+        maxRedirects: cap,
+      );
+      expect(response.statusCode, 302);
+      expect(requests.length, cap + 1);
+    });
+  }
+  for (final invalid in [-1, 6]) {
+    test('rejects redirect limit $invalid without sending', () async {
+      var sends = 0;
+      final client = MockClient((request) async {
+        sends++;
+        return http.Response('', 200);
+      });
+      addTearDown(client.close);
+      await expectLater(
+        getSameOriginRedirects(
+          client,
+          Uri.parse('https://voice.example/'),
+          maxRedirects: invalid,
+        ),
+        throwsArgumentError,
+      );
+      expect(sends, 0);
+    });
+  }
+
+  for (final expiredInitially in [true, false]) {
+    test(
+      'deadline stops ${expiredInitially ? 'first send' : 'next hop'}',
+      () async {
+        final start = DateTime.utc(2025);
+        var now = start;
+        final requests = <http.Request>[];
+        final client = MockClient((request) async {
+          requests.add(request);
+          now = start.add(const Duration(seconds: 1));
+          return http.Response('', 302, headers: {'location': '/next'});
+        });
+        addTearDown(client.close);
+        await expectLater(
+          getSameOriginRedirects(
+            client,
+            Uri.parse('https://voice.example/start'),
+            deadline: expiredInitially
+                ? start
+                : start.add(const Duration(seconds: 1)),
+            now: () => now,
+          ),
+          throwsA(isA<TimeoutException>()),
+        );
+        expect(
+          requests.map((request) => request.url.path),
+          expiredInitially ? isEmpty : ['/start'],
+        );
+      },
+    );
+  }
+
+  test('redirect helper disables automatic following on every hop', () async {
+    final requests = <http.Request>[];
+    final client = MockClient((request) async {
+      requests.add(request);
+      if (request.followRedirects) {
+        return http.Response('automatically followed unsafe redirect', 200);
+      }
+      if (request.url.path == '/start') {
+        return http.Response('', 302, headers: {'location': '/next'});
+      }
+      return http.Response(
+        '',
+        302,
+        headers: {'location': 'https://other.example/audio'},
+      );
+    });
+    addTearDown(client.close);
+    final response = await getSameOriginRedirects(
+      client,
+      Uri.parse('https://voice.example/start'),
+      headers: {'Authorization': 'Bearer synthetic'},
+    );
+    expect(response.statusCode, 302);
+    expect(requests.map((r) => r.url.path), ['/start', '/next']);
+    expect(requests.every((r) => !r.followRedirects), isTrue);
+    expect(
+      requests.every((r) => r.headers['Authorization'] == 'Bearer synthetic'),
+      isTrue,
+    );
+  });
   group('TransportPrivacy.classify · secure', () {
     test('https:// es seguro', () {
       expect(
