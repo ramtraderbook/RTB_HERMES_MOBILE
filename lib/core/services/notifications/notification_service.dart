@@ -1201,6 +1201,22 @@ class NotificationService
         !showRoutineDetails) {
       return;
     }
+    final android = _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
+    try {
+      final active = await android?.getActiveNotifications();
+      if (active == null ||
+          !active.any(
+            (n) => n.id == record.androidId && n.tag == record.androidTag,
+          )) {
+        return;
+      }
+    } catch (_) {
+      return;
+    }
+    if (!showRoutineDetails) return;
     _pendingDisplays[event.identity.eventKey] = _DurableDisplay(
       kind: event.kind,
       title: event.title,
@@ -2405,6 +2421,7 @@ class NotificationService
     required String jobId,
     String? profile,
     String? preview,
+    bool quiet = false,
   }) {
     final job = compactSessionLabel(title);
     final id = jobId.trim().isEmpty ? null : jobId.trim();
@@ -2418,6 +2435,7 @@ class NotificationService
     return ok
         ? RichCardSpec(
             line: line,
+            quiet: quiet,
             state: BotFaceBitmapState.done,
             openLabel: t.actViewResult,
             conversationTitle: job.isEmpty ? null : job,
@@ -2428,6 +2446,7 @@ class NotificationService
           )
         : RichCardSpec(
             line: line,
+            quiet: quiet,
             state: BotFaceBitmapState.failed,
             retryJobId: id,
             retryProfile: profile == 'default' ? null : profile,
@@ -3790,18 +3809,20 @@ class NotificationService
     // payload que tocar el cuerpo (sin manejo extra en segundo plano).
     final t = NotifL10n.of(_prefs);
     final isApproval = kind == NotificationKind.approval;
+    final effectiveRoutineDetail = routineDetail && showRoutineDetails;
     final redact =
         routineGeneric ||
-        (!routineDetail && hideSensitiveContent) ||
+        (routineDetail && !effectiveRoutineDetail) ||
+        (!effectiveRoutineDetail && hideSensitiveContent) ||
         isApproval;
     // Approval titles are fixed generic copy; preserve that useful signal while
     // redacting every body/preview and keeping lock-screen visibility secret.
-    final displayTitle = routineDetail && rich != null
+    final displayTitle = effectiveRoutineDetail && rich != null
         ? (rich.conversationTitle ?? title)
         : isApproval
         ? title
         : (redact ? t.privateTitle : title);
-    final displayBody = routineDetail && rich != null
+    final displayBody = effectiveRoutineDetail && rich != null
         ? rich.line
         : redact
         ? t.privateBody
@@ -3846,7 +3867,7 @@ class NotificationService
         redact: redact,
         payload: payload,
         spec: rich ?? _defaultRichSpec(kind, title, body, failure: failure),
-        routineDetail: routineDetail,
+        routineDetail: effectiveRoutineDetail,
       );
       if (posted) {
         _log('${kind.name} MOSTRADA rica (id=$id, fg=$appInForeground)');
@@ -3870,15 +3891,16 @@ class NotificationService
         rich?.state == BotFaceBitmapState.failed ||
         rich?.state == BotFaceBitmapState.needsYou;
     final silenced =
-        !mustAlert &&
-        QuietPolicy(_prefs).isQuiet(
-          profile:
-              rich?.muteProfile ??
-              rich?.retryProfile ??
-              rich?.faceProfile ??
-              quietProfile,
-          now: DateTime.now(),
-        );
+        (effectiveRoutineDetail && rich?.quiet == true) ||
+        (!mustAlert &&
+            QuietPolicy(_prefs).isQuiet(
+              profile:
+                  rich?.muteProfile ??
+                  rich?.retryProfile ??
+                  rich?.faceProfile ??
+                  quietProfile,
+              now: DateTime.now(),
+            ));
     final details = AndroidNotificationDetails(
       ch.id,
       ch.name,

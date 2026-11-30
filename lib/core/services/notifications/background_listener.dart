@@ -2429,9 +2429,7 @@ class BackgroundAutomationDiscovery {
                 jobId: execution.jobId,
                 profile: normalizedProfile,
                 claimedAt: execution.claimedAt,
-                finishedAt:
-                    execution.finishedAt ??
-                    DateTime.now().millisecondsSinceEpoch / 1000,
+                finishedAt: execution.finishedAt,
               );
               if (result == null || !notif.showRoutineDetails) return;
               if (foregroundForwarded) {
@@ -2464,6 +2462,7 @@ class BackgroundAutomationDiscovery {
                     jobId: execution.jobId,
                     profile: normalizedProfile,
                     preview: result,
+                    quiet: true,
                   ),
                 );
               } catch (_) {}

@@ -57,7 +57,7 @@ class CronRunsClient {
       ).timeout(const Duration(seconds: 3));
       final rows = data['runs'] ?? data['data'];
       if (rows is! List) return null;
-      final matches = <String, Map>{};
+      final matches = <Map>[];
       for (final row in rows.whereType<Map>()) {
         final id = row['id'];
         final time = row['ended_at'];
@@ -67,11 +67,11 @@ class CronRunsClient {
             time is num &&
             time >= claimedAt &&
             time <= finishedAt) {
-          matches[id] = row;
+          matches.add(row);
         }
       }
       if (matches.length != 1) return null;
-      final preview = matches.values.single['preview'];
+      final preview = matches.single['preview'];
       return preview is String && preview.trim().isNotEmpty ? preview : null;
     } catch (_) {
       return null;

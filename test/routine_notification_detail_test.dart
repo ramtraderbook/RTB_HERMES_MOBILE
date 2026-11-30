@@ -20,6 +20,7 @@ class FakeDashboard extends DashboardClient {
   FakeDashboard() : super(host: '127.0.0.1', port: 1, manualToken: 'unused');
   String status = 'running';
   int historyCalls = 0;
+  int? finishedAt = 1010;
   Future<Map<String, dynamic>> Function()? runs;
   @override
   Future<Map<String, dynamic>> apiGet(
@@ -40,7 +41,7 @@ class FakeDashboard extends DashboardClient {
               'id': 'execution',
               'status': status,
               'claimed_at': 1000,
-              'finished_at': 1010,
+              'finished_at': finishedAt,
             },
           },
         ],
@@ -89,6 +90,10 @@ void main() {
   late Sink sink;
   late List<InAppNotice> notices;
   late Completer<void> foregroundUpdated;
+  late Completer<void> activeChecked;
+  Completer<bool>? permissionGate;
+  Completer<void>? permissionEntered;
+  var dismissed = false;
   final connection = SavedConnection(
     id: 'test',
     label: 'Test',
@@ -109,9 +114,26 @@ void main() {
       'notif_background_listen': true,
       'notif_hide_sensitive_content': false,
     });
+    dismissed = false;
+    permissionGate = null;
+    permissionEntered = null;
+    activeChecked = Completer<void>();
     messenger.setMockMethodCallHandler(
       channel,
       (call) async => switch (call.method) {
+        'areNotificationsEnabled' when permissionGate != null =>
+          await (() async {
+            if (!permissionEntered!.isCompleted) permissionEntered!.complete();
+            return await permissionGate!.future;
+          })(),
+        'getActiveNotifications' => (() {
+          if (!activeChecked.isCompleted) activeChecked.complete();
+          return dismissed || sink.posts.isEmpty
+              ? <Object?>[]
+              : <Object?>[
+                  {'id': sink.posts.last['id'], 'tag': sink.posts.last['tag']},
+                ];
+        })(),
         'initialize' || 'areNotificationsEnabled' => true,
         'getNotificationAppLaunchDetails' => {
           'notificationLaunchedApp': false,
@@ -274,8 +296,63 @@ void main() {
       expect(sink.posts.last['text'], 'Falló · result');
       expect(sink.posts.last['id'], sink.posts.first['id']);
       expect(sink.posts.last['tag'], sink.posts.first['tag']);
+      expect(sink.posts.last['alert'], isFalse);
     },
   );
+  for (final key in ['notif_hide_sensitive_content', 'app_lock_enabled']) {
+    test('$key enabled while platform is pending redacts routine', () async {
+      permissionGate = Completer<bool>();
+      permissionEntered = Completer<void>();
+      final pending = service.cronFinished(
+        title: 'secret job',
+        ok: false,
+        connId: 'test',
+        sessionId: 'cron_job_1',
+        executionId: 'run',
+        jobId: 'job',
+        preview: 'private result',
+      );
+      await permissionEntered!.future.timeout(const Duration(seconds: 2));
+      await prefs.setBool(key, true);
+      permissionGate!.complete(true);
+      await pending;
+      expect(sink.posts.single['title'], 'Tareas programadas');
+      expect(sink.posts.single['text'], 'Nueva actividad');
+      expect(sink.posts.single.toString(), isNot(contains('private result')));
+    });
+  }
+  test('two matching rows with the same id are ambiguous', () async {
+    dashboard.runs = () async => {
+      'runs': [rowAt(1005, 'one'), rowAt(1005, 'two')],
+    };
+    await notify();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(sink.posts, hasLength(1));
+    expect(sink.posts.single['text'], 'Falló');
+  });
+  test('missing finish time cannot match history', () async {
+    dashboard.finishedAt = null;
+    dashboard.runs = () async => {
+      'runs': [rowAt(1005, 'wrong')],
+    };
+    final row = await notify();
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(row['text'], 'Falló');
+    expect(sink.posts, hasLength(1));
+    expect(dashboard.historyCalls, 0);
+  });
+  test('dismissed routine is not reposted after history completes', () async {
+    final pending = Completer<Map<String, dynamic>>();
+    dashboard.runs = () => pending.future;
+    await notify();
+    dismissed = true;
+    pending.complete({
+      'runs': [rowAt(1005, 'result')],
+    });
+    await activeChecked.future.timeout(const Duration(seconds: 2));
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(sink.posts, hasLength(1));
+  });
   test('foreground forwards status first then matched preview', () async {
     await prefs.setBool(BackgroundListener.uiForegroundKey, true);
     final pending = Completer<Map<String, dynamic>>();
