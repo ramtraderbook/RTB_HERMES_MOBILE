@@ -2459,6 +2459,11 @@ class BackgroundAutomationDiscovery {
                     finishedAt: execution.finishedAt,
                   )
                 : Future<String?>.value(null);
+            // Single-delivery invariant: each routine is posted exactly once,
+            // after at most this bounded wait for its summary. A summary that
+            // arrives later is dropped on purpose: Android cannot update a
+            // notification only if it is still shown, so a second post could
+            // revive a card the user already dismissed.
             pendingDeliveries.add(() async {
               try {
                 final result = await read.timeout(
