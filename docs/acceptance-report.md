@@ -9,6 +9,13 @@ is required; **NOT VERIFIED** means no outcome evidence yet.
 Environment: production VPS (Windows Server 2022), Hermes 8545feeb, app branch `f7-routines-parity`
 (F0–F7 + F8 work), local gate `tool/rtb/local-gate.sh` (GitHub Actions disabled by the owner).
 
+## Owner delivery record
+
+- Date: 2026-12-07 (owner report).
+- The owner built and signed version 1.4.4 on the production VPS from `main` at `5ad4f45` (merge of PR #5): `RTB-Hermes-1.4.4-5ad4f45.apk`, file time 2026-11-30 06:25 (VPS local time), SHA-256 `98A915054EA50D8017A8848410E704287CBFABB372F2E351C0844D16FB41B7AE`.
+- The commit is taken from the APK file name; `git log` was not captured on the VPS.
+- The owner installed the APK on the Android phone and reported that device checks went fine overall. This is a general owner confirmation, not per-row evidence; the PARTIAL/BLOCKED rows below remain unchanged until each check's own evidence is recorded.
+
 ## Owner actions remaining before release
 
 1. Complete phone acceptance on the signed candidate. The Dashboard owner grant already works in the authenticated Android browser; searching from the app still needs verification.
