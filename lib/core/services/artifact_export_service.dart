@@ -81,7 +81,7 @@ final class PlatformArtifactExportActions implements ArtifactExportActions {
     final unique = DateTime.now().microsecondsSinceEpoch;
     final file = File('${directory.path}/artifact-$unique-$safeName');
     await file.writeAsBytes(bytes, flush: true);
-    await Share.shareXFiles([XFile(file.path, mimeType: mimeType)]);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: mimeType)]));
   }
 
   @override

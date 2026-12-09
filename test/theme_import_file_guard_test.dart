@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
-import 'package:file_picker/file_picker.dart';
+import 'support/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/screens/themes_screen.dart';
 import 'package:hermes_android/core/theme/theme_profile_codec.dart';
@@ -20,7 +20,7 @@ void main() {
         listened = true;
         controller.close();
       });
-      final selected = PlatformFile(
+      final selected = TestPickedFile(
         name: 'oversized.json',
         size: ThemeProfileCodec.maxBytes + 1,
         readStream: stream,
@@ -45,7 +45,7 @@ void main() {
         yield const [2];
       }
 
-      final selected = PlatformFile(
+      final selected = TestPickedFile(
         name: 'misreported.json',
         size: 1,
         readStream: source(),
@@ -63,7 +63,7 @@ void main() {
       'reads an unknown-size stream when it remains within the limit',
       () async {
         final expected = Uint8List.fromList(const [1, 2, 3, 4]);
-        final selected = PlatformFile(
+        final selected = TestPickedFile(
           name: 'theme.json',
           size: 0,
           readStream: Stream.value(expected),

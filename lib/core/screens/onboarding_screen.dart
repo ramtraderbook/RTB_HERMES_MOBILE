@@ -1260,7 +1260,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   Future<void> _send(String command) async {
     try {
-      await Share.share(command);
+      await SharePlus.instance.share(ShareParams(text: command));
     } catch (_) {}
   }
 

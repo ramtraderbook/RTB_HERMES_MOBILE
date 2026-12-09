@@ -59,7 +59,7 @@ abstract interface class ColdStartStorage implements SealedFileIo {
 
 final class SecureColdStartStorage implements ColdStartStorage {
   SecureColdStartStorage({
-    FlutterSecureStorage secureStorage = const FlutterSecureStorage(),
+    FlutterSecureStorage secureStorage = defaultSecureStorage,
     Future<Directory> Function()? directory,
   }) : _secure = secureStorage,
        _directory = directory ?? _supportDirectory,

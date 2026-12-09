@@ -35,6 +35,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
@@ -2624,7 +2626,7 @@ class CancelledTurnTombstoneStore {
   /// a stopped turn. The secure-storage entry an older version wrote is
   /// moved there when first read.
   factory CancelledTurnTombstoneStore.secure({
-    FlutterSecureStorage secureStorage = const FlutterSecureStorage(),
+    FlutterSecureStorage secureStorage = defaultSecureStorage,
   }) {
     final files = SealedLocalFiles(
       SealedLocalFiles.tombstones,

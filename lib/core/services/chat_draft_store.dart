@@ -128,7 +128,7 @@ class ChatDraftStore {
 
   ChatDraftStore(
     this._prefs, {
-    FlutterSecureStorage secureStorage = const FlutterSecureStorage(),
+    FlutterSecureStorage secureStorage = defaultSecureStorage,
     Future<bool> Function(AttachmentDraft)? deletePrivateCopy,
     this.mutationNamespaceForTesting = '',
   }) : _secure = secureStorage,

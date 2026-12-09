@@ -1529,13 +1529,13 @@ class _GeneratedMediaAttachmentCardState
     final file = _file;
     if (file == null) return;
     try {
-      await Share.shareXFiles([
+      await SharePlus.instance.share(ShareParams(files: [
         XFile(
           file.path,
           name: widget.reference.displayName,
           mimeType: widget.reference.mimeType,
         ),
-      ]);
+      ]));
     } catch (_) {
       if (mounted) _showActionError();
     }
@@ -2885,5 +2885,5 @@ Future<void> saveMediaToGallery(
 /// Abre el selector de compartir del sistema con [file]. Vale tanto para
 /// imágenes como para vídeo: `share_plus` decide el tipo por extensión.
 Future<void> shareMediaFile(File file) async {
-  await Share.shareXFiles([XFile(file.path)]);
+  await SharePlus.instance.share(ShareParams(files: [XFile(file.path)]));
 }

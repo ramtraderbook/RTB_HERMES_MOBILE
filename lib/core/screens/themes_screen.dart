@@ -40,45 +40,14 @@ import '../feedback/feedback_policy.dart';
 
 @visibleForTesting
 Future<Uint8List> readThemeImportBytes(PlatformFile selected) async {
-  if (selected.size > ThemeProfileCodec.maxBytes) {
+  final length = selected.lengthSync();
+  if (length != null && length > ThemeProfileCodec.maxBytes) {
     throw const ThemeProfileCodecException(
       'payload_too_large',
       'Theme payload exceeds 64 KiB',
     );
   }
-
-  final eagerBytes = selected.bytes;
-  if (eagerBytes != null) {
-    if (eagerBytes.length > ThemeProfileCodec.maxBytes) {
-      throw const ThemeProfileCodecException(
-        'payload_too_large',
-        'Theme payload exceeds 64 KiB',
-      );
-    }
-    return eagerBytes;
-  }
-
-  final stream = selected.readStream;
-  if (stream != null) return _readBoundedThemeBytes(stream);
-
-  final path = selected.path;
-  if (path != null) {
-    final file = File(path);
-    if (await file.length() > ThemeProfileCodec.maxBytes) {
-      throw const ThemeProfileCodecException(
-        'payload_too_large',
-        'Theme payload exceeds 64 KiB',
-      );
-    }
-    return _readBoundedThemeBytes(
-      file.openRead(0, ThemeProfileCodec.maxBytes + 1),
-    );
-  }
-
-  throw const ThemeProfileStoreException(
-    'file_unreadable',
-    'The selected theme could not be read',
-  );
+  return _readBoundedThemeBytes(selected.readAsByteStream());
 }
 
 Future<Uint8List> _readBoundedThemeBytes(Stream<List<int>> stream) async {
@@ -227,12 +196,12 @@ class _ThemesScreenState extends State<ThemesScreen> {
       final directory = await getTemporaryDirectory();
       final file = File('${directory.path}/${profile.id}.hermes-theme.json');
       await file.writeAsString(raw, flush: true);
-      await Share.shareXFiles([
+      await SharePlus.instance.share(ShareParams(files: [
         XFile(
           file.path,
           mimeType: 'application/vnd.xpetalab.hermes-theme+json',
         ),
-      ]);
+      ]));
     } on Object {
       if (mounted) {
         _message(Strings.of(context).i18n131ThemeExportFailed);
@@ -245,14 +214,12 @@ class _ThemesScreenState extends State<ThemesScreen> {
     if (root == null || _busy) return;
     setState(() => _busy = true);
     try {
-      final picked = await FilePicker.platform.pickFiles(
+      final picked = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ['json'],
-        withData: false,
-        withReadStream: true,
       );
-      if (picked == null || picked.files.isEmpty) return;
-      final selected = picked.files.single;
+      if (picked == null) return;
+      final selected = picked;
       final bytes = await readThemeImportBytes(selected);
       final decoded = ThemeProfileCodec.decodeBytes(bytes);
       final validation = ThemeProfileValidator.validate(decoded.profile);

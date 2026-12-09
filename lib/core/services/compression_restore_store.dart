@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'secure_storage.dart';
+
 import '../models/session.dart';
 
 /// Where a manual `/compress` ran, so a relaunched app can ask the gateway
@@ -23,7 +25,7 @@ abstract interface class CompressionRestoreStorage {
 final class FlutterSecureCompressionRestoreStorage
     implements CompressionRestoreStorage {
   FlutterSecureCompressionRestoreStorage({FlutterSecureStorage? secureStorage})
-    : _secureStorage = secureStorage ?? const FlutterSecureStorage();
+    : _secureStorage = secureStorage ?? defaultSecureStorage;
 
   static const storageKey = 'compression_restore_v1';
 

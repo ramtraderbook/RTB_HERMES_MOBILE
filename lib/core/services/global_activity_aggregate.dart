@@ -6,6 +6,8 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'secure_storage.dart';
+
 import '../models/desktop_active_session.dart';
 import 'tui_gateway_client.dart';
 
@@ -605,7 +607,7 @@ final class GlobalActivityJournal {
        _now = now ?? DateTime.now;
 
   factory GlobalActivityJournal.secure({
-    FlutterSecureStorage storage = const FlutterSecureStorage(),
+    FlutterSecureStorage storage = defaultSecureStorage,
   }) => GlobalActivityJournal(
     read: () => storage.read(key: _storageKey),
     write: (value) => storage.write(key: _storageKey, value: value),

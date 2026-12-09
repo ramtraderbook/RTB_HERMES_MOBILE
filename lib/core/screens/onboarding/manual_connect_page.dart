@@ -528,12 +528,11 @@ class _ManualConnectPageState extends State<ManualConnectPage>
   }
 
   Future<void> _importKey() async {
-    final res = await FilePicker.platform.pickFiles(withData: true);
-    final bytes = res == null || res.files.isEmpty
-        ? null
-        : res.files.first.bytes;
-    if (bytes == null || !mounted) return;
+    final picked = await FilePicker.pickFile();
+    if (picked == null || !mounted) return;
     try {
+      final bytes = await picked.readAsBytes();
+      if (!mounted) return;
       _sshSecret.text = utf8.decode(bytes).trim();
       _keyTyped();
     } catch (_) {

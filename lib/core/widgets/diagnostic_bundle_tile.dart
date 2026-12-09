@@ -176,7 +176,7 @@ class DiagnosticBundleController {
   }
 
   static Future<void> _defaultShareFile(File file) async {
-    await Share.shareXFiles([XFile(file.path, mimeType: 'application/json')]);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/json')]));
   }
 }
 

@@ -49,24 +49,24 @@ dependencies:
 
   # Misc
   url_launcher: ^6.3.0
-  package_info_plus: ^8.0.0
+  package_info_plus: ^10.2.2
   app_links: ^6.3.0 # deep link hermes://pair (abrir la app ya rellena)
-  share_plus: ^10.1.4 # compartir imágenes generadas (spec 030)
+  share_plus: ^13.3.1 # compartir imágenes generadas (spec 030)
   gal: ^2.3.1 # guardar imágenes generadas en la galería (spec 030)
 
   # Markdown syntax highlighting
   highlight: ^0.7.0
-  flutter_secure_storage: ^10.3.1
+  flutter_secure_storage: ^11.2.0
   image_picker: ^1.2.2
   # Configura explícitamente el Photo Picker múltiple nativo en Android 13+.
   # Ya era dependencia transitiva de image_picker; declararla permite usar su
   # API pública sin depender accidentalmente de una dependencia indirecta.
   image_picker_android: ^0.8.13+19
   image_picker_platform_interface: ^2.11.1
-  file_picker: ^10.0.0
+  file_picker: ^13.6.0
 
   # App lock (biometric/PIN)
-  local_auth: ^2.3.0
+  local_auth: ^3.0.2
   crypto: ^3.0.6
   # ChaCha20-Poly1305 of the cold-start tail files (cold_start_tail_cipher).
   # Already resolved through dartssh2: pinned to the version the lock holds.
@@ -91,7 +91,7 @@ dependencies:
   flutter_foreground_task: ^9.2.2
 
   # SSH: cliente puro Dart (terminal PTY + SFTP) y emulador de terminal
-  dartssh2: ^2.9.0
+  dartssh2: ^4.3.0
   xterm: ^4.0.0
   sqflite: ^2.4.3
   video_player: ^2.14.0

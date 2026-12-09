@@ -2137,10 +2137,8 @@ class RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
             ));
           }
         case AttachmentSourceChoice.files:
-          final result = await FilePicker.platform.pickFiles(
-            allowMultiple: true,
-          );
-          for (final f in result?.files ?? const <PlatformFile>[]) {
+          final result = await FilePicker.pickFiles();
+          for (final f in result) {
             if (!AttachmentUploader.isAllowedDocumentName(f.name)) {
               blocked.add(f.name);
               continue;

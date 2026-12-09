@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
+import '../../support/picked_file.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/widgets/chat/mention_chips.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -442,26 +443,24 @@ Future<void> _insertFromKeyboard(
   await _settlePaste(tester);
 }
 
-final class _PickedFiles extends FilePicker {
+final class _PickedFiles extends FilePickerPlatform {
   _PickedFiles(this.files);
-
   final List<PlatformFile> files;
 
   @override
-  Future<FilePickerResult?> pickFiles({
+  Future<List<PlatformFile>> pickFiles({
     String? dialogTitle,
     String? initialDirectory,
     FileType type = FileType.any,
     List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileLoading,
-    @Deprecated('Kept to match FilePicker') bool allowCompression = false,
     int compressionQuality = 0,
-    bool allowMultiple = false,
-    bool withData = false,
-    bool withReadStream = false,
-    bool lockParentWindow = false,
-    bool readSequential = false,
-  }) async => FilePickerResult(files);
+    dynamic androidOptions,
+    dynamic darwinOptions,
+    dynamic windowsOptions,
+    dynamic linuxOptions,
+    dynamic webOptions,
+  }) async => files;
 }
 
 final class _PickedPhotos extends ImagePickerPlatform {
@@ -566,13 +565,13 @@ PlatformFile _pickedFile(String name, int bytes) {
   });
   final file = File('${dir.path}/$name')
     ..writeAsBytesSync(Uint8List(bytes)..fillRange(0, bytes, 0x61));
-  return PlatformFile(name: name, size: bytes, path: file.path);
+  return TestPickedFile(name: name, size: bytes, path: file.path);
 }
 
 void _useFilePicker(List<PlatformFile> files) {
   // The plugin leaves its instance unset under test: never read it back.
-  FilePicker.platform = _PickedFiles(files);
-  addTearDown(() => FilePicker.platform = _PickedFiles(const []));
+  FilePickerPlatform.instance = _PickedFiles(files);
+  addTearDown(() => FilePickerPlatform.instance = _PickedFiles(const []));
 }
 
 Future<void> _pickFrom(

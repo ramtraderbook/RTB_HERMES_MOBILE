@@ -42,7 +42,7 @@ class _FakeSftpFile implements SftpFile {
   final String path;
 
   @override
-  Future<void> writeBytes(Uint8List data, {int offset = 0}) async {
+  Future<void> writeBytes(Uint8List data, {int offset = 0, int chunkSize = 32768, int maxPendingRequests = 64}) async {
     await sftp.gate?.future;
     sftp.files[path]?.addAll(data);
   }
@@ -121,7 +121,7 @@ class _FakeSftp implements SftpClient {
   }
 
   @override
-  void close() {}
+  Future<void> close() async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -136,7 +136,7 @@ class _FakeClient implements SSHClient {
   bool get isClosed => closed;
 
   @override
-  void close() {
+  Future<void> close() async {
     closed = true;
     closeCalls++;
   }

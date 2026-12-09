@@ -55,12 +55,8 @@ class ProjectUploadPick {
 typedef ProjectUploadPicker = Future<ProjectUploadPick?> Function();
 
 Future<ProjectUploadPick?> pickProjectUpload() async {
-  final result = await FilePicker.platform.pickFiles(
-    allowMultiple: false,
-    withData: false,
-  );
-  if (result == null || result.files.isEmpty) return null;
-  final picked = result.files.single;
+  final picked = await FilePicker.pickFile();
+  if (picked == null) return null;
   final path = picked.path;
   if (path == null || path.isEmpty) {
     return ProjectUploadPick(localPath: '', name: picked.name, size: 0);
@@ -68,7 +64,7 @@ Future<ProjectUploadPick?> pickProjectUpload() async {
   return ProjectUploadPick(
     localPath: path,
     name: picked.name,
-    size: picked.size,
+    size: await picked.length() ?? 0,
   );
 }
 
