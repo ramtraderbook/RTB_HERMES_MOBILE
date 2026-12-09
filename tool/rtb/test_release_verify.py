@@ -1,0 +1,141 @@
+import importlib.util
+import json
+from pathlib import Path
+import tempfile
+import subprocess
+import unittest
+from unittest.mock import patch
+
+SPEC = importlib.util.spec_from_file_location('release_verify', Path(__file__).with_name('release_verify.py'))
+module = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(module)
+
+
+class ReleaseVerifyTest(unittest.TestCase):
+    def test_failures_identify_step_and_redact_external_output(self):
+        scenarios = [
+            ('sign-preflight', False, None), ('build', True, None),
+            ('package', True, 'wrong.package'), ('signature', True, None),
+            ('secrets', True, None), ('destinations', True, None),
+        ]
+        order = ['build', 'package', 'signature', 'secrets', 'destinations']
+        signature = 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64
+        for failed, configured, package in scenarios:
+            with self.subTest(failed=failed), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                apk = root / 'build/app/outputs/flutter-apk/app-full-release.apk'
+                apk.parent.mkdir(parents=True)
+                apk.write_bytes(b'apk')
+                calls = []
+                def run(step, args):
+                    calls.append(step)
+                    if step == failed and package is None:
+                        raise RuntimeError('storePassword=private-password storeFile=/private/key.p12')
+                    return {'package': package or 'com.rtb.hermes.mobile', 'signature': signature}.get(step, '')
+                with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run), patch.object(module, 'signing_configured', return_value=configured):
+                    self.assertEqual(module.main(['failure']), 1)
+                expected = [] if failed == 'sign-preflight' else order[:order.index(failed) + 1]
+                self.assertEqual(calls, expected)
+                directory = root / '.toolchain/evidence/release-failure'
+                report = json.loads((directory / 'report.json').read_text())
+                self.assertEqual(report['failed_step'], failed)
+                for name in ('report.json', 'report.md'):
+                    contents = (directory / name).read_text()
+                    self.assertNotIn('private-password', contents)
+                    self.assertNotIn('/private/key.p12', contents)
+                    self.assertIn(failed, contents)
+
+    def test_wrapper_forwards_arguments(self):
+        script = str(Path(__file__).with_name('release_verify.sh').resolve()).replace('\\\\', '/')
+        with tempfile.TemporaryDirectory() as tmp:
+            fake = Path(tmp) / 'python'
+            fake.write_text('#!/usr/bin/env bash\nprintf "<%s>\\n" "$@"\n')
+            fake.chmod(0o755)
+            posix_tmp = tmp.replace('\\', '/')
+            if len(posix_tmp) > 2 and posix_tmp[1] == ':':
+                posix_tmp = '/' + posix_tmp[0].lower() + posix_tmp[2:]
+            command = 'PATH="$1:$PATH" bash "$2" label --apk "a b.apk"'
+            result = subprocess.run(['bash', '-c', command, 'test', posix_tmp, script], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout.splitlines(), ['<tool/rtb/release_verify.py>', '<label>', '<--apk>', '<a b.apk>'])
+
+    def test_apksigner_v2_signer_format(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk = root / 'input.apk'
+            apk.write_bytes(b'apk')
+            signature = ('Verified using v2 scheme (APK Signature Scheme v2): true\n'
+                         'Number of signers: 1\nV2 Signer: certificate SHA-256 digest: ' + 'b' * 64 + '\n')
+            def run(step, args):
+                return {'package': 'com.rtb.hermes.mobile', 'signature': signature}.get(step, '')
+            with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run):
+                self.assertEqual(module.main(['v2', '--apk', str(apk)]), 0)
+            report = json.loads((root / '.toolchain/evidence/release-v2/report.json').read_text())
+            self.assertEqual(report['signer_sha256'], 'b' * 64)
+
+    def test_destination_findings_reported_on_failure_without_other_output(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk = root / 'input.apk'
+            apk.write_bytes(b'apk')
+            signature = 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64
+            def run(args, **kwargs):
+                if 'application-id' in args:
+                    return subprocess.CompletedProcess(args, 0, 'com.rtb.hermes.mobile\n', '')
+                if '--print-certs' in args:
+                    return subprocess.CompletedProcess(args, 0, signature, '')
+                if 'static' in args:
+                    return subprocess.CompletedProcess(args, 1, 'automatic github.com\nunclassified evil.example\nprivate-secret\n', 'private-secret')
+                return subprocess.CompletedProcess(args, 0, '', '')
+            with patch.object(module, 'ROOT', root), patch.object(module.subprocess, 'run', side_effect=run):
+                self.assertEqual(module.main(['hosts', '--apk', str(apk)]), 1)
+            directory = root / '.toolchain/evidence/release-hosts'
+            report = json.loads((directory / 'report.json').read_text())
+            self.assertEqual(report['destinations'], {'automatic': ['github.com'], 'user-initiated': [], 'unclassified': ['evil.example'], 'unexpected-automatic': []})
+            for name in ('report.json', 'report.md'):
+                contents = (directory / name).read_text()
+                self.assertIn('evil.example', contents)
+                self.assertNotIn('private-secret', contents)
+
+    def test_destination_categories_fail_closed(self):
+        output = 'automatic github.com\nuser-initiated player.vimeo.com\nunclassified unknown.example\n'
+        self.assertEqual(module.destination_hosts(output), {
+            'automatic': ['github.com'], 'user-initiated': ['player.vimeo.com'],
+            'unclassified': ['unknown.example'], 'unexpected-automatic': []})
+
+    def test_build_order_and_reports(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk = root / 'build/app/outputs/flutter-apk/app-full-release.apk'
+            apk.parent.mkdir(parents=True)
+            apk.write_bytes(b'apk')
+            calls = []
+            def run(step, args):
+                calls.append(step)
+                return {'package': 'com.rtb.hermes.mobile', 'signature': 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64}.get(step, '')
+            with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run), patch.object(module, 'signing_configured', return_value=True):
+                self.assertEqual(module.main(['test']), 0)
+            self.assertEqual(calls, ['build', 'package', 'signature', 'secrets', 'destinations'])
+            report = json.loads((root / '.toolchain/evidence/release-test/report.json').read_text())
+            self.assertEqual(report['status'], 'pass')
+            self.assertTrue((root / '.toolchain/evidence/release-test/report.md').is_file())
+
+    def test_apk_failure_is_fail_fast_and_redacted(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk = root / 'input.apk'
+            apk.write_bytes(b'apk')
+            calls = []
+            def run(step, args):
+                calls.append(step)
+                if step == 'signature':
+                    raise RuntimeError('secret-material')
+                return 'com.rtb.hermes.mobile'
+            with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run):
+                self.assertEqual(module.main(['test', '--apk', str(apk)]), 1)
+            self.assertEqual(calls, ['package', 'signature'])
+            for name in ('report.json', 'report.md'):
+                self.assertNotIn('secret-material', (root / '.toolchain/evidence/release-test' / name).read_text())
+
+if __name__ == '__main__':
+    unittest.main()

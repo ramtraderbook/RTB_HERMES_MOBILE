@@ -21,6 +21,8 @@ Play inspection-tool digests, and the GitHub CLI verifier digest.
 
 GitHub Actions is disabled for RTB; run `tool/rtb/local-gate.sh` locally instead. The upstream release lanes below are historical, not RTB release authority. Create the owner-controlled signing key with `tool/rtb/create-signing-key.ps1` and set `RTB_KEY_PROPERTIES` to its properties file outside the checkout. Keep the key and properties private.
 
+Run `bash tool/rtb/release_verify.sh <label>` to build the signed full release and verify it, or add `--apk <path>` to verify an existing signed APK without building. The command writes `report.json` and `report.md` under `.toolchain/evidence/release-<label>/` and fails on the first failed check. It checks the package, v2+ signature, APK SHA-256, APK secret scan and static destination policy. The report separates automatic, user-initiated and unclassified URL hosts; unclassified hosts fail the check. Existing reports for the same label are overwritten. Static destination inspection is not a runtime network capture, and incomplete entries limit its coverage. A passing result is not publication approval.
+
 For each candidate APK, run `apkanalyzer manifest application-id <apk>` and require `com.rtb.hermes.mobile`; run `apksigner verify --verbose --print-certs <apk>` and compare the certificate SHA-256 with the owner-recorded RTB signer fingerprint through a trusted channel. Reject a mismatch or failed signature verification; never publish signing material.
 
 ## Public-repository CI is verification-only

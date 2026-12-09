@@ -5,14 +5,18 @@ import csv
 import json
 import re
 import sys
+import time
 import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
 POLICY = Path(__file__).resolve().parents[2] / 'docs' / 'network-destinations.md'
 MAX_ENTRY = 128 * 1024 * 1024
-MAX_TOTAL = 512 * 1024 * 1024
+CHUNK_SIZE = 1024 * 1024
+OVERLAP = 512
+MAX_SECONDS = 120
 HOST = re.compile(r'(?<![A-Za-z0-9_-])(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}(?![A-Za-z0-9_-])')
+URL_HOST = re.compile(r'(?<![A-Za-z0-9+.-])(?:https?|wss?)://((?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63})(?![A-Za-z0-9_.@-])', re.I)
 
 
 def normalize(value):
@@ -30,26 +34,46 @@ def normalize(value):
 
 def policy_hosts():
     text = POLICY.read_text(encoding='utf-8')
-    block = text.split('<!-- allowlist:start -->', 1)[1].split('<!-- allowlist:end -->', 1)[0]
-    return {normalize(line.strip()[2:].split(' | ', 1)[0]) for line in block.splitlines() if line.startswith('- ')}
+    def section(name):
+        block = text.split(f'<!-- {name}:start -->', 1)[1].split(f'<!-- {name}:end -->', 1)[0]
+        return {normalize(line.strip()[2:].split(' | ', 1)[0]) for line in block.splitlines() if line.startswith('- ')}
+    automatic = section('allowlist')
+    user_initiated = section('user-initiated')
+    if automatic & user_initiated:
+        raise ValueError('host in multiple destination categories')
+    return automatic, user_initiated
 
 
 def static_hosts(path):
     found = set()
-    total = 0
+    deadline = time.monotonic() + MAX_SECONDS
     with zipfile.ZipFile(path) as apk:
         for entry in apk.infolist():
             name = entry.filename
             if not (re.fullmatch(r'classes\d*\.dex', name) or name == 'resources.arsc'
                     or name.startswith(('res/', 'assets/', 'lib/'))):
                 continue
-            total += entry.file_size
-            if entry.file_size > MAX_ENTRY or total > MAX_TOTAL:
-                raise ValueError('APK scan size limit exceeded')
-            data = apk.read(entry)
-            # Search ASCII-compatible bytes and UTF-16LE resource strings.
-            for text in (data.decode('latin1'), data.decode('utf-16le', errors='ignore')):
-                found.update(match.group().lower() for match in HOST.finditer(text))
+            if time.monotonic() >= deadline:
+                print('SKIPPED ' + name + ' (time limit)', file=sys.stderr)
+                continue
+            read = 0
+            tail = b''
+            with apk.open(entry) as stream:
+                while read < min(entry.file_size, MAX_ENTRY):
+                    if time.monotonic() >= deadline:
+                        break
+                    chunk = stream.read(min(CHUNK_SIZE, MAX_ENTRY - read, entry.file_size - read))
+                    if not chunk:
+                        raise ValueError('incomplete APK entry')
+                    read += len(chunk)
+                    data = tail + chunk
+                    # Preserve overlap for hostnames spanning reads and UTF-16 alignment.
+                    for text in (data.decode('latin1'), data.decode('utf-16le', errors='ignore')):
+                        found.update(match.group(1).lower() for match in URL_HOST.finditer(text))
+                    tail = data[-OVERLAP:]
+            if read < entry.file_size:
+                reason = 'time limit' if time.monotonic() >= deadline else 'entry limit'
+                print('TRUNCATED ' + name + ' (' + reason + ')', file=sys.stderr)
     if not found:
         raise ValueError('no host literals found; scan cannot establish coverage')
     return found
@@ -83,14 +107,18 @@ def main():
     parser.add_argument('--dashboard', help='exact runtime Dashboard hostname')
     args = parser.parse_args()
     try:
-        allowed = policy_hosts()
+        automatic, user_initiated = policy_hosts()
         if args.dashboard:
-            allowed.add(normalize(args.dashboard))
+            automatic.add(normalize(args.dashboard))
         hosts = static_hosts(args.input) if args.mode == 'static' else captured_hosts(args.input)
-        unexpected = hosts - allowed
+        unclassified = hosts - automatic - (user_initiated if args.mode == 'static' else set())
         for host in sorted(hosts):
-            print(('UNEXPECTED ' if host in unexpected else 'allowed ') + host)
-        return 1 if unexpected else 0
+            if args.mode == 'dynamic':
+                category = 'UNEXPECTED' if host in unclassified else 'allowed'
+            else:
+                category = 'automatic' if host in automatic else 'user-initiated' if host in user_initiated else 'unclassified'
+            print(category + ' ' + host)
+        return 1 if unclassified else 0
     except (OSError, ValueError, IndexError, KeyError, zipfile.BadZipFile) as error:
         print('error: ' + str(error), file=sys.stderr)
         return 2

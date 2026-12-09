@@ -1,14 +1,33 @@
 # Network destination verification
 
 The exact host policy below is read by `tool/rtb/apk_destinations.py`; no wildcard
-matches are permitted. These hosts are derived from `lib/core/services/voice/`
-and `lib/core/services/huggingface_client.dart`. Redirect destinations must be
-investigated independently; an unlisted redirect is not automatically trusted.
+matches are permitted. The lists below classify known source-backed literals;
+they do not grant permission to follow redirects or enable optional features.
 
 <!-- allowlist:start -->
-- github.com | Sherpa voice model releases.
-- huggingface.co | Model catalog and downloads.
+- github.com | Model and voice downloads: lib/core/services/voice/tts_model_manager.dart and lib/core/services/litert_engine.dart.
+- huggingface.co | Model catalog and downloads: lib/core/services/huggingface_client.dart.
 <!-- allowlist:end -->
+
+### User-initiated or optional
+
+<!-- user-initiated:start -->
+- petdex.dev | External gallery link: lib/core/companion/companion_links.dart.
+- assets.petdex.dev | Optional Petdex downloads, disabled in RTB: lib/core/companion/data/petdex_remote_service.dart.
+- hermes.xpetalab.dev | External About links: lib/core/screens/about_screen.dart.
+- hermes-agent.nousresearch.com | External documentation link: lib/core/widgets/dashboard_password_help.dart.
+- api.elevenlabs.io | Optional cloud TTS: lib/core/services/voice/tts_engine.dart.
+- portal.nousresearch.com | Optional onboarding link: lib/core/screens/onboarding/manual_connect_page.dart.
+- www.youtube-nocookie.com | Consented embeds: lib/core/widgets/chat/embeds/embed_detector.dart.
+- player.vimeo.com | Consented embeds: lib/core/widgets/chat/embeds/embed_detector.dart.
+- www.instagram.com | Consented embeds: lib/core/widgets/chat/embeds/embed_detector.dart.
+- assets.pinterest.com | Consented embeds: lib/core/widgets/chat/embeds/embed_detector.dart.
+- www.tiktok.com | Consented embeds: lib/core/widgets/chat/embeds/embed_detector.dart.
+- platform.twitter.com | Consented embeds: lib/core/widgets/chat/embeds/embed_detector.dart.
+- open.spotify.com | Consented embeds: lib/core/widgets/chat/embeds/embed_detector.dart.
+- www.openstreetmap.org | Consented embeds: lib/core/widgets/chat/embeds/embed_detector.dart.
+- www.google.com | Consented embeds: lib/core/widgets/chat/embeds/embed_detector.dart.
+<!-- user-initiated:end -->
 
 The owner's tailnet Dashboard hostname is configured at runtime, not embedded in
 the APK. Supply its exact hostname with `--dashboard`; never commit it or a
@@ -16,13 +35,24 @@ capture. Other app features can contain or access additional endpoints (for
 example embedded media, optional cloud TTS, Petdex, and user-entered links).
 An unexpected result requires investigation, not automatic permission.
 
+### Automatic
+
+The automatic list above includes model and voice download destinations. The
+Dashboard host is configured at runtime by `lib/core/services/connection_manager.dart`
+and may be supplied exactly with `--dashboard`; it is not embedded in the APK.
+
 ## Static inventory
 
 Run `python tool/rtb/apk_destinations.py static path/to/candidate.apk`.
 The tool searches dex, compiled resources, assets, res entries and native
-libraries for hostname-shaped ASCII and UTF-16LE literals. It prints every
-matched hostname and exits 1 if any is outside the policy, 2 on errors or scan
-limits. Entries over 128 MiB or selected entries over 512 MiB total fail closed.
+libraries for ASCII and UTF-16LE HTTP(S) or WS(S) URL literals with DNS-shaped
+public suffixes (not a public-suffix-list validation). It prints deduplicated
+hosts as automatic, user-initiated, or unclassified. Unclassified hosts fail
+the gate; classify them only with source evidence. Exit 2 indicates errors or
+no URL coverage. Entries are streamed with a 128 MiB per-entry limit and a
+120-second overall scan budget; truncated and skipped entries are identified on
+stderr. These limits alone do not fail the scan, so an exit 0 with warnings is
+incomplete coverage, not evidence that the full APK was inspected.
 A literal is not proof of a connection: examples, package names, namespaces and
 third-party strings can cause findings. Conversely this heuristic cannot prove
 absence of dynamically constructed, encoded, compressed, or IP-only endpoints.
