@@ -4921,15 +4921,12 @@ class TuiGatewayClient
   }
 
   /// Null means this connection does not offer the inbox RPC.
-  Future<List<InboxItem>?> listInbox({String? profile, int? limit}) async {
+  Future<List<InboxItem>?> listInbox({String? profile}) async {
     try {
       final result = await _requestOptionalCapability(
         DesktopGatewayCapability.inbox,
         'inbox.list',
-        {
-          if (profile != null && profile.trim().isNotEmpty) 'profile': profile.trim(),
-          'limit': ?limit,
-        },
+        {if (profile != null && profile.trim().isNotEmpty) 'profile': profile.trim()},
         timeout: listReadTimeout,
       );
       final items = result['items'];

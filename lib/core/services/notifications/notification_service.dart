@@ -2402,7 +2402,6 @@ class NotificationService
     required String jobId,
     String? profile,
     String? preview,
-    bool neutral = false,
   }) {
     final job = compactSessionLabel(title);
     final id = jobId.trim().isEmpty ? null : jobId.trim();
@@ -2410,15 +2409,13 @@ class NotificationService
     // The state, then what the run said first (never the job's name again).
     final said = plainNotificationText(preview, max: 300);
     final line = [
-      neutral
-          ? t.backgroundTaskFinishedTitle
-          : t.message(ok ? 'routineStatusCompleted' : 'routineStatusFailed'),
+      t.message(ok ? 'routineStatusCompleted' : 'routineStatusFailed'),
       if (said.isNotEmpty && said != job) said,
     ].join(' · ');
-    return ok || neutral
+    return ok
         ? RichCardSpec(
             line: line,
-            state: neutral ? BotFaceBitmapState.idle : BotFaceBitmapState.done,
+            state: BotFaceBitmapState.done,
             openLabel: t.actViewResult,
             conversationTitle: job.isEmpty ? null : job,
             senderLabel: t.senderScheduled,

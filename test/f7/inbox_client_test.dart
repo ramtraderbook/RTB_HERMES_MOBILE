@@ -37,17 +37,15 @@ void main() {
       });
       final client = TuiGatewayClient(SavedConnection(id: 'test', label: 'test', host: '127.0.0.1', port: 8642, apiKey: 'unused', dashboardUrl: 'http://127.0.0.1:${server.port}'), dashboard: TicketDashboard());
       addTearDown(client.close);
-      final items = await client.listInbox(profile: 'work', limit: 200);
+      final items = await client.listInbox(profile: 'work');
       if (supported) {
         expect(items!.single.sessionId, 's');
         expect(items.single.unread, isTrue);
         expect(items.single.deliveredAt, DateTime.utc(2025));
         await client.readInbox('s', profile: 'work');
         expect(requests.map((frame) => frame['method']), ['inbox.list', 'inbox.read']);
-        expect(requests.first['params'], {'profile': 'work', 'limit': 200});
+        expect(requests.first['params'], {'profile': 'work'});
         expect(requests.last['params'], {'profile': 'work', 'session_id': 's', 'read': true});
-        expect((await client.listInbox(profile: 'work'))!.single.sessionId, 's');
-        expect(requests.last['params'], {'profile': 'work'});
       } else {
         expect(items, isNull);
         expect(await client.listInbox(profile: 'work'), isNull);

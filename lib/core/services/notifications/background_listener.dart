@@ -2020,49 +2020,6 @@ class BackgroundAutomationDiscovery {
   /// the ticks that skip the read, and whether `cron.changed` covers it.
   final Map<String, ({String signature, bool inFlight, bool signalled})>
   _cronSeen = {};
-  final Map<String, Set<String>> _inboxProfiles = {};
-  final Map<String, int> _inboxUnknownAttempts = {};
-  final Set<String> _fullInboxLogged = {};
-  final Map<String, String> _inboxObservedExecutions = {};
-  final Set<String> _inboxRetryProfiles = {};
-  static const _inboxStateKey = 'bg_inbox_supplement_v1';
-
-  Future<void> _loadInboxState() => BackgroundWatch._locked((prefs) async {
-    final raw = prefs.getString(_inboxStateKey);
-    if (raw == null) return;
-    try {
-      final state = jsonDecode(raw);
-      if (state is! Map) return;
-      final observed = state['observed'];
-      final attempts = state['attempts'];
-      final retry = state['retry'];
-      if (observed is Map) {
-        _inboxObservedExecutions.addAll({
-          for (final entry in observed.entries.take(200))
-            if (entry.key is String && entry.value is String)
-              entry.key as String: entry.value as String,
-        });
-      }
-      if (attempts is Map) {
-        _inboxUnknownAttempts.addAll({
-          for (final entry in attempts.entries.take(200))
-            if (entry.key is String && entry.value is int)
-              entry.key as String: entry.value as int,
-        });
-      }
-      if (retry is List) _inboxRetryProfiles.addAll(retry.whereType<String>().take(200));
-    } catch (_) {
-      // An unreadable state cannot suppress the legacy pass.
-    }
-  });
-
-  Future<void> _saveInboxState() => BackgroundWatch._locked((prefs) async {
-    await prefs.setString(_inboxStateKey, jsonEncode({
-      'observed': Map.fromEntries(_inboxObservedExecutions.entries.toList().reversed.take(200)),
-      'attempts': Map.fromEntries(_inboxUnknownAttempts.entries.toList().reversed.take(200)),
-      'retry': _inboxRetryProfiles.take(200).toList(),
-    }));
-  });
 
   /// `cron.changed` stats the `cron/jobs.json` of the gateway's own home
   /// only (`tui_gateway/change_watcher.py`: `_home_mtime_ns` on
@@ -2143,11 +2100,6 @@ class BackgroundAutomationDiscovery {
       _cronSeen.clear();
       return false;
     }
-    try {
-      await _loadInboxState();
-    } catch (error) {
-      notifTrace(() => 'inbox state load error ${error.runtimeType}');
-    }
     final uiForeground =
         prefs.getBool(BackgroundListener.uiForegroundKey) == true;
     final mutes = NotificationMuteStore(prefs);
@@ -2155,7 +2107,6 @@ class BackgroundAutomationDiscovery {
     _cronChanges.retain(ids);
     _cronSeen.removeWhere((id, _) => !ids.contains(id));
     final pendingDeliveries = <Future<void>>[];
-    final inboxDue = <String, Set<String>>{};
     for (final connection in targets) {
       if (!_discoveryBackoff.allowsBackgroundAttempt(
         connection.id,
@@ -2279,9 +2230,6 @@ class BackgroundAutomationDiscovery {
           executions,
           listedProfiles: listedProfiles,
         );
-        _inboxProfiles[connection.id] = {
-          for (final group in groups) group.profile,
-        };
         final initialBaseline =
             <
               ({
@@ -2313,6 +2261,7 @@ class BackgroundAutomationDiscovery {
             suppressEventsWhenVersionUnchanged: true,
           );
         }
+        final t = NotifL10n.of(prefs);
         for (final execution in executions) {
           final executionProfile = execution.profile.trim().toLowerCase();
           final initialProfile = executionProfile.isEmpty
@@ -2329,12 +2278,6 @@ class BackgroundAutomationDiscovery {
             execution: execution,
           );
           final version = '${execution.executionId}:${execution.status}';
-          final observationKey = '${connection.id}/$initialProfile/${execution.jobKey}';
-          final previousVersion = _inboxObservedExecutions[observationKey];
-          _inboxObservedExecutions[observationKey] = version;
-          if (execution.terminal && previousVersion != null && previousVersion != version) {
-            inboxDue.putIfAbsent(connection.id, () => <String>{}).add(initialProfile);
-          }
           if (!execution.terminal) {
             await notif.deliverDiscoveryBatch(
               scopeKey: initialCursor.scopeKey,
@@ -2437,23 +2380,70 @@ class BackgroundAutomationDiscovery {
                 'cron job=${execution.jobId} policyAllows=$jobAllowed '
                 'fg=$uiForeground baseline=${initialBaseline[group] ?? true}',
           );
-          Future<void> deliver(String? result) => _deliverCronExecution(
-            notif: notif,
-            prefs: prefs,
-            connId: connection.id,
-            execution: execution,
-            profile: normalizedProfile,
-            identity: identity,
-            cursor: cursor,
-            version: version,
-            chatTitle: chatTitle,
-            sessionId: destination?.sessionId,
-            preview: preview,
-            result: result,
-            jobAllowed: jobAllowed,
-            uiForeground: uiForeground,
-            suppressInitial: initialBaseline[group] ?? true,
-          );
+          Future<void> deliver(String? result) async {
+            result = preview ?? result;
+            Future<void>? forwarding;
+            final details = notif.showRoutineDetails;
+            final event = DurableDiscoveryNotification(
+              identity: identity,
+              destinationKind: 'cron_terminal',
+              kind: NotificationKind.run,
+              title: execution.ok ? t.cronCompleted : t.cronFailed,
+              body: NotificationService.compactAutomationPreview(
+                details ? result : preview,
+                fallback: chatTitle,
+              ),
+              sessionId: destination?.sessionId,
+              jobId: destination == null ? execution.jobId : null,
+              subText: NotificationService.compactSessionLabel(chatTitle),
+              rich: NotificationService.cronRichSpec(
+                t: t,
+                title: details ? execution.title : chatTitle,
+                ok: execution.ok,
+                jobId: execution.jobId,
+                profile: normalizedProfile,
+                preview: details ? result : preview,
+              ),
+            );
+            await notif.deliverDiscoveryBatch(
+              scopeKey: cursor.scopeKey,
+              connId: connection.id,
+              profile: normalizedProfile,
+              sourceKind: 'cron',
+              objectId: cursor.objectId,
+              lastState: 'snapshot',
+              sourceVersion: version,
+              events: <DurableDiscoveryNotification>[if (jobAllowed) event],
+              suppressByPolicy: uiForeground && !notif.evenInForeground,
+              suppressEventsWhenVersionUnchanged: true,
+              suppressInitialEvents: initialBaseline[group] ?? true,
+              onForegroundSuppressed: (events) {
+                forwarding = () async {
+                  final detailsAllowed = await prefs.reload().then(
+                    (_) => notif.showRoutineDetails,
+                    onError: (_) => false,
+                  );
+                  _forwardForegroundNotices(
+                    connection.id,
+                    detailsAllowed
+                        ? events
+                        : [
+                            DurableDiscoveryNotification(
+                              identity: event.identity,
+                              destinationKind: event.destinationKind,
+                              kind: event.kind,
+                              title: t.privateTitle,
+                              body: t.privateBody,
+                              sessionId: event.sessionId,
+                              jobId: event.jobId,
+                            ),
+                          ],
+                  );
+                }();
+              },
+            );
+            await forwarding;
+          }
 
           if (jobAllowed &&
               preview == null &&
@@ -2502,228 +2492,7 @@ class BackgroundAutomationDiscovery {
       }
     }
     await Future.wait(pendingDeliveries);
-    for (final connection in targets) {
-      final profiles = <String>{
-        ...?inboxDue[connection.id],
-        for (final profile in _inboxProfiles[connection.id] ?? const <String>{})
-          if (_inboxRetryProfiles.contains('${connection.id}/$profile')) profile,
-      };
-      if (profiles.isNotEmpty) {
-        _inboxRetryProfiles.addAll(profiles.map((profile) => '${connection.id}/$profile'));
-        try {
-          await _saveInboxState();
-          await _inboxSupplementPass(notif, prefs, connection, uiForeground, profiles);
-        } catch (error) {
-          notifTrace(() => 'inbox state save error ${error.runtimeType}');
-        }
-      }
-    }
-    try {
-      await _saveInboxState();
-    } catch (error) {
-      notifTrace(() => 'inbox state save error ${error.runtimeType}');
-    }
     return true;
-  }
-
-  Future<void> _inboxSupplementPass(
-    NotificationService notif,
-    SharedPreferences prefs,
-    SavedConnection connection,
-    bool uiForeground,
-    Set<String> profiles,
-  ) async {
-    final gateway = _keptGateway(connection.id);
-    if (gateway == null) return;
-    final dashboard = _dashboardClients.clientFor(connection);
-    final mutes = NotificationMuteStore(prefs);
-    for (final profile in profiles) {
-      final retryKey = '${connection.id}/$profile';
-      try {
-        final items = await gateway.listInbox(profile: profile, limit: 200);
-        if (items == null) {
-          _inboxRetryProfiles.remove(retryKey);
-          return;
-        }
-        _inboxRetryProfiles.remove(retryKey);
-        if (items.length >= 200) {
-          if (_fullInboxLogged.add('${connection.id}/$profile')) {
-            debugPrint('[hermes-notif] inbox window full; relying on cron');
-          }
-          continue;
-        }
-        _fullInboxLogged.remove('${connection.id}/$profile');
-        for (final item in items) {
-          if (!item.unread || item.running || item.jobId.isEmpty) continue;
-          final attemptKey = '${connection.id}/$profile/${item.sessionId}';
-          Map? match;
-          try {
-            final query = Uri(queryParameters: {
-              'limit': '200',
-              if (profile != 'default') 'profile': profile,
-            }).query;
-            final data = await dashboard.apiGet(
-              'cron/jobs/${Uri.encodeComponent(item.jobId)}/runs?$query',
-            );
-            final rows = (data['runs'] ?? data['data']);
-            if (rows is List) {
-              final sessionMatches = rows.whereType<Map>().where(
-                (row) => row['session_id'] == item.sessionId,
-              ).toList();
-              if (sessionMatches.length == 1) {
-                match = sessionMatches.single;
-              } else if (sessionMatches.isEmpty) {
-                final second = item.deliveredAt.millisecondsSinceEpoch ~/ 1000;
-                final timeMatches = rows.whereType<Map>().where((row) {
-                  final time = row['ended_at'];
-                  return time is num && time.floor() == second;
-                }).toList();
-                if (timeMatches.length == 1) match = timeMatches.single;
-              }
-            }
-          } catch (_) {
-            // An unavailable history is unknown, not a failure.
-          }
-          final rawStatus = match?['status']?.toString().toLowerCase();
-          final status = switch (rawStatus) {
-            'ok' || 'success' || 'completed' => 'completed',
-            'error' || 'failure' || 'failed' || 'delivery_failed' => 'failed',
-            _ => 'unknown',
-          };
-          final rawId = match?['id'];
-          final executionId = rawId is String && rawId.isNotEmpty
-              ? rawId
-              : 'inbox:${item.sessionId}';
-          final execution = CronExecutionSnapshot(
-            jobKey: '$profile::${item.jobId}',
-            jobId: item.jobId,
-            title: item.jobName.isEmpty ? item.jobId : item.jobName,
-            profile: profile,
-            executionId: executionId,
-            status: status,
-          );
-          final identity = BackgroundCronWatch.notificationIdentity(
-            connId: connection.id, profile: profile, execution: execution,
-          );
-          if (await notif.hasDiscoveryEvent(identity)) continue;
-          if (status == 'unknown') {
-            final attempts = (_inboxUnknownAttempts[attemptKey] ?? 0) + 1;
-            _inboxUnknownAttempts[attemptKey] = attempts;
-            if (attempts < 5) {
-              _inboxRetryProfiles.add(retryKey);
-              continue;
-            }
-          }
-          final allowed = CronNoticePolicy.allows(
-            notif.cronNoticeMode,
-            mutes.cronPolicy(connId: connection.id, profile: profile, jobId: item.jobId),
-            ok: status != 'failed',
-          );
-          final cursor = (
-            scopeKey: '${connection.id}/$profile/inbox/${identity.eventKey}',
-            objectId: 'inbox.${identity.eventKey}',
-          );
-          await _deliverCronExecution(
-            notif: notif, prefs: prefs, connId: connection.id,
-            execution: execution, profile: profile, identity: identity,
-            cursor: cursor, version: '$executionId:$status',
-            chatTitle: execution.title, sessionId: item.sessionId,
-            preview: item.preview, result: null, jobAllowed: allowed,
-            uiForeground: uiForeground, suppressInitial: false,
-            neutral: status == 'unknown',
-          );
-        }
-      } catch (error) {
-        _inboxRetryProfiles.add(retryKey);
-        notifTrace(() => 'inbox supplement error ${error.runtimeType}');
-      }
-    }
-  }
-
-  Future<void> _deliverCronExecution({
-    required NotificationService notif,
-    required SharedPreferences prefs,
-    required String connId,
-    required CronExecutionSnapshot execution,
-    required String profile,
-    required NotificationEventIdentity identity,
-    required ({String scopeKey, String objectId}) cursor,
-    required String version,
-    required String chatTitle,
-    required String? sessionId,
-    required String? preview,
-    required String? result,
-    required bool jobAllowed,
-    required bool uiForeground,
-    required bool suppressInitial,
-    bool neutral = false,
-  }) async {
-    result = preview ?? result;
-    Future<void>? forwarding;
-    final t = NotifL10n.of(prefs);
-    final details = notif.showRoutineDetails;
-    final event = DurableDiscoveryNotification(
-      identity: identity,
-      destinationKind: 'cron_terminal',
-      kind: NotificationKind.run,
-      title: neutral
-          ? t.backgroundTaskFinishedTitle
-          : execution.ok ? t.cronCompleted : t.cronFailed,
-      body: NotificationService.compactAutomationPreview(
-        details ? result : preview,
-        fallback: chatTitle,
-      ),
-      sessionId: sessionId,
-      jobId: sessionId == null ? execution.jobId : null,
-      subText: NotificationService.compactSessionLabel(chatTitle),
-      rich: NotificationService.cronRichSpec(
-        t: t,
-        title: details ? execution.title : chatTitle,
-        ok: neutral || execution.ok,
-        jobId: execution.jobId,
-        profile: profile,
-        preview: details ? result : preview,
-        neutral: neutral,
-      ),
-    );
-    await notif.deliverDiscoveryBatch(
-      scopeKey: cursor.scopeKey,
-      connId: connId,
-      profile: profile,
-      sourceKind: 'cron',
-      objectId: cursor.objectId,
-      lastState: 'snapshot',
-      sourceVersion: version,
-      events: <DurableDiscoveryNotification>[if (jobAllowed) event],
-      suppressByPolicy: uiForeground && !notif.evenInForeground,
-      suppressEventsWhenVersionUnchanged: true,
-      suppressInitialEvents: suppressInitial,
-      onForegroundSuppressed: (events) {
-        forwarding = () async {
-          final detailsAllowed = await prefs.reload().then(
-            (_) => notif.showRoutineDetails,
-            onError: (_) => false,
-          );
-          _forwardForegroundNotices(
-            connId,
-            detailsAllowed
-                ? events
-                : [
-                    DurableDiscoveryNotification(
-                      identity: event.identity,
-                      destinationKind: event.destinationKind,
-                      kind: event.kind,
-                      title: t.privateTitle,
-                      body: t.privateBody,
-                      sessionId: event.sessionId,
-                      jobId: event.jobId,
-                    ),
-                  ],
-          );
-        }();
-      },
-    );
-    await forwarding;
   }
 
   /// Per (connection, board) event cursor, in memory like Desktop's: after a

@@ -12,6 +12,4 @@ Legacy Hermes can overwrite one output when two attempts of the same job finish 
 
 Local notifications depend on the app receiving events (`lib/core/services/notifications/notification_service.dart`); the optional foreground listener uses `flutter_foreground_task` (`lib/core/services/notifications/background_listener.dart`). Neither promises instant delivery after force-stop, under manufacturer battery restrictions, or while Tailscale is disconnected. No push relay is enabled by default. Telegram can remain an alert channel if the owner configures it separately.
 
-The listener retains legacy Cron discovery as the authority. When it observes a new terminal execution, it also checks the profile's Inbox for additional unread runs, using a bounded 200-item window and retrying unresolved statuses before a neutral notification. A full window is not backfilled. The supplement needs an available listener gateway; it does not replace legacy discovery or guarantee catch-up after force-stop.
-
 The owner can grant Android notification permission and, if appropriate, exempt the app from battery optimization. These settings can help but do not override force-stop or guarantee delivery. Enable a foreground service only by choice; Android may require a persistent notification. Check the device manufacturer's background settings too.
