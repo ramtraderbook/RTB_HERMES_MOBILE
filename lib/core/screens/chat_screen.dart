@@ -21566,6 +21566,10 @@ class _ChatScreenState extends State<ChatScreen>
     // Composer premium compartido (ConsoleComposer): contenedor con borde
     // sutil, campo sin marco y fila de acciones con send cuadrado.
     return ConsoleComposer(
+      contextMeter: SessionContextMeter(
+        metrics: _sessionContextMetrics,
+        onPressed: _showContextSheet,
+      ),
       controller: _textController,
       focusNode: _textFocusNode,
       palette: floatingPalette,

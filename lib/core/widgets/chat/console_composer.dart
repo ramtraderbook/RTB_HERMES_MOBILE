@@ -131,6 +131,7 @@ class ConsoleComposer extends StatelessWidget {
     this.locked = false,
     this.showBotModeToggle = true,
     this.footer,
+    this.contextMeter,
     this.footerInside = false,
     this.palette,
     this.hintText,
@@ -223,6 +224,9 @@ class ConsoleComposer extends StatelessWidget {
 
   /// Contenido bajo el composer (la pastilla de modo del chat principal).
   final Widget? footer;
+
+  /// Optional context meter, laid out separately from the editable field.
+  final Widget? contextMeter;
 
   /// The footer opens inside the composer surface while the field has focus,
   /// instead of sitting under it.
@@ -821,7 +825,17 @@ class ConsoleComposer extends StatelessWidget {
                         padding: compactIme
                             ? const EdgeInsets.symmetric(horizontal: 4)
                             : EdgeInsets.zero,
-                        child: child!,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (contextMeter != null)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
+                                child: contextMeter!,
+                              ),
+                            child!,
+                          ],
+                        ),
                       );
                       final hint =
                           voiceDock == null || compactIme || footer != null

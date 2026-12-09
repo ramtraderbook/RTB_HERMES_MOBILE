@@ -321,6 +321,57 @@ class SessionContextTrigger extends StatelessWidget {
   }
 }
 
+/// Compact composer meter backed by the same live metrics as the detail sheet.
+class SessionContextMeter extends StatelessWidget {
+  const SessionContextMeter({required this.metrics, required this.onPressed, super.key});
+
+  final ValueListenable<SessionContextMetrics> metrics;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<SessionContextMetrics>(
+    valueListenable: metrics,
+    builder: (context, value, _) {
+      final strings = Strings.of(context);
+      final colors = Theme.of(context).hermes;
+      final percent = value.percent;
+      final color = percent == null ? colors.divider : percent > 90 ? colors.error : percent > 75 ? colors.warning : colors.accentText;
+      return Semantics(
+        button: true,
+        label: strings.chaContextUsageTitle,
+        value: percent == null ? strings.chaContextWindowUnavailable : strings.chaContextUsagePercent(percent),
+        onTap: onPressed,
+        excludeSemantics: true,
+        child: InkWell(
+          key: const ValueKey('composer-context-meter'),
+          onTap: onPressed,
+          child: SizedBox(
+            height: 28,
+            child: Stack(fit: StackFit.expand, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: (percent ?? 0) / 100,
+                  color: color,
+                  backgroundColor: colors.surfaceVariant,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(children: [
+                  Expanded(child: Text(strings.chaContextUsageTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.textPrimary, fontSize: 11))),
+                  const SizedBox(width: 8),
+                  Text(percent == null ? '—' : '$percent%', style: TextStyle(color: colors.textPrimary, fontSize: 11)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
+    },
+  );
+}
+
 class SessionContextRing extends StatelessWidget {
   const SessionContextRing({
     required this.percent,
