@@ -21,8 +21,8 @@ void main() {
     expect(light.name, dark.name);
     expect(AppTheme.variantFor('indigo-glass', Brightness.light), light.id);
     expect(AppTheme.variantFor('indigo-glass-light', Brightness.dark), dark.id);
-    expect(AppTheme.defaultThemeId, 'console');
-    expect(AppTheme.presets.first.id, 'console');
+    expect(AppTheme.defaultThemeId, 'rtb_indigo');
+    expect(AppTheme.presets.first.id, 'rtb_indigo');
   });
 
   test('radius and typography match Console', () {

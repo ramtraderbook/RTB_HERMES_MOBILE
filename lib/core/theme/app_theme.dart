@@ -629,13 +629,45 @@ class AppTheme {
   // bands are measured on the Claude presets and checked for every preset
   // in theme_claude_bands_test; each family keeps its own hue.
   //
-  // Console (the default) is Claude's structure in the icon's colours: the
+  // Console is Claude's structure in the icon's colours: the
   // graphite #26262A page and the terracotta #D97757 mark.
   //
   // Desktop families keep their names, modes and hues but are softened to
   // the same bands (owner priority over byte parity); the per-family
   // deviation from Desktop is documented in the design README. Every text
   // token reaches AA as declared, so [_withReadableInk] is a no-op on these.
+  static const _rtbIndigoPalette = HermesThemeColors(
+    background: Color(0xFF191F2C),
+    surface: Color(0xFF212635),
+    surfaceVariant: Color(0xFF2A3140),
+    accent: Color(0xFFA5B4DE),
+    accentHover: Color(0xFFBDC9E9),
+    onAccent: Color(0xFF151B22),
+    accentText: Color(0xFFA5B4DE),
+    textPrimary: Color(0xFFE4E9F0),
+    textSecondary: Color(0xFFABB5C8),
+    textDisabled: Color(0xFF788398),
+    divider: Color(0xFF343C4A),
+    error: Color(0xFFE2848B),
+    warning: Color(0xFFDBB973),
+    success: Color(0xFF76C9A6),
+  );
+  static const _rtbIndigoLightPalette = HermesThemeColors(
+    background: Color(0xFFF8F8FB),
+    surface: Color(0xFFFFFFFF),
+    surfaceVariant: Color(0xFFE9EBFA),
+    accent: Color(0xFF505A94),
+    accentHover: Color(0xFF424B81),
+    onAccent: Color(0xFFFFFFFF),
+    accentText: Color(0xFF505A94),
+    textPrimary: Color(0xFF2A313A),
+    textSecondary: Color(0xFF3D466B),
+    textDisabled: Color(0xFF717A9C),
+    divider: Color(0xFFD2D6ED),
+    error: Color(0xFFB23A30),
+    warning: Color(0xFF805900),
+    success: Color(0xFF276844),
+  );
   static const _consolePalette = HermesThemeColors(
     background: Color(0xFF26262A),
     surface: Color(0xFF2F2F34),
@@ -1338,8 +1370,8 @@ class AppTheme {
   /// phosphor, graphite) migrate in [retiredThemeIds]; amber, steel,
   /// bordeaux, dracula, gruvbox and sage-garden gain a light variant and
   /// Claude becomes one family (claude + claude-light). Console (the app's
-  /// icon colours on Claude's structure) is the default for new installs;
-  /// a saved choice, Amber included, is never moved.
+  /// icon colours on Claude's structure) remains selectable; RTB Indigo is
+  /// the default for new installs and a saved choice is never moved.
   ///
   /// rt1215: every preset passes through [_withReadableInk], so secondary
   /// text and links reach AA on all of its surfaces.
@@ -1348,7 +1380,34 @@ class AppTheme {
   );
 
   static final List<HermesThemePreset> _curatedPresets = List.unmodifiable([
-    // ── Console: the default, in the icon's graphite and terracotta ──
+    // RTB brand palette; the dark variant is the default.
+    HermesThemePreset(
+      id: 'rtb_indigo',
+      name: 'RTB Índigo',
+      tagline: 'indigo · navy',
+      brightness: Brightness.dark,
+      colors: _rtbIndigoPalette,
+      fontFamily: 'Inter',
+      radius: 16.0,
+      secondary: Color(0xFFA5B4DE),
+      titleWeight: FontWeight.w600,
+      titleSpacing: 0.0,
+      family: 'rtb_indigo',
+    ),
+    HermesThemePreset(
+      id: 'rtb_indigo-light',
+      name: 'RTB Índigo',
+      tagline: 'indigo · ivory',
+      brightness: Brightness.light,
+      colors: _rtbIndigoLightPalette,
+      fontFamily: 'Inter',
+      radius: 16.0,
+      secondary: Color(0xFF505A94),
+      titleWeight: FontWeight.w600,
+      titleSpacing: 0.0,
+      family: 'rtb_indigo',
+    ),
+    // Console retains its original palette.
     HermesThemePreset(
       id: 'console',
       name: 'Console',
@@ -1949,7 +2008,7 @@ class AppTheme {
   /// Secondary text reads at least this much stronger than tertiary.
   static const double _hierarchyStep = 1.1;
 
-  static const String defaultThemeId = 'console';
+  static const String defaultThemeId = 'rtb_indigo';
 
   static HermesThemePreset presetById(String? id) {
     return presets.firstWhere((p) => p.id == id, orElse: () => presets.first);

@@ -88,8 +88,8 @@ void main() {
         final snapshot = await store.load();
 
         expect(snapshot.customProfiles.single.id, 'low-contrast');
-        expect(snapshot.activeProfileId, 'console');
-        expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'console');
+        expect(snapshot.activeProfileId, 'rtb_indigo');
+        expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'rtb_indigo');
       },
     );
 
@@ -113,10 +113,10 @@ void main() {
         await store.save(unsafeDraft);
         final snapshot = await store.load();
 
-        expect(snapshot.activeProfileId, 'console');
+        expect(snapshot.activeProfileId, 'rtb_indigo');
         expect(snapshot.customById(profile.id), unsafeDraft);
-        expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'console');
-        expect(prefs.getString(ThemeProfileStore.legacyThemeKey), 'console');
+        expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'rtb_indigo');
+        expect(prefs.getString(ThemeProfileStore.legacyThemeKey), 'rtb_indigo');
       },
     );
 
@@ -136,10 +136,10 @@ void main() {
         final first = await store.load();
         final second = await ThemeProfileStore(prefs).load();
 
-        expect(first.activeProfileId, 'console');
+        expect(first.activeProfileId, 'rtb_indigo');
         expect(first.customProfiles, isEmpty);
         expect(first.quarantinedPayload, contains('var(--remote)'));
-        expect(second.activeProfileId, 'console');
+        expect(second.activeProfileId, 'rtb_indigo');
         expect(second.customProfiles, isEmpty);
         expect(second.quarantinedPayload, first.quarantinedPayload);
       },
@@ -191,7 +191,7 @@ void main() {
 
         expect(snapshot.hasFutureSchema, isTrue);
         expect(snapshot.customProfiles, isEmpty);
-        expect(snapshot.activeProfileId, 'console');
+        expect(snapshot.activeProfileId, 'rtb_indigo');
         expect(snapshot.quarantinedPayload, isNull);
         expect(prefs.getString(ThemeProfileStore.customProfilesKey), raw);
       },
@@ -330,7 +330,7 @@ void main() {
         store.activate(draft.id),
         throwsA(_storeError('profile_not_activatable')),
       );
-      expect((await store.load()).activeProfileId, 'console');
+      expect((await store.load()).activeProfileId, 'rtb_indigo');
     });
 
     test(
@@ -344,10 +344,10 @@ void main() {
         await store.delete(profile.id);
 
         final snapshot = await store.load();
-        expect(snapshot.activeProfileId, 'console');
+        expect(snapshot.activeProfileId, 'rtb_indigo');
         expect(snapshot.customProfiles, isEmpty);
-        expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'console');
-        expect(prefs.getString(ThemeProfileStore.legacyThemeKey), 'console');
+        expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'rtb_indigo');
+        expect(prefs.getString(ThemeProfileStore.legacyThemeKey), 'rtb_indigo');
       },
     );
 
@@ -460,8 +460,8 @@ void main() {
 
       final snapshot = await store.load();
 
-      expect(snapshot.activeProfileId, 'console');
-      expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'console');
+      expect(snapshot.activeProfileId, 'rtb_indigo');
+      expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'rtb_indigo');
     });
 
     test(
@@ -489,19 +489,19 @@ void main() {
   });
 
   group('default theme for new installs (1.2.15)', () {
-    test('an install that never chose a theme gets Console', () async {
+    test('an install that never chose a theme gets RTB Indigo', () async {
       final (prefs, store) = await _newStore({});
 
       final snapshot = await store.load();
 
-      expect(snapshot.activeProfileId, 'console');
+      expect(snapshot.activeProfileId, 'rtb_indigo');
       // Nothing is written: the default stays a default, so a later default
       // change can still reach installs that never chose.
       expect(prefs.getString(ThemeProfileStore.activeProfileKey), isNull);
       expect(prefs.getString(ThemeProfileStore.legacyThemeKey), isNull);
     });
 
-    test('a saved Amber choice is kept (never moved to Console)', () async {
+    test('a saved Amber choice is kept (never moved to RTB Indigo)', () async {
       for (final values in <Map<String, Object>>[
         {ThemeProfileStore.activeProfileKey: 'amber'},
         {ThemeProfileStore.legacyThemeKey: 'amber'},

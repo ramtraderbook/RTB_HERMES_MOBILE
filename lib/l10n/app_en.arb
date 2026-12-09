@@ -1,5 +1,7 @@
 {
   "@@locale": "en",
+  "rtbIndigoTagline": "indigo · navy",
+  "rtbIndigoLightTagline": "indigo · ivory",
   "systemColorSetting": "Use system colors (Material You)",
   "systemColorUnsupported": "Available on Android 12 or later.",
   "rtbCopyright": "© 2026 RTB (ramtraderbook)",

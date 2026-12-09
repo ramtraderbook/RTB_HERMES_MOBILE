@@ -1,5 +1,7 @@
 {
   "@@locale": "es",
+  "rtbIndigoTagline": "índigo · azul marino",
+  "rtbIndigoLightTagline": "índigo · marfil",
   "systemColorSetting": "Usar colores del sistema (Material You)",
   "systemColorUnsupported": "Disponible en Android 12 o superior.",
   "rtbCopyright": "© 2026 RTB (ramtraderbook)",

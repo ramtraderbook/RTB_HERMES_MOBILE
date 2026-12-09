@@ -42,6 +42,23 @@ void main() {
     expect(result.hermesComponents.profile, amber.hermesComponents.profile);
   });
 
+  test('RTB Indigo opt-in changes colors, not typography or geometry', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = SystemColorPrefs(await SharedPreferences.getInstance(), palette: palette);
+    final original = AppTheme.fromId('rtb_indigo');
+    expect(identical(prefs.apply(original), original), isTrue);
+    await prefs.setEnabled(true);
+    final recolored = prefs.apply(original);
+    expect(recolored.hermes.accent, palette.primary);
+    expect(recolored.hermes.accent, isNot(original.hermes.accent));
+    expect(recolored.textTheme, original.textTheme);
+    expect(recolored.cardTheme.shape, original.cardTheme.shape);
+    expect(recolored.hermesComponents.profile, original.hermesComponents.profile);
+    expect(AppTheme.defaultThemeId, 'rtb_indigo');
+    await prefs.setEnabled(false);
+    expect(identical(prefs.apply(original), original), isTrue);
+  });
+
   testWidgets('unsupported option is disabled and explains why', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = SystemColorPrefs(await SharedPreferences.getInstance());

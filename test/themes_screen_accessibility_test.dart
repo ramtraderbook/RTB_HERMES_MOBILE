@@ -20,6 +20,20 @@ void main() {
     home: const ThemesScreen(),
   );
 
+  testWidgets('RTB Indigo is first and marked as default', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(themesApp());
+    await tester.pump();
+    final first = find.byKey(const ValueKey('console-theme-rtb_indigo-dark'));
+    final next = find.byKey(const ValueKey('console-theme-console-dark'));
+    expect(first, findsOneWidget);
+    expect(next, findsOneWidget);
+    expect(tester.getTopLeft(first).dy, lessThan(tester.getTopLeft(next).dy));
+    expect(find.text('Predeterminado'), findsOneWidget);
+    expect(find.text('RTB Índigo'), findsOneWidget);
+  });
+
   testWidgets('muestra los doce temas oficiales de Hermes Desktop', (
     tester,
   ) async {
@@ -102,7 +116,7 @@ void main() {
     for (final preset in AppTheme.presets) {
       families.putIfAbsent(preset.familyId, () => []).add(preset);
     }
-    expect(families, hasLength(21));
+    expect(families, hasLength(22));
     final scrollable = find.byType(Scrollable).first;
     for (final entry in families.entries) {
       final section = entry.value.first.desktopOfficial ? 'desktop' : 'console';
@@ -139,7 +153,7 @@ void main() {
       find.byKey(const ValueKey('console-theme-claude-dark')),
       findsOneWidget,
     );
-    expect(find.text('RTB Hermes Mobile · 9'), findsOneWidget);
+    expect(find.text('RTB Hermes Mobile · 10'), findsOneWidget);
     // Quiet UI: no "N themes · tap to apply" hint under the header.
     expect(find.text('20 temas incluidos · toca para aplicar'), findsNothing);
   });

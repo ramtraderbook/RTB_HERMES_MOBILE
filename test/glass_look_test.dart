@@ -62,9 +62,9 @@ void main() {
       GlassLookPrefs.debugUse(GlassLookPrefs.inMemory(value));
 
   group('contrast over the real range of the backdrop', () {
-    test('42 presets x 3 levels: every ink reads (4.5:1) on the composite '
+    test('44 presets x 3 levels: every ink reads (4.5:1) on the composite '
         'surface, or the theme drops a level', () {
-      expect(AppTheme.presets.length, 42); // 40 + the two Indigo glass presets
+      expect(AppTheme.presets.length, 44); // Includes both RTB Indigo variants
       final fails = <String>[];
       final lowered = <String>[];
       for (final preset in AppTheme.presets) {

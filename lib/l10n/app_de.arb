@@ -3,6 +3,8 @@
   "rtbRepository": "Project repository",
   "rtbLegalNotice": "This is a modified version, licensed GPL-3.0-only and provided without warranty. View the full license and open source licenses.",
   "@@locale": "de",
+  "rtbIndigoTagline": "indigo · navy",
+  "rtbIndigoLightTagline": "indigo · ivory",
   "systemColorSetting": "Use system colors (Material You)",
   "systemColorUnsupported": "Available on Android 12 or later.",
   "rtbCopyright": "© 2026 RTB (ramtraderbook)",

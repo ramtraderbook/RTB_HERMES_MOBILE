@@ -83,9 +83,9 @@ void main() {
       expect(HermesApp.getThemeId(p), 'custom-uuid-1');
     });
 
-    test('no saved theme paints the Console default', () async {
+    test('no saved theme paints the RTB Indigo default', () async {
       final p = await prefs({});
-      expect(HermesApp.getThemeId(p), 'console');
+      expect(HermesApp.getThemeId(p), 'rtb_indigo');
     });
 
     test('a legacy-only key is migrated', () async {

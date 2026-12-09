@@ -641,7 +641,9 @@ class _ThemeFamilyRow extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      themeTagline(Strings.of(context), preview),
+                      family == 'rtb_indigo'
+                          ? Strings.of(context).lm1215StateDefault
+                          : themeTagline(Strings.of(context), preview),
                       maxLines: stacked ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

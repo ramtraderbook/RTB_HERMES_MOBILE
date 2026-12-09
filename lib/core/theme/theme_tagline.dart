@@ -5,6 +5,8 @@ import 'app_theme.dart';
 /// showed the English taglines in a Spanish UI). A preset this table does
 /// not know keeps its own tagline.
 String themeTagline(Strings s, HermesThemePreset preset) => switch (preset.id) {
+  'rtb_indigo' => s.rtbIndigoTagline,
+  'rtb_indigo-light' => s.rtbIndigoLightTagline,
   'console' => s.thTaglineConsole,
   'console-light' => s.thTaglineConsoleLight,
   'amber' => s.thTaglineAmber,

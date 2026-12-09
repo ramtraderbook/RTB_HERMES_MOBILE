@@ -84,8 +84,8 @@ void main() {
         expect(duplicate.source, ThemeProfileSource.custom);
         expect(duplicate.isEditable, isTrue);
         expect(duplicate.palette.accent, preset.colors.accent);
-        expect(preset.id, 'console');
-        expect(preset.name, 'Console');
+        expect(preset.id, 'rtb_indigo');
+        expect(preset.name, 'RTB Índigo');
       },
     );
 

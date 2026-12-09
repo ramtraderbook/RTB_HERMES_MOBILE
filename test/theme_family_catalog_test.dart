@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
 
 const _finalIds = [
+  'rtb_indigo',
+  'rtb_indigo-light',
   'console',
   'console-light',
   'amber',
@@ -103,12 +105,13 @@ void main() {
       }
     });
 
-    test('21 families, each with exactly one light and one dark variant', () {
+    test('22 families, each with exactly one light and one dark variant', () {
       final families = <String, List<HermesThemePreset>>{};
       for (final preset in AppTheme.presets) {
         families.putIfAbsent(preset.familyId, () => []).add(preset);
       }
       expect(families.keys.toList(), [
+        'rtb_indigo',
         'console',
         'amber',
         'claude',
@@ -131,7 +134,7 @@ void main() {
         'slate',
         'cyberpunk',
       ]);
-      expect(AppTheme.familyCount, 21);
+      expect(AppTheme.familyCount, 22);
       families.forEach((family, variants) {
         expect(variants, hasLength(2), reason: family);
         expect(variants.map((p) => p.brightness).toSet(), {
@@ -153,8 +156,8 @@ void main() {
 
   group('Console: Claude\'s feel in the icon\'s graphite and terracotta', () {
     // Exact values live in theme_soft_palettes_test; this pins the intent.
-    test('Console is the default family and comes first', () {
-      expect(AppTheme.defaultThemeId, 'console');
+    test('Console remains available alongside the default', () {
+      expect(AppTheme.defaultThemeId, 'rtb_indigo');
       expect(_preset('console').name, 'Console');
       expect(_preset('console-light').name, 'Console');
       expect(_preset('console').brightness, Brightness.dark);
@@ -226,10 +229,10 @@ void main() {
         expect(AppTheme.themeIdFromLegacy(id), id);
         expect(AppTheme.migrateStoredThemeId(id), id);
       }
-      expect(AppTheme.themeIdFromLegacy('no-such-theme'), 'console');
-      expect(AppTheme.themeIdFromLegacy(''), 'console');
-      expect(AppTheme.themeIdFromLegacy(null), 'console');
-      expect(AppTheme.presetById('no-such-theme').id, 'console');
+      expect(AppTheme.themeIdFromLegacy('no-such-theme'), 'rtb_indigo');
+      expect(AppTheme.themeIdFromLegacy(''), 'rtb_indigo');
+      expect(AppTheme.themeIdFromLegacy(null), 'rtb_indigo');
+      expect(AppTheme.presetById('no-such-theme').id, 'rtb_indigo');
       expect(() => AppTheme.fromId('no-such-theme'), returnsNormally);
     });
 

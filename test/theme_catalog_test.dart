@@ -6,9 +6,9 @@ import 'support/theme_profile_fixtures.dart';
 
 void main() {
   group('catálogo de temas', () {
-    test('el default es Console y va primero', () {
-      expect(AppTheme.defaultThemeId, 'console');
-      expect(AppTheme.presets.first.id, 'console');
+    test('el default es RTB Indigo y va primero', () {
+      expect(AppTheme.defaultThemeId, 'rtb_indigo');
+      expect(AppTheme.presets.first.id, 'rtb_indigo');
     });
 
     test('todos los ids son únicos y no vacíos', () {
@@ -62,13 +62,13 @@ void main() {
     test('respeta ids nuevos válidos y cae al default con basura/null', () {
       expect(AppTheme.themeIdFromLegacy('steel-light'), 'steel-light');
       expect(AppTheme.themeIdFromLegacy('ember'), 'ember');
-      expect(AppTheme.themeIdFromLegacy('no-existe'), 'console');
-      expect(AppTheme.themeIdFromLegacy(null), 'console');
+      expect(AppTheme.themeIdFromLegacy('no-existe'), 'rtb_indigo');
+      expect(AppTheme.themeIdFromLegacy(null), 'rtb_indigo');
     });
 
     test('presetById devuelve el preset o el primero como fallback', () {
       expect(AppTheme.presetById('mono').name, 'Mono');
-      expect(AppTheme.presetById('nope').id, 'console');
+      expect(AppTheme.presetById('nope').id, 'rtb_indigo');
     });
 
     test('fromId construye un ThemeData con la extensión Hermes', () {

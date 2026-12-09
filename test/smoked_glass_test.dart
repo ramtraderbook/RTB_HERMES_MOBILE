@@ -275,9 +275,9 @@ void main() {
   // not a pass: Indigo cristal (page #08090F, added after the sweep that
   // tuned chatDark) is the one dark preset whose foot inks do not read on it.
   // The list is pinned: a second preset falling back fails here.
-  test('chatDark: 20/21 dark presets read, body never near black', () {
+  test('chatDark: 21/22 dark presets read, body never near black', () {
     final dark = AppTheme.presets.where((p) => p.isDark).toList();
-    expect(dark.length, 21);
+    expect(dark.length, 22);
     final tone = HermesSmokedGlass.chatDark;
     final opaqueFallback = <String>[];
     for (final p in dark) {
