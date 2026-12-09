@@ -12,6 +12,7 @@ import 'package:hermes_android/core/services/sftp_transfer_service.dart';
 import 'package:hermes_android/core/services/ssh_manager.dart';
 import 'package:hermes_android/core/services/ssh_session_service.dart';
 import 'package:hermes_android/core/widgets/generated_image_card.dart';
+import 'package:hermes_android/core/widgets/attachment_card.dart';
 import 'package:hermes_android/main.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -33,7 +34,7 @@ Widget host(String data, {bool streaming = false}) => MaterialApp(
 final connection = SavedConnection(id: 'details-test', label: 'Details', host: 'example.invalid', port: 443, apiKey: 'test-key', useHttps: true, kind: InstanceKind.vps);
 const session = Session(id: 'details-session', title: 'Details', model: 'hermes-agent', source: 'api_server', messageCount: 2, isActive: false, preview: '', startedAt: 0);
 
-Future<ActiveChatService> pumpChat(WidgetTester tester, String answer, {ChatPerformanceProbe? probe}) async {
+Future<ActiveChatService> pumpChat(WidgetTester tester, String answer, {ChatPerformanceProbe? probe, List<Map<String, dynamic>>? generatedMedia}) async {
   SharedPreferences.setMockInitialValues({'onboarding_done': true});
   final messenger = TestWidgetsFlutterBinding.instance.defaultBinaryMessenger;
   for (final name in ['plugins.it_nomads.com/flutter_secure_storage', 'dexterous.com/flutter/local_notifications', 'flutter_foreground_task/background']) {
@@ -45,7 +46,7 @@ Future<ActiveChatService> pumpChat(WidgetTester tester, String answer, {ChatPerf
   final secure = SecureStorage();
   final active = ActiveChatService(attachDesktopRuntimeOnLoad: false, compressionRestoreStore: testCompressionRestoreStore());
   final chat = active.attach(connection: connection, sessionId: session.id, sessionTitle: session.title, sessionSnapshot: session, api: testApiClient(baseUrl: 'https://example.invalid', httpClient: MockClient((_) async => http.Response('unused', 500))), attachDesktopRuntimeOnLoad: false, disableForegroundKeepAlive: true);
-  chat.internalMessagesForTesting = [{'role': 'assistant', 'content': answer}, {'role': 'user', 'content': 'Question'}];
+  chat.internalMessagesForTesting = [{'role': 'assistant', 'content': answer, '_generatedImages': ?generatedMedia}, {'role': 'user', 'content': 'Question'}];
   chat.messagesLoaded = true;
   await tester.pumpWidget(HermesApp(connManager: manager, appLock: AppLockService(prefs), approvalPolicy: ApprovalPolicyService(prefs), fontSize: FontSizeService(prefs), sshManager: SshManager(secure, manager), sftpTransfers: SftpTransferService(SshManager(secure, manager), NotificationService(prefs)), sshSessions: SshSessionService(SshManager(secure, manager)), notifications: NotificationService(prefs), activeChats: active));
   await tester.pump();
@@ -68,6 +69,16 @@ void main() {
     ]) {
       final pieces = splitChatDetails(text);
       expect(pieces, [(text: text, details: false)]);
+    }
+  });
+
+  test('whole-reply fences and media keep every details section baseline', () {
+    for (final text in [
+      '    ```\n<details>\n<summary>More</summary>\n    ```\nMEDIA:https://example.invalid/video.mp4?token=secret\n</details>',
+      '~~~dart\ncode\n~~~\n<details>\n<summary>More</summary>\nBody\n</details>',
+      'MEDIA:https://example.invalid/video.mp4?token=secret\n<details>\n<summary>More</summary>\nBody\n</details>',
+    ]) {
+      expect(splitChatDetails(text), [(text: text, details: false)]);
     }
   });
 
@@ -101,6 +112,23 @@ void main() {
     await tester.tap(find.text('More'));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('Secret'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    active.dispose();
+    await tester.pump(const Duration(minutes: 5));
+  });
+
+  testWidgets('main chat with indented fences preserves signed video projection', (tester) async {
+    const source = 'https://example.invalid/video.mp4?sig=example';
+    const answer = '    ```\n<details>\n<summary>Case summary</summary>\n    ```\nMEDIA:$source\n</details>';
+    final active = await pumpChat(tester, answer, generatedMedia: [
+      {'media_kind': 'video', 'kind': 'https', 'source': source, 'tool_call_id': 'video-case'},
+    ]);
+    expect(find.byWidgetPredicate((widget) => widget is Semantics && widget.properties.label == 'Case summary' && widget.properties.button == true), findsNothing);
+    expect(find.textContaining('MEDIA:', findRichText: true), findsNothing);
+    expect(find.textContaining('sig=example', findRichText: true), findsNothing);
+    final cards = find.byType(GeneratedMediaAttachmentCard);
+    expect(cards, findsOneWidget);
+    expect(tester.widget<GeneratedMediaAttachmentCard>(cards).reference.source, source);
     await tester.pumpWidget(const SizedBox.shrink());
     active.dispose();
     await tester.pump(const Duration(minutes: 5));

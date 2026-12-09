@@ -23519,10 +23519,13 @@ class _ChatScreenState extends State<ChatScreen>
         ? projectAssistantSuggestions(split.answer)
         : AssistantSuggestionsProjection(body: split.answer);
     final blocks = <_ProjectedAssistantBlock>[];
+    final allowDetails = chatDetailsEligible(split.answer);
 
     void addMarkdown(String source, {required bool structured}) {
       if (source.trim().isEmpty) return;
-      for (final fragment in splitChatDetails(source)) {
+      for (final fragment in allowDetails
+          ? splitChatDetails(source)
+          : [(text: source, details: false)]) {
         if (fragment.details) {
           blocks.add(_ProjectedAssistantDetails(fragment.text));
           continue;
@@ -23579,7 +23582,9 @@ class _ChatScreenState extends State<ChatScreen>
           }
         }
       case null:
-        for (final fragment in splitChatDetails(suggestions.body)) {
+        for (final fragment in allowDetails
+            ? splitChatDetails(suggestions.body)
+            : [(text: suggestions.body, details: false)]) {
           if (fragment.details) {
             blocks.add(_ProjectedAssistantDetails(fragment.text));
             continue;

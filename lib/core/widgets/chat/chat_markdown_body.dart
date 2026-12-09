@@ -258,10 +258,25 @@ List<Object> _splitDetails(String text) {
   return pieces;
 }
 
+/// Whether splitting this whole reply can preserve the baseline media and fence context.
+bool chatDetailsEligible(String text) {
+  final media = GeneratedMediaService.parseSegments(text);
+  if (media.any((segment) => segment is GeneratedMediaFileSegment) ||
+      media.whereType<GeneratedMediaTextSegment>().map((segment) => segment.text).join() != text) {
+    return false;
+  }
+  final lastDetails = text.lastIndexOf('</details');
+  final lastOpen = text.lastIndexOf('<details');
+  final boundary = math.max(lastDetails, lastOpen);
+  if (boundary < 0) return true;
+  final fence = RegExp(r'^[ \t]*(`{3,}|~{3,})', multiLine: true).firstMatch(text);
+  return fence == null || fence.start > boundary;
+}
+
 /// Splits detail sections before reply projection can normalize or chunk them.
 /// Ineligible sections remain on the baseline rendering path.
 List<({String text, bool details})> splitChatDetails(String text) => [
-  for (final piece in _splitDetails(text))
+  for (final piece in chatDetailsEligible(text) ? _splitDetails(text) : <Object>[text])
     switch (piece) {
       _DetailsSection(:final summary, :final body, :final open) =>
         (text: '<details${open ? ' open' : ''}>\n<summary>$summary</summary>\n$body</details>', details: true),
