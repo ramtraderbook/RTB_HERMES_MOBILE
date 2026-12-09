@@ -157,10 +157,15 @@ class _PluginVoiceNotifier implements VoicePlatformNotifier {
       showWhen: false,
       category: AndroidNotificationCategory.status,
     );
-    await _plugin.show(id, title, body, NotificationDetails(android: details));
+    await _plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(android: details),
+    );
     return true;
   }
 
   @override
-  Future<void> cancel(int id) => _plugin.cancel(id);
+  Future<void> cancel(int id) => _plugin.cancel(id: id);
 }

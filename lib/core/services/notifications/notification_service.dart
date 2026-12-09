@@ -1046,7 +1046,7 @@ class NotificationService
     String reason,
   ) async {
     _log('CANCEL id=$id${tag == null ? '' : ' tag'} motivo="$reason"');
-    await _plugin.cancel(id, tag: tag);
+    await _plugin.cancel(id: id, tag: tag);
     if (tag == null) await _refreshGroupSummary();
   }
 
@@ -1414,7 +1414,7 @@ class NotificationService
     const settings = InitializationSettings(android: android);
     try {
       await _plugin.initialize(
-        settings,
+        settings: settings,
         // Tap con la app viva (primer plano o 2º plano): navega a la sesión.
         // No hay acciones de fondo: las aprobaciones solo ofrecen "Abrir" y
         // la decisión se toma siempre dentro de la app, nunca desde la
@@ -1429,7 +1429,7 @@ class NotificationService
       // Migración: borra el canal único antiguo para que no quede huérfano en
       // los ajustes del sistema. Sus notificaciones ya caducaron.
       try {
-        await android?.deleteNotificationChannel(_legacyChannel);
+        await android?.deleteNotificationChannel(channelId: _legacyChannel);
       } catch (e) {
         if (kDebugMode) {
           debugPrint('[hermes-notif] excepción silenciada (${e.runtimeType})');
@@ -3190,7 +3190,7 @@ class NotificationService
       indeterminate: indeterminate,
       category: AndroidNotificationCategory.progress,
     );
-    await _plugin.show(id, title, body, NotificationDetails(android: details));
+    await _plugin.show(id: id, title: title, body: body, notificationDetails: NotificationDetails(android: details));
   }
 
   /// Notificación final de una transferencia (completada o con error). Reemplaza
@@ -3219,7 +3219,7 @@ class NotificationService
       autoCancel: true,
       category: AndroidNotificationCategory.status,
     );
-    await _plugin.show(id, title, body, NotificationDetails(android: details));
+    await _plugin.show(id: id, title: title, body: body, notificationDetails: NotificationDetails(android: details));
   }
 
   /// Una descarga SFTP terminada: como [transferDone] (bien), y al pulsarla
@@ -3248,10 +3248,10 @@ class NotificationService
       category: AndroidNotificationCategory.status,
     );
     await _plugin.show(
-      id,
-      title,
-      body,
-      NotificationDetails(android: details),
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: NotificationDetails(android: details),
       payload: open.toPayload(),
     );
   }
@@ -3283,7 +3283,7 @@ class NotificationService
       indeterminate: true,
       category: AndroidNotificationCategory.progress,
     );
-    await _plugin.show(id, title, body, NotificationDetails(android: details));
+    await _plugin.show(id: id, title: title, body: body, notificationDetails: NotificationDetails(android: details));
   }
 
   Future<void> cancelOperation(int id) => cancelById(id, 'operation');
@@ -3468,7 +3468,7 @@ class NotificationService
 
   @override
   Future<void> cancel(DeliveryEventRecord event) =>
-      _plugin.cancel(event.androidId, tag: event.androidTag);
+      _plugin.cancel(id: event.androidId, tag: event.androidTag);
 
   /// Spec for callers that did not describe their card: the title (and a
   /// short body) as the line, neutral glyph, no state.
@@ -3902,10 +3902,10 @@ class NotificationService
           : NotificationVisibility.private,
     );
     await _plugin.show(
-      id,
-      displayTitle,
-      displayBody,
-      NotificationDetails(android: details),
+      id: id,
+      title: displayTitle,
+      body: displayBody,
+      notificationDetails: NotificationDetails(android: details),
       payload: payload,
     );
     _log('${kind.name} MOSTRADA (id=$id, fg=$appInForeground)');
@@ -3927,7 +3927,7 @@ class NotificationService
   Future<void> _refreshGroupSummary({String? channelId, NotifL10n? t}) async {
     final children = await _countActiveChildren();
     if (children < 2) {
-      await _plugin.cancel(_groupSummaryId);
+      await _plugin.cancel(id: _groupSummaryId);
       return;
     }
     if (channelId == null || t == null) return;
@@ -3944,10 +3944,10 @@ class NotificationService
       onlyAlertOnce: true,
     );
     await _plugin.show(
-      _groupSummaryId,
-      t.brand,
-      t.groupSummaryCount(children),
-      NotificationDetails(android: details),
+      id: _groupSummaryId,
+      title: t.brand,
+      body: t.groupSummaryCount(children),
+      notificationDetails: NotificationDetails(android: details),
     );
   }
 
@@ -4057,7 +4057,7 @@ class NotificationService
   Future<void> cancelById(int id, String reason) async {
     _chatReadSync?.forget(id, null);
     _log('CANCEL id=$id motivo="$reason"\n${StackTrace.current}');
-    await _plugin.cancel(id);
+    await _plugin.cancel(id: id);
     await _refreshGroupSummary();
   }
 }

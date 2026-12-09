@@ -3152,9 +3152,9 @@ class BackgroundListener {
           .resolvePlatformSpecificImplementation<
             AndroidFlutterLocalNotificationsPlugin
           >();
-      await android?.deleteNotificationChannel('hermes_listener');
+      await android?.deleteNotificationChannel(channelId: 'hermes_listener');
       // Canal MIN de la etapa anterior (sustituido por hermes_service_v2 LOW).
-      await android?.deleteNotificationChannel('hermes_service');
+      await android?.deleteNotificationChannel(channelId: 'hermes_service');
     } catch (error) {
       if (kDebugMode) {
         debugPrint(

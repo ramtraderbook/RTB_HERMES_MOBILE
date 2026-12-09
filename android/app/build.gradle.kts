@@ -29,7 +29,7 @@ val releaseStore = keystoreProperties.getProperty("storeFile")?.takeUnless { it.
 android {
    // RTB: Kotlin namespace intentionally kept from upstream to minimize fork diff; install identity is applicationId.
    namespace = "com.hermesagent.hermes_android"
-   compileSdk = 36
+   compileSdk { version = release(37) }
 
    compileOptions {
        sourceCompatibility = JavaVersion.VERSION_17
