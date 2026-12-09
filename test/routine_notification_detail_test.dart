@@ -5,9 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hermes_android/core/models/inbox_item.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
-import 'package:hermes_android/core/services/tui_gateway_client.dart';
 import 'package:hermes_android/core/services/notifications/background_listener.dart';
 import 'package:hermes_android/core/services/notifications/notification_delivery_store.dart';
 import 'package:hermes_android/core/services/notifications/notification_service.dart';
@@ -17,12 +15,6 @@ import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 
 import 'support/remove_test_dir.dart';
-
-class LegacyGateway extends TuiGatewayClient {
-  LegacyGateway(super.connection);
-  @override
-  Future<List<InboxItem>?> listInbox({String? profile}) async => null;
-}
 
 class FakeDashboard extends DashboardClient {
   FakeDashboard() : super(host: '127.0.0.1', port: 1, manualToken: 'unused');
@@ -175,10 +167,7 @@ void main() {
       ),
     )..appInForeground = false;
     service.setRichForTesting(sink);
-    final legacy = LegacyGateway(connection);
-    addTearDown(legacy.close);
     discovery = BackgroundAutomationDiscovery(
-      keptGateway: (_) => legacy,
       dashboardClients: BackgroundDashboardClientCache(
         create: (connection) =>
             connection.id == 'test' ? dashboard : otherDashboard,
