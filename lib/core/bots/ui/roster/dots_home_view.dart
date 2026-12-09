@@ -329,13 +329,11 @@ class _DotsHomeViewState extends State<DotsHomeView> {
               // the row scrolls and the next face peeks in at the edge.
               final cell =
                   constraints.maxWidth / (columns + (scrolls ? .5 : 0));
-              return SingleChildScrollView(
-                key: const ValueKey('dots-row-pinned'),
-                scrollDirection: Axis.horizontal,
-                physics: scrolls ? null : const NeverScrollableScrollPhysics(),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
+              return _PinnedVisibilityRow(
+                cellWidth: cell,
+                viewportWidth: constraints.maxWidth,
+                scrolls: scrolls,
+                children: [
                     for (final entry in pinned)
                       SizedBox(
                         width: cell,
@@ -354,8 +352,7 @@ class _DotsHomeViewState extends State<DotsHomeView> {
                               : () => widget.onOpenScreen!(entry),
                         ),
                       ),
-                  ],
-                ),
+                ],
               );
             },
           ),
@@ -541,6 +538,57 @@ String dotsHeroStatus(Strings s, BotRosterEntry entry) {
   };
 }
 
+class _PinnedVisibilityRow extends StatefulWidget {
+  const _PinnedVisibilityRow({required this.cellWidth, required this.viewportWidth, required this.scrolls, required this.children});
+  final double cellWidth;
+  final double viewportWidth;
+  final bool scrolls;
+  final List<Widget> children;
+
+  @override
+  State<_PinnedVisibilityRow> createState() => _PinnedVisibilityRowState();
+}
+
+class _PinnedVisibilityRowState extends State<_PinnedVisibilityRow> {
+  final ScrollController _controller = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onScroll);
+  }
+
+  void _onScroll() => setState(() {});
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onScroll);
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final offset = _controller.hasClients ? _controller.offset : 0.0;
+    return SingleChildScrollView(
+      key: const ValueKey('dots-row-pinned'),
+      controller: _controller,
+      scrollDirection: Axis.horizontal,
+      physics: widget.scrolls ? null : const NeverScrollableScrollPhysics(),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < widget.children.length; i++)
+            TickerMode(
+              enabled: (i + 1) * widget.cellWidth > offset && i * widget.cellWidth < offset + widget.viewportWidth,
+              child: widget.children[i],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Status phrase for TalkBack ("working: Reviewing PR #134").
 String _a11yStatus(Strings s, BotRosterEntry entry) {
   final title = entry.workingOn;
@@ -550,6 +598,7 @@ String _a11yStatus(Strings s, BotRosterEntry entry) {
   if (_busy(entry.signal)) {
     return title == null ? s.dotsA11yWorking : s.dotsA11yWorkingOn(title);
   }
+  if (entry.agent.botChatFailed) return s.agentLiveFailed;
   return s.dotsA11yIdle;
 }
 

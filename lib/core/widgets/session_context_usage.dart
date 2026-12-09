@@ -336,6 +336,8 @@ class SessionContextMeter extends StatelessWidget {
       final colors = Theme.of(context).hermes;
       final percent = value.percent;
       final color = percent == null ? colors.divider : percent > 90 ? colors.error : percent > 75 ? colors.warning : colors.accentText;
+      final labelBackground = colors.surfaceVariant;
+      final labelColor = labelBackground.computeLuminance() > 0.179 ? Colors.black : Colors.white;
       return Semantics(
         button: true,
         label: strings.chaContextUsageTitle,
@@ -346,8 +348,8 @@ class SessionContextMeter extends StatelessWidget {
           key: const ValueKey('composer-context-meter'),
           onTap: onPressed,
           child: SizedBox(
-            height: 28,
-            child: Stack(fit: StackFit.expand, children: [
+            height: 48,
+            child: Center(child: SizedBox(height: 28, child: Stack(fit: StackFit.expand, children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
@@ -359,12 +361,12 @@ class SessionContextMeter extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(children: [
-                  Expanded(child: Text(strings.chaContextUsageTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: colors.textPrimary, fontSize: 11))),
+                  Expanded(child: Text(strings.chaContextUsageTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: labelColor, backgroundColor: labelBackground, fontSize: 11))),
                   const SizedBox(width: 8),
-                  Text(percent == null ? '—' : '$percent%', style: TextStyle(color: colors.textPrimary, fontSize: 11)),
+                  Text(percent == null ? '—' : '$percent%', style: TextStyle(color: labelColor, backgroundColor: labelBackground, fontSize: 11)),
                 ]),
               ),
-            ]),
+            ]))),
           ),
         ),
       );

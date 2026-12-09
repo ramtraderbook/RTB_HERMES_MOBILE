@@ -42,7 +42,9 @@ Iterable<ActiveChat> missionActiveChats(
 
 /// The phase Bots shows for an attached chat.
 MissionLivePhase missionPhaseOf(ActiveChat chat) {
-  if (chat.pendingApproval != null) {
+  if (chat.pendingApproval != null ||
+      chat.pendingInteractivePrompt != null ||
+      chat.awaitsUnseenInput) {
     return MissionLivePhase.approvalRequired;
   }
   if (chat.state == ChatPipelineState.failed) return MissionLivePhase.error;

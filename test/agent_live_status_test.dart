@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hermes_android/core/characters/bot_motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/bots/agent_live_status.dart';
+import 'package:hermes_android/core/bots/state/mission_live_chats.dart';
 import 'package:hermes_android/core/bots/ui/roster/dots_home_view.dart';
 import 'package:hermes_android/core/bots/ui/roster/living_bot_face.dart';
 import 'package:hermes_android/core/bots/ui/roster/roster_model.dart';
@@ -36,6 +37,27 @@ void main() {
     expect(project(MissionLivePhase.error, true).botChatFailed, isTrue);
     expect(project(MissionLivePhase.error, false).botChatFailed, isFalse);
     expect(project(MissionLivePhase.idle, true).botChatFailed, isFalse);
+  });
+
+  testWidgets('interactive prompts project as waiting', (tester) async {
+    final service = await harness.pumpChat(tester, 'Hello');
+    final chat = service.of(harness.connection.id, 'details-session', profile: 'default')!;
+    chat.adoptDesktopRuntimeForTesting('test-runtime');
+    expect(missionPhaseOf(chat), MissionLivePhase.idle);
+    for (final (type, payload) in [
+      ('clarify.request', {'request_id': 'c1', 'question': 'Continue?'}),
+      ('secret.request', {'request_id': 's1', 'env_var': 'TOKEN', 'prompt': 'Token'}),
+    ]) {
+      chat.deliverDesktopEventForTesting(TuiGatewayEvent(type: type, sessionId: 'test-runtime', payload: payload));
+      await tester.pump();
+      expect(chat.pendingInteractivePrompt, isNotNull);
+      expect(missionPhaseOf(chat), MissionLivePhase.approvalRequired);
+      chat.deliverDesktopEventForTesting(TuiGatewayEvent(type: type.replaceFirst('request', 'expire'), sessionId: 'test-runtime', payload: {'request_id': payload['request_id']}));
+      await tester.pump();
+    }
+    await tester.pumpWidget(const SizedBox.shrink());
+    service.dispose();
+    await tester.pump(const Duration(minutes: 5));
   });
 
   testWidgets('bot ChatScreen shows live status and halo', (tester) async {
@@ -74,8 +96,30 @@ void main() {
     await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: Scaffold(body: DotsHomeView(bots: [BotRosterEntry(agent: agent, signal: BotFaceSignal.idle)], rooms: const [], avatarCache: null, searchOpen: search, onOpenBot: (_) {}, onBotActions: (_) {}, onOpenRoom: (_) {}))));
     await tester.pump();
     expect(find.byKey(const ValueKey('agent-live-failed')), findsOneWidget);
+    expect(tester.getSemantics(find.byKey(const ValueKey('mission-bot-bot'))).label, contains('Failed'));
     await tester.pumpWidget(const SizedBox());
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('pinned off-screen halos stop and resume on scroll', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(360, 800));
+    final search = ValueNotifier(false);
+    addTearDown(() async { search.dispose(); await tester.binding.setSurfaceSize(null); });
+    final bots = List.generate(8, (i) => BotRosterEntry(
+      agent: MissionAgent(profile: AgentProfile(name: 'p$i', botModeUiMeta: const {'pinned': true}), status: MissionAgentStatus.idle, statusEvidence: '', usage: const MissionUsage()),
+      signal: BotFaceSignal.working,
+    ));
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, home: Scaffold(body: DotsHomeView(bots: bots, rooms: const [], avatarCache: null, searchOpen: search, onOpenBot: (_) {}, onBotActions: (_) {}, onOpenRoom: (_) {}))));
+    await tester.pump();
+    bool ticking(String name) => TickerMode.valuesOf(tester.element(find.byKey(ValueKey('dots-pinned-$name'), skipOffstage: false))).enabled;
+    expect(ticking('p0'), isTrue);
+    expect(ticking('p7'), isFalse);
+    await tester.drag(find.byKey(const ValueKey('dots-row-pinned')), const Offset(-900, 0));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(ticking('p0'), isFalse);
+    expect(ticking('p7'), isTrue);
+    await tester.pumpWidget(const SizedBox());
   });
 
   testWidgets('halo paints the status colors', (tester) async {

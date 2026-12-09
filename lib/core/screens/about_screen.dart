@@ -86,6 +86,10 @@ SOFTWARE.
         yield const LicenseEntryWithLineBreaks([
           'hermes-android (upstream)',
         ], _upstreamMitNotice);
+        yield LicenseEntryWithLineBreaks(
+          const ['Ares'],
+          await rootBundle.loadString('assets/licenses/ares-MIT.txt'),
+        );
         final fontLicense = await rootBundle.loadString('assets/fonts/OFL.txt');
         yield LicenseEntryWithLineBreaks(const [
           'Inter',

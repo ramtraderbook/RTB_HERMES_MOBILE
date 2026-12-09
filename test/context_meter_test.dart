@@ -30,6 +30,32 @@ void main() {
     metrics.dispose();
   });
 
+  testWidgets('meter has a 48dp target and readable labels on all levels', (tester) async {
+    final metrics = ValueNotifier(const SessionContextMetrics(percent: 75));
+    addTearDown(metrics.dispose);
+    for (final theme in ['light', 'dark']) {
+      for (final percent in [75, 76, 91]) {
+        metrics.value = SessionContextMetrics(percent: percent);
+        await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.fromId(theme),
+          localizationsDelegates: Strings.localizationsDelegates,
+          supportedLocales: Strings.supportedLocales,
+          home: Scaffold(body: SessionContextMeter(metrics: metrics, onPressed: () {})),
+        ));
+        await tester.pump();
+        expect(tester.getSize(find.byKey(const ValueKey('composer-context-meter'))).height, greaterThanOrEqualTo(48));
+        for (final text in [find.text('Context usage'), find.text('$percent%')]) {
+          final widget = tester.widget<Text>(text);
+          final foreground = widget.style!.color!;
+          final background = widget.style!.backgroundColor!;
+          final a = foreground.computeLuminance();
+          final b = background.computeLuminance();
+          expect(((a > b ? a : b) + .05) / ((a < b ? a : b) + .05), greaterThanOrEqualTo(4.5));
+        }
+      }
+    }
+  });
+
   testWidgets('320dp composer at 1.3 scale keeps meter away from text', (tester) async {
     final metrics = ValueNotifier(const SessionContextMetrics(percent: 90));
     final controller = TextEditingController(text: 'A message');

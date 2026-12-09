@@ -50,6 +50,11 @@ void main() {
 
     expect(notice, contains('rusty4444'));
     expect(notice, contains('MIT License'));
+    final ares = entries.singleWhere((entry) => entry.packages.contains('Ares'));
+    final aresNotice = ares.paragraphs.map((paragraph) => paragraph.text).join('\n');
+    expect(aresNotice, contains('Copyright (c) 2026 Sam Russell and contributors'));
+    expect(aresNotice, contains('Permission is hereby granted, free of charge'));
+    expect(aresNotice, contains('THE SOFTWARE IS PROVIDED "AS IS"'));
     expect(
       entries.any((entry) => entry.packages.contains('Thinking Orbs 0.3.1')),
       isFalse,
