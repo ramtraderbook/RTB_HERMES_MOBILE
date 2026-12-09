@@ -102,10 +102,10 @@ class ChatMarkdownBody extends StatelessWidget {
     void tap(String? href) => onLinkTap != null
         ? onLinkTap!(href)
         : unawaited(openChatMarkdownLink(context, href));
-    final blocks = data.trim().isEmpty
+    List<Widget> render(String source) => source.trim().isEmpty
         ? const <Widget>[]
         : buildAssistantAnswerBlocks(
-            data,
+            source,
             isStreaming: isStreaming,
             markdown: (d) => ChatMarkdownBlock(
               data: d,
@@ -118,6 +118,26 @@ class ChatMarkdownBody extends StatelessWidget {
                 CalloutCard(kind: b.kind, title: b.title, body: b.body),
             onLinkTap: tap,
           );
+    final pieces = _splitDetails(data);
+    final blocks = <Widget>[];
+    for (final piece in pieces) {
+      if (piece is _DetailsSection) {
+        blocks.add(_DetailsToggle(
+          summary: piece.summary,
+          body: () => ChatMarkdownBody(
+            data: piece.body,
+            selectable: false,
+            onLinkTap: onLinkTap,
+            styleSheet: styleSheet,
+            embeds: embeds,
+          ),
+        ));
+      } else if (piece is _PlainDetails) {
+        blocks.add(Text(piece.text));
+      } else {
+        blocks.addAll(render(piece as String));
+      }
+    }
     if (blocks.isEmpty) return const SizedBox.shrink();
     final Widget body = blocks.length == 1
         ? blocks.first
@@ -137,6 +157,164 @@ class ChatMarkdownBody extends StatelessWidget {
       ),
     );
   }
+}
+
+// Adapted from Ares rich_blocks.dart _details (43eae859), MIT,
+// Copyright 2026 Sam Russell and contributors. Attribution is maintained in
+// docs/THIRD_PARTY_NOTICES_RTB.md.
+class _DetailsSection {
+  const _DetailsSection(this.summary, this.body);
+  final String summary;
+  final String body;
+}
+
+class _PlainDetails {
+  const _PlainDetails(this.text);
+  final String text;
+}
+
+List<Object> _splitDetails(String text) {
+  if (!text.contains('<details') && !text.contains('</details') &&
+      !text.contains('<summary') && !text.contains('</summary')) {
+    return [text];
+  }
+  final lines = text.split('\n');
+  final open = RegExp(r'^ {0,3}<details(?: open)?>[ \t\r]*$');
+  final close = RegExp(r'^ {0,3}</details>[ \t\r]*$');
+  final summary = RegExp(r'^ {0,3}<summary>([^<]{1,512})</summary>\s*$');
+  final fencePattern = RegExp(r'^ {0,3}(`{3,}|~{3,})(.*)$');
+  final pieces = <Object>[];
+  String? fence;
+  var cursor = 0;
+  int? start;
+  var depth = 0;
+  var invalid = false;
+  var orphan = false;
+  String? title;
+  var bodyStart = 0;
+  var offset = 0;
+  for (final line in lines) {
+    final marker = fencePattern.firstMatch(line);
+    if (fence == null && marker != null) {
+      fence = marker.group(1);
+    } else if (fence != null && marker != null &&
+        marker.group(1)![0] == fence[0] &&
+        marker.group(1)!.length >= fence.length &&
+        marker.group(2)!.trim().isEmpty) {
+      fence = null;
+    } else if (fence == null) {
+      if (start == null && open.hasMatch(line)) {
+        if (offset > cursor) {
+          final prefix = text.substring(cursor, offset);
+          pieces.add(orphan ? _PlainDetails(prefix) : prefix);
+        }
+        start = offset;
+        orphan = false;
+        depth = 1;
+        invalid = false;
+        title = null;
+      } else if (start == null && (line.contains('<details') ||
+          line.contains('</details') || line.contains('<summary') ||
+          line.contains('</summary'))) {
+        orphan = true;
+      } else if (start != null) {
+        if (open.hasMatch(line)) {
+          depth++;
+          invalid = true;
+        } else if (close.hasMatch(line)) {
+          depth--;
+          if (depth == 0) {
+            final end = offset + line.length;
+            if (!invalid && title != null && title.isNotEmpty) {
+              pieces.add(_DetailsSection(title, text.substring(bodyStart, offset)));
+            } else {
+              pieces.add(_PlainDetails(text.substring(start, end)));
+            }
+            cursor = end;
+            start = null;
+          }
+        } else if (title == null && !invalid) {
+          final match = summary.firstMatch(line);
+          if (match != null) {
+            title = match.group(1)!.trim();
+            bodyStart = offset + line.length + 1;
+          } else if (line.trim().isNotEmpty) {
+            invalid = true;
+          }
+        } else if (line.contains('<details') || line.contains('</details') ||
+            line.contains('<summary') || line.contains('</summary')) {
+          invalid = true;
+        }
+      }
+    }
+    offset += line.length + 1;
+  }
+  if (start != null) {
+    pieces.add(_PlainDetails(text.substring(start)));
+    cursor = text.length;
+  }
+  if (cursor < text.length) {
+    final tail = text.substring(cursor);
+    if (orphan) {
+      pieces.add(_PlainDetails(tail));
+    } else {
+      pieces.add(tail);
+    }
+  }
+  return pieces;
+}
+
+/// Splits detail sections before reply projection can normalize or chunk them.
+/// Invalid sections are also isolated so their tags remain visible as text.
+List<({String text, bool details})> splitChatDetails(String text) => [
+  for (final piece in _splitDetails(text))
+    switch (piece) {
+      _DetailsSection(:final summary, :final body) =>
+        (text: '<details>\n<summary>$summary</summary>\n$body</details>', details: true),
+      _PlainDetails(:final text) => (text: text, details: true),
+      String() => (text: piece, details: false),
+      _ => throw StateError('Unexpected details segment'),
+    },
+];
+
+class _DetailsToggle extends StatefulWidget {
+  const _DetailsToggle({required this.summary, required this.body});
+  final String summary;
+  final Widget Function() body;
+
+  @override
+  State<_DetailsToggle> createState() => _DetailsToggleState();
+}
+
+class _DetailsToggleState extends State<_DetailsToggle> {
+  bool expanded = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Semantics(
+        label: widget.summary,
+        button: true,
+        expanded: expanded,
+        onTap: () => setState(() => expanded = !expanded),
+        child: ExcludeSemantics(
+          child: InkWell(
+            onTap: () => setState(() => expanded = !expanded),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(expanded ? Icons.expand_less : Icons.expand_more),
+                Flexible(child: Text(widget.summary)),
+              ]),
+            ),
+          ),
+        ),
+      ),
+      if (expanded) widget.body(),
+    ],
+  );
 }
 
 /// Un único `MarkdownBody` ya normalizado, con la presentación del chat:
@@ -176,6 +354,17 @@ class ChatMarkdownBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if ((data.contains('<details') || data.contains('</details') ||
+        data.contains('<summary') || data.contains('</summary')) &&
+        _splitDetails(data).any((piece) => piece is! String)) {
+      return ChatMarkdownBody(
+        data: data,
+        selectable: false,
+        onLinkTap: onLinkTap,
+        styleSheet: styleSheet,
+        embeds: embeds,
+      );
+    }
     final code = liveCode;
     if (code == null) return _build(context);
     return _LiveCodeScope(

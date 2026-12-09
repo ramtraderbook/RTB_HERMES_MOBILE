@@ -1202,6 +1202,11 @@ final class _ProjectedAssistantMarkdown extends _ProjectedAssistantBlock {
   const _ProjectedAssistantMarkdown(this.data);
 }
 
+final class _ProjectedAssistantDetails extends _ProjectedAssistantBlock {
+  final String data;
+  const _ProjectedAssistantDetails(this.data);
+}
+
 final class _ProjectedAssistantTable extends _ProjectedAssistantBlock {
   final List<List<String>> rows;
   const _ProjectedAssistantTable(this.rows);
@@ -12133,8 +12138,13 @@ class _ChatScreenState extends State<ChatScreen>
     }
 
     final chunks = <_AssistantBodyChunk>[];
+    for (final details in splitChatDetails(split.answer)) {
+      if (details.details) {
+        chunks.add(_AssistantMarkdownChunk(details.text));
+        continue;
+      }
     for (final mediaSegment in GeneratedMediaService.parseSegments(
-      split.answer,
+      details.text,
     )) {
       switch (mediaSegment) {
         case GeneratedMediaFileSegment(:final reference):
@@ -12157,6 +12167,7 @@ class _ChatScreenState extends State<ChatScreen>
             }
           }
       }
+    }
     }
     final merged = _mergeImageRuns(chunks);
     final plan = merged.length > 1
@@ -23462,9 +23473,14 @@ class _ChatScreenState extends State<ChatScreen>
 
     void addMarkdown(String source, {required bool structured}) {
       if (source.trim().isEmpty) return;
+      for (final fragment in splitChatDetails(source)) {
+        if (fragment.details) {
+          blocks.add(_ProjectedAssistantDetails(fragment.text));
+          continue;
+        }
       final prepared = structured
-          ? source
-          : prepareAssistantAnswerStructure(source);
+          ? fragment.text
+          : prepareAssistantAnswerStructure(fragment.text);
       final normalized = normalizeStreamingMarkdown(
         escapePathGlobs(prepared),
         isStreaming: false,
@@ -23485,6 +23501,7 @@ class _ChatScreenState extends State<ChatScreen>
           case TableSkeletonSegment():
             break;
         }
+      }
       }
     }
 
@@ -23513,8 +23530,13 @@ class _ChatScreenState extends State<ChatScreen>
           }
         }
       case null:
+        for (final fragment in splitChatDetails(suggestions.body)) {
+          if (fragment.details) {
+            blocks.add(_ProjectedAssistantDetails(fragment.text));
+            continue;
+          }
         for (final mediaSegment in GeneratedMediaService.parseSegments(
-          suggestions.body,
+          fragment.text,
         )) {
           switch (mediaSegment) {
             case GeneratedMediaFileSegment(:final reference):
@@ -23529,6 +23551,7 @@ class _ChatScreenState extends State<ChatScreen>
                 }
               }
           }
+        }
         }
     }
 
@@ -27750,6 +27773,8 @@ class _AssistantMessage extends StatelessWidget {
             case _ProjectedAssistantMarkdown(:final data):
               final visible = stripStructuredEchoes(data);
               if (visible.trim().isNotEmpty) yield markdownWidget(visible);
+            case _ProjectedAssistantDetails(:final data):
+              yield ChatMarkdownBody(data: data, selectable: false, embeds: !isStreaming);
             case _ProjectedAssistantTable(:final rows):
               yield MarkdownTable(
                 rows: rows,
@@ -27829,7 +27854,12 @@ class _AssistantMessage extends StatelessWidget {
         return;
       }
       var generatedMediaOrdinal = 0;
-      for (final mediaSegment in GeneratedMediaService.parseSegments(answer)) {
+      for (final fragment in splitChatDetails(answer)) {
+        if (fragment.details) {
+          yield ChatMarkdownBody(data: fragment.text, isStreaming: isStreaming, selectable: false, embeds: !isStreaming);
+          continue;
+        }
+      for (final mediaSegment in GeneratedMediaService.parseSegments(fragment.text)) {
         if (mediaSegment is GeneratedMediaFileSegment) {
           yield _GeneratedMediaSlot(
             key: _generatedMediaWidgetKey(
@@ -27871,6 +27901,7 @@ class _AssistantMessage extends StatelessWidget {
             onLinkTap: (href) => openChatMarkdownLink(context, href),
           );
         }
+      }
       }
       for (final ref in structuredFooterImages) {
         yield generatedImageSlot(ref);
