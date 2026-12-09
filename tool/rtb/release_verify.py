@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
 
@@ -27,6 +28,12 @@ def sdk_tool(name):
         return str(matches[0]) if matches else name
     candidate = sdk / 'cmdline-tools/latest/bin' / (name + suffix)
     return str(candidate) if candidate.is_file() else name
+
+
+def flutter_launcher():
+    if os.name == 'nt':
+        return shutil.which('flutter.bat') or shutil.which('flutter') or 'flutter.bat'
+    return shutil.which('flutter') or 'flutter'
 
 
 class DestinationOutput(str):
@@ -65,11 +72,13 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('label', help='report label (letters, digits, underscore or hyphen)')
     parser.add_argument('--apk', type=Path, help='verify an existing signed APK instead of building')
+    parser.add_argument('--accept-incomplete', action='store_true', help='accept an incomplete destination scan (recorded in report)')
     args = parser.parse_args(argv)
     if not re.fullmatch(r'[A-Za-z0-9_-]+', args.label):
         parser.error('invalid label')
     out = ROOT / '.toolchain/evidence' / ('release-' + args.label)
-    report = {'status': 'fail', 'steps': [], 'sha256': None, 'signer_sha256': None}
+    report = {'status': 'fail', 'steps': [], 'sha256': None, 'signer_sha256': None,
+              'accept_incomplete': args.accept_incomplete}
     apk = args.apk.resolve() if args.apk else ROOT / 'build/app/outputs/flutter-apk/app-full-release.apk'
     step = 'sign-preflight'
     try:
@@ -77,7 +86,7 @@ def main(argv=None):
             if not signing_configured():
                 raise ValueError('Release signing is not configured; set RTB_KEY_PROPERTIES to an external properties file.')
             step = 'build'
-            run_step('build', ['flutter', 'build', 'apk', '--release', '--flavor', 'full'])
+            run_step('build', [flutter_launcher(), 'build', 'apk', '--release', '--flavor', 'full'])
             report['steps'].append('build')
         step = 'package'
         package = run_step('package', [sdk_tool('apkanalyzer'), 'manifest', 'application-id', str(apk)]).strip()
@@ -116,6 +125,8 @@ def main(argv=None):
             raise
         report['destinations'] = destination_hosts(output)
         report['destination_incomplete_entries'] = getattr(output, 'incomplete_entries', 0)
+        if report['destination_incomplete_entries'] and not args.accept_incomplete:
+            raise ValueError('Destination scan incomplete; review and explicitly accept incomplete coverage if appropriate.')
         report['steps'].append('destinations')
         report['status'] = 'pass'
     except (OSError, RuntimeError, ValueError) as error:
@@ -131,6 +142,7 @@ def main(argv=None):
                  'Signer SHA-256: ' + str(report['signer_sha256'])]
         if 'destinations' in report:
             lines.append('Destination incomplete entries: ' + str(report['destination_incomplete_entries']))
+            lines.append('Accept incomplete: ' + str(report['accept_incomplete']).lower())
             for category, hosts in report['destinations'].items():
                 lines.append(category.capitalize() + ' hosts: ' + (', '.join(hosts) or 'none'))
         if 'error' in report:

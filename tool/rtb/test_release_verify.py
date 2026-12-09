@@ -103,6 +103,44 @@ class ReleaseVerifyTest(unittest.TestCase):
             'automatic': ['github.com'], 'user-initiated': ['player.vimeo.com'],
             'unclassified': ['unknown.example'], 'unexpected-automatic': []})
 
+    def test_incomplete_destination_scan_requires_recorded_override(self):
+        for accept in (False, True):
+            with self.subTest(accept=accept), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                apk = root / 'input.apk'
+                apk.write_bytes(b'apk')
+                signature = 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64
+                def run(step, args):
+                    if step == 'destinations':
+                        return module.DestinationOutput('', 'SKIPPED large-entry\nTRUNCATED other-entry')
+                    return {'package': module.PACKAGE, 'signature': signature}.get(step, '')
+                with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run):
+                    args = ['incomplete', '--apk', str(apk)] + (['--accept-incomplete'] if accept else [])
+                    self.assertEqual(module.main(args), 0 if accept else 1)
+                report = json.loads((root / '.toolchain/evidence/release-incomplete/report.json').read_text())
+                self.assertEqual(report['destination_incomplete_entries'], 2)
+                self.assertEqual(report['accept_incomplete'], accept)
+                if not accept:
+                    self.assertEqual(report['failed_step'], 'destinations')
+
+    def test_windows_launcher_prefers_batch_file(self):
+        with patch.object(module.os, 'name', 'nt'), patch.object(module.shutil, 'which', side_effect=lambda name: {'flutter.bat': 'C:/flutter/bin/flutter.bat', 'flutter': None}[name]):
+            self.assertEqual(module.flutter_launcher(), 'C:/flutter/bin/flutter.bat')
+
+    def test_windows_build_uses_resolved_flutter_launcher(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk = root / 'build/app/outputs/flutter-apk/app-full-release.apk'
+            apk.parent.mkdir(parents=True)
+            apk.write_bytes(b'apk')
+            calls = []
+            def run(step, args):
+                calls.append((step, args))
+                return {'package': module.PACKAGE, 'signature': 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64}.get(step, '')
+            with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run), patch.object(module, 'signing_configured', return_value=True), patch.object(module, 'flutter_launcher', return_value='C:/flutter/bin/flutter.bat'):
+                self.assertEqual(module.main(['launcher']), 0)
+            self.assertEqual(calls[0][1][0], 'C:/flutter/bin/flutter.bat')
+
     def test_build_order_and_reports(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
