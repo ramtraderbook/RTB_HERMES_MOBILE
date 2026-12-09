@@ -1,3 +1,10 @@
+class ServerHealthQueue {
+  const ServerHealthQueue(this.pending, this.failed, this.leased);
+  final int? pending;
+  final int? failed;
+  final int? leased;
+}
+
 class ServerHealthFailure {
   const ServerHealthFailure(this.errorClass, this.message, this.time);
   final String errorClass;
@@ -19,6 +26,8 @@ class ServerHealth {
     this.failed,
     this.leased,
     this.failures = const [],
+    this.allProfiles = false,
+    this.profiles = const {},
   });
 
   final bool dashboardReachable;
@@ -31,6 +40,8 @@ class ServerHealth {
   final int? failed;
   final int? leased;
   final List<ServerHealthFailure> failures;
+  final bool allProfiles;
+  final Map<String, ServerHealthQueue> profiles;
 
   factory ServerHealth.fromResponses({
     required Map<String, dynamic>? dashboard,
@@ -46,11 +57,26 @@ class ServerHealth {
         }
       }
     }
-    final outbox = bridge?['outbox'];
-    int? count(String key) {
-      if (outbox is! Map) return null;
-      final value = outbox[key];
+    final aggregate = bridge?['status'] == 'denied' ? null : bridge?['outbox_all'];
+    final allProfiles = aggregate is Map;
+    final outbox = allProfiles ? aggregate : bridge?['outbox'];
+    int? count(dynamic source, String key) {
+      if (source is! Map) return null;
+      final value = source[key];
       return value is int && value >= 0 ? value : null;
+    }
+    final profiles = <String, ServerHealthQueue>{};
+    final rawProfiles = bridge?['outbox_by_profile'];
+    if (allProfiles && rawProfiles is Map) {
+      for (final entry in rawProfiles.entries) {
+        final name = entry.key;
+        if (name is! String || name.isEmpty || name.length > 100 ||
+            RegExp(r'[\x00-\x1f\x7f-\x9f]').hasMatch(name) || entry.value is! Map) {
+          continue;
+        }
+        profiles[name] = ServerHealthQueue(count(entry.value, 'pending'),
+            count(entry.value, 'failed'), count(entry.value, 'leased'));
+      }
     }
 
     final failures = <ServerHealthFailure>[];
@@ -92,9 +118,11 @@ class ServerHealth {
           : store == 'unavailable'
           ? false
           : null,
-      pending: count('pending'),
-      failed: count('failed'),
-      leased: count('leased'),
+      pending: count(outbox, 'pending'),
+      failed: count(outbox, 'failed'),
+      leased: count(outbox, 'leased'),
+      allProfiles: allProfiles,
+      profiles: Map.unmodifiable(profiles),
       failures: List.unmodifiable(failures),
     );
   }

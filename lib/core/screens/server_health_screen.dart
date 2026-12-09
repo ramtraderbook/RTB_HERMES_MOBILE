@@ -20,6 +20,7 @@ class _ServerHealthScreenState extends State<ServerHealthScreen>
   int _generation = 0;
   int _manualInFlight = 0;
   bool _resumed = true;
+  bool _bridgeChecked = false;
   @override
   void initState() {
     super.initState();
@@ -28,7 +29,7 @@ class _ServerHealthScreenState extends State<ServerHealthScreen>
         binding.lifecycleState == AppLifecycleState.resumed;
     binding.addObserver(this);
     ConnectionStatusRegistry.instance.changes.addListener(_relayChanged);
-    _refresh();
+    _refresh(bridge: false);
     if (_resumed) _startTimer();
   }
 
@@ -71,7 +72,12 @@ class _ServerHealthScreenState extends State<ServerHealthScreen>
     if (bridge) _manualInFlight++;
     try {
       final result = await widget.service.refresh(includeBridge: bridge);
-      if (mounted && generation == _generation) setState(() => health = result);
+      if (mounted && generation == _generation) {
+        setState(() {
+          health = result;
+          if (bridge) _bridgeChecked = true;
+        });
+      }
     } finally {
       if (bridge) _manualInFlight--;
     }
@@ -114,14 +120,21 @@ class _ServerHealthScreenState extends State<ServerHealthScreen>
         ListTile(title: Text(s.healthConnection)),
         ListTile(title: Text(relayLabel)),
         ListTile(title: Text(s.healthBridge)),
-        ListTile(title: Text(reachable(value?.bridgeReachable))),
-        ListTile(title: Text('${s.healthPending}: ${count(value?.pending)}')),
-        ListTile(title: Text('${s.healthFailed}: ${count(value?.failed)}')),
-        ListTile(title: Text('${s.healthLeased}: ${count(value?.leased)}')),
-        ListTile(title: Text('${s.healthEngram}: ${reachable(value?.engramReachable)}')),
-        for (final failure in value?.failures ?? <ServerHealthFailure>[])
-          ListTile(title: Text('${failure.errorClass == 'Unknown' ? s.healthUnknown : failure.errorClass}: ${failure.message}'),
-            subtitle: Text(failure.time?.toIso8601String() ?? s.healthUnknown)),
+        if (!_bridgeChecked)
+          ListTile(title: Text(s.healthBridgePrompt))
+        else ...[
+          ListTile(title: Text(reachable(value?.bridgeReachable))),
+          ListTile(title: Text(value?.allProfiles == true ? s.healthAllProfiles : s.healthCurrentProfile)),
+          ListTile(title: Text('${s.healthPending}: ${count(value?.pending)}')),
+          ListTile(title: Text('${s.healthFailed}: ${count(value?.failed)}')),
+          ListTile(title: Text('${s.healthLeased}: ${count(value?.leased)}')),
+          for (final entry in value?.profiles.entries ?? <MapEntry<String, ServerHealthQueue>>[])
+            ListTile(title: Text(entry.key), subtitle: Text('${s.healthPending}: ${count(entry.value.pending)} · ${s.healthFailed}: ${count(entry.value.failed)} · ${s.healthLeased}: ${count(entry.value.leased)}')),
+          ListTile(title: Text('${s.healthEngram}: ${reachable(value?.engramReachable)}')),
+          for (final failure in value?.failures ?? <ServerHealthFailure>[])
+            ListTile(title: Text('${failure.errorClass == 'Unknown' ? s.healthUnknown : failure.errorClass}: ${failure.message}'),
+              subtitle: Text(failure.time?.toIso8601String() ?? s.healthUnknown)),
+        ],
       ]),
     );
   }

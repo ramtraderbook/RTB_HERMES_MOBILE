@@ -33,10 +33,11 @@ name the provider they belong to.
 The Home health chip opens a read-only view of the active Dashboard, gateway,
 platforms and WebSocket relay. The memory bridge section shows its available
 queue counts, Engram reachability and owner-visible failure history when the
-server exposes them. Missing data remains unknown or unavailable. Dashboard
-and relay status refresh while the view is visible; bridge status is requested
-only on opening the view or pressing refresh because that server route can
-trigger delivery attempts.
+server exposes them. Owner queue totals include all profiles with a per-profile
+breakdown; older servers show the current profile instead. Missing data remains
+unknown or unavailable. Dashboard and relay status refresh while the view is
+visible; bridge status is requested only when pressing refresh because that
+server route can trigger delivery attempts.
 
 ## Bots and rooms
 

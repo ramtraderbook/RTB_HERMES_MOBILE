@@ -164,6 +164,12 @@ class Outbox:
                 params = (profile,)
             return [{**dict(row), 'failure_history': json.loads(row['failure_history'])} for row in db.execute(query + ' ORDER BY rowid', params)]
 
+    def status_by_profile(self):
+        """Return counts for all stored profiles, including removed profiles."""
+        with self._connect() as db:
+            profiles = [row['profile'] for row in db.execute('SELECT DISTINCT profile FROM outbox ORDER BY profile')]
+        return {profile: self.status(profile) for profile in profiles}
+
     def status(self, profile=None):
         counts = dict.fromkeys(('pending', 'failed', 'published', 'review', 'blocked'), 0)
         with self._connect() as db:

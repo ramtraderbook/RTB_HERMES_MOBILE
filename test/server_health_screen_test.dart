@@ -18,6 +18,32 @@ class FakeRelay extends ChangeNotifier implements ConnectionLinkSource, RelayClo
 }
 
 void main() {
+  testWidgets('opening waits for manual bridge refresh and shows aggregate breakdown', (tester) async {
+    var bridgeCalls = 0;
+    final service = ServerHealthService(
+      dashboardRead: () async => {'gateway_state': 'running'},
+      bridgeRead: () async { bridgeCalls++; return {
+        'outbox': {'pending': 1},
+        'outbox_all': {'pending': 3, 'failed': 1},
+        'outbox_by_profile': {'owner': {'pending': 1, 'failed': 0}, 'bot': {'pending': 2, 'failed': 1}},
+      }; },
+    );
+    await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, locale: const Locale('en'), home: ServerHealthScreen(service: service)));
+    await tester.pump();
+    expect(bridgeCalls, 0);
+    await tester.scrollUntilVisible(find.text('Tap refresh to check the memory bridge'), 250);
+    expect(find.text('Tap refresh to check the memory bridge'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pump();
+    expect(bridgeCalls, 1);
+    await tester.scrollUntilVisible(find.text('Pending: 3'), 250);
+    expect(find.text('All profiles'), findsOneWidget);
+    expect(find.text('Pending: 3'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('bot'), 250);
+    expect(find.text('bot'), findsOneWidget);
+    expect(find.text('Pending: 2 · Failed: 1 · Leased: Unknown'), findsOneWidget);
+  });
+
   testWidgets('shows dashboard, gateway, platform and bridge queue', (tester) async {
     final service = ServerHealthService(
       dashboardRead: () async => {'gateway_running': false, 'gateway_state': 'stopped', 'gateway_platforms': {'telegram': {'state': 'connected'}}},
@@ -28,9 +54,12 @@ void main() {
     expect(find.text('Dashboard'), findsOneWidget);
     expect(find.text('stopped'), findsOneWidget);
     expect(find.text('telegram: connected'), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.refresh));
+    await tester.pump();
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pump();
     expect(find.text('Pending: 2'), findsOneWidget);
+    expect(find.text('Current profile'), findsOneWidget);
   });
 
   testWidgets('shows bridge failure and Engram availability', (tester) async {
@@ -41,6 +70,8 @@ void main() {
       ]},
     );
     await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, locale: const Locale('en'), home: ServerHealthScreen(service: service)));
+    await tester.pump();
+    await tester.tap(find.byIcon(Icons.refresh));
     await tester.pump();
     await tester.drag(find.byType(ListView), const Offset(0, -900));
     await tester.pump();
@@ -68,13 +99,14 @@ void main() {
     final pending = Completer<Map<String, dynamic>?>();
     final service = ServerHealthService(
       dashboardRead: () async => {'gateway_state': 'running'},
-      bridgeRead: () { bridgeCalls++; return bridgeCalls == 1 ? Future.value({}) : pending.future; },
+      bridgeRead: () { bridgeCalls++; return pending.future; },
     );
     await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, locale: const Locale('en'), home: ServerHealthScreen(service: service)));
     await tester.pump();
     await tester.tap(find.byIcon(Icons.refresh));
     await tester.pump();
     await tester.pump(const Duration(seconds: 15));
+    expect(bridgeCalls, 1);
     pending.complete({'outbox': {'pending': 7}});
     await tester.pump();
     await tester.pump();
@@ -98,14 +130,14 @@ void main() {
     await tester.tap(find.byIcon(Icons.refresh));
     await tester.pump();
     expect(dashboardCalls, 2);
-    expect(bridgeCalls, 2);
+    expect(bridgeCalls, 1);
     pending.complete({'gateway_state': 'stopped'});
     await tester.pump();
     await tester.pump();
     expect(find.text('stopped'), findsOneWidget);
     await tester.drag(find.byType(ListView), const Offset(0, -400));
     await tester.pump();
-    expect(find.text('Pending: 2'), findsOneWidget);
+    expect(find.text('Pending: 1'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
   });
 
@@ -119,15 +151,15 @@ void main() {
     await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, locale: const Locale('en'), home: ServerHealthScreen(service: service)));
     await tester.pump();
     expect(dashboardCalls, 1);
-    expect(bridgeCalls, 1);
+    expect(bridgeCalls, 0);
     await tester.pump(const Duration(seconds: 15));
     await tester.pump();
     expect(dashboardCalls, 2);
-    expect(bridgeCalls, 1);
+    expect(bridgeCalls, 0);
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
     expect(dashboardCalls, 2);
-    expect(bridgeCalls, 1);
+    expect(bridgeCalls, 0);
   });
 
   testWidgets('pauses in background and refreshes once on resume', (tester) async {
@@ -141,26 +173,26 @@ void main() {
     await tester.pumpWidget(MaterialApp(localizationsDelegates: Strings.localizationsDelegates, supportedLocales: Strings.supportedLocales, locale: const Locale('en'), home: ServerHealthScreen(service: service)));
     await tester.pump();
     expect(dashboardCalls, 1);
-    expect(bridgeCalls, 1);
+    expect(bridgeCalls, 0);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     await tester.pump(const Duration(seconds: 45));
     expect(dashboardCalls, 1);
-    expect(bridgeCalls, 1);
+    expect(bridgeCalls, 0);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump();
     expect(dashboardCalls, 2);
-    expect(bridgeCalls, 1);
+    expect(bridgeCalls, 0);
     await tester.pump(const Duration(seconds: 15));
     await tester.pump();
     expect(dashboardCalls, 3);
-    expect(bridgeCalls, 1);
+    expect(bridgeCalls, 0);
     await tester.pumpWidget(const SizedBox());
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await tester.pump(const Duration(seconds: 30));
     expect(dashboardCalls, 3);
-    expect(bridgeCalls, 1);
+    expect(bridgeCalls, 0);
   });
 
   testWidgets('never displays unrecognized server state text', (tester) async {

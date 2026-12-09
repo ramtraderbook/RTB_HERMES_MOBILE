@@ -8,6 +8,10 @@ void main() {
       dashboardRead: () async => {'gateway_running': true},
       bridgeRead: () async { bridgeCalls++; return {'outbox': {'pending': 3}}; },
     );
+    final initial = await service.refresh();
+    expect(initial.gatewayRunning, isTrue);
+    expect(initial.pending, isNull);
+    expect(bridgeCalls, 0);
     final first = await service.refresh(includeBridge: true);
     expect(first.pending, 3);
     final next = await service.refresh();

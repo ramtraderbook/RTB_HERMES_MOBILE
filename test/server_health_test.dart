@@ -23,6 +23,19 @@ void main() {
     expect(health.leased, isNull);
   });
 
+  test('aggregate counts and profiles override legacy counts', () {
+    final health = ServerHealth.fromResponses(dashboard: {}, bridge: {
+      'outbox': {'pending': 1},
+      'outbox_all': {'pending': 4, 'failed': 2},
+      'outbox_by_profile': {'bot': {'pending': 3, 'failed': 2}},
+    });
+    expect(health.allProfiles, isTrue);
+    expect(health.pending, 4);
+    expect(health.failed, 2);
+    expect(health.profiles['bot']?.pending, 3);
+    expect(health.profiles['bot']?.failed, 2);
+  });
+
   test('missing responses remain unknown and gateway down is retained', () {
     final health = ServerHealth.fromResponses(
       dashboard: {'gateway_running': false},

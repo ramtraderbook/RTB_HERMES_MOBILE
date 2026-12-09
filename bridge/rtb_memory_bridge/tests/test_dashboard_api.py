@@ -31,6 +31,19 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(result['provenance'], {'profile': 'bot', 'domain': 'shared', 'session': 's', 'conversation': 'c', 'claimed_source': 'source'})
         self.assertEqual(result['observation']['id'], '42')
 
+    def test_owner_queue_scope_includes_removed_profiles(self):
+        box = self.service.outbox
+        box.enqueue('a', 'owner', 'shared', 'title', 'content', {})
+        box.enqueue('b', 'removed', 'shared', 'title', 'content', {})
+        box.mark_failed('b', 'ValueError', 'connection refused')
+        result = api.owner_status(self.service)
+        self.assertEqual(result['outbox'], {})  # legacy owner-only field
+        self.assertEqual(result['outbox_all']['pending'], 1)
+        self.assertEqual(result['outbox_all']['failed'], 1)
+        self.assertEqual(result['outbox_by_profile']['owner']['pending'], 1)
+        self.assertEqual(result['outbox_by_profile']['removed']['failed'], 1)
+        self.assertEqual(result['failure_history'][0]['profile'], 'removed')
+
     def test_missing_owner_denied(self):
         self.service.config.profiles = {}
         for result in (api.owner_status(self.service), api.owner_search(self.service, '', 'shared', 5), api.owner_get(self.service, '42'), api.owner_request(self.service, self.config, '42', 'correct', 'alice', True, 'note')):
