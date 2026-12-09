@@ -80,7 +80,7 @@ dependencies:
   record: ^7.2.0
   whisper_ggml_plus: ^1.5.2
   # Voz neuronal on-device (TTS privado): sherpa-onnx + modelos Piper/VITS de HF
-  sherpa_onnx: ^2.0.4
+  sherpa_onnx: ^1.13.8
   # Emparejado por QR: ZXing open source (sin ML Kit ni servicios de Google).
   qr_code_scanner_plus: ^2.5.0
   # Descompresión del modelo Piper (.tar.bz2): bzip2 + tar

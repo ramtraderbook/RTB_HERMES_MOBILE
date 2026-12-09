@@ -146,6 +146,8 @@ no helper and no link: see [server configuration](CONFIGURATION.md).
 
 The voice that reads replies can be neural and fully on-device (no cloud, no key)
 through `sherpa_onnx` and a Piper/VITS model downloaded at runtime.
+`sherpa_onnx` 2.x is held back because it removed the eSpeak phonemizer
+required by these Piper voices.
 
 | What | Value | Where |
 |---|---|---|
