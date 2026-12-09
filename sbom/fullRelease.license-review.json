@@ -1,5 +1,5 @@
 {
-  "inputFingerprint": "48dc0528dc0f1fee33aa9773f80fee0b6d5f52a7d9376a8972f9c72d868b76a1",
+  "inputFingerprint": "41230b2a23db9038520136ee8d8b1659aef601990915e17bbbcff04606caf1b9",
   "status": "COMPLETE",
   "unresolvedComponents": [],
   "unresolvedSourceAssets": [
@@ -26,7 +26,9 @@
     "android/app/src/qa/res/drawable-nodpi/botw_sample_scout_failed.png",
     "android/app/src/qa/res/drawable-nodpi/botw_sample_scout_idle.png",
     "android/app/src/qa/res/drawable-nodpi/botw_sample_scout_needs.png",
-    "android/app/src/qa/res/drawable-nodpi/botw_sample_scout_working.png"
+    "android/app/src/qa/res/drawable-nodpi/botw_sample_scout_working.png",
+    "assets/branding/rtb_neural_r.png",
+    "assets/branding/rtb_neural_r_icon.png"
   ],
   "variant": "fullRelease"
 }
