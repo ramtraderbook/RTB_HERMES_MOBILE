@@ -11,6 +11,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/core/theme/theme_contrast.dart';
 
+class _EmptyGaugeClipper extends CustomClipper<Rect> {
+  @override
+  Rect getClip(Size size) => Rect.zero;
+
+  @override
+  bool shouldReclip(_EmptyGaugeClipper oldClipper) => false;
+}
+
 /// Test-only observer of the actual ChatScreen. Captures the complete native
 /// view, so global logical rects have one explicit DPR transform. Controls do
 /// not pump frames, move the scroll, reparent render objects or change widgets.
@@ -205,8 +213,28 @@ class RealChatGlassProbe {
       final render = element.renderObject;
       if (render is RenderDecoratedBox) chipInk[render] = render.decoration;
     }
+    // The meter's track, fill and label backgrounds are foreground, not
+    // transcript leakage.
+    final gauges = find.descendant(
+      of: target,
+      matching: find.byKey(const ValueKey('composer-context-meter-gauge')),
+    );
+    if (name.endsWith('-no-foot-ink')) {
+      expect(gauges, findsOneWidget);
+    }
+    final gaugeClips = <RenderClipRect, CustomClipper<Rect>?>{
+      for (final element in gauges.evaluate())
+        if (element.renderObject case final RenderClipRect render)
+          render: render.clipper,
+    };
+    if (name.endsWith('-no-foot-ink')) {
+      expect(gaugeClips, hasLength(1));
+    }
     final before = regions();
     try {
+      for (final render in gaugeClips.keys) {
+        render.clipper = _EmptyGaugeClipper();
+      }
       for (final render in progressInk.keys) {
         render.painter = null;
         render.foregroundPainter = null;
@@ -224,6 +252,10 @@ class RealChatGlassProbe {
       expect(regions(), before, reason: 'ink control preserves geometry');
       return bare ? await _bare(name) : await _take(name);
     } finally {
+      for (final entry in gaugeClips.entries) {
+        expect(entry.key.attached, isTrue);
+        entry.key.clipper = entry.value;
+      }
       for (final entry in chipInk.entries) {
         expect(entry.key.attached, isTrue);
         entry.key.decoration = entry.value;

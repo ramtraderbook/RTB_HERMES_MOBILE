@@ -349,7 +349,9 @@ class SessionContextMeter extends StatelessWidget {
           onTap: onPressed,
           child: SizedBox(
             height: 48,
-            child: Center(child: SizedBox(height: 28, child: Stack(fit: StackFit.expand, children: [
+            child: Center(child: SizedBox(height: 28, child: ClipRect(
+              key: const ValueKey('composer-context-meter-gauge'),
+              child: Stack(fit: StackFit.expand, children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: ColoredBox(
@@ -373,7 +375,7 @@ class SessionContextMeter extends StatelessWidget {
                   Text(percent == null ? '—' : '$percent%', style: TextStyle(color: labelColor, backgroundColor: labelBackground, fontSize: 11)),
                 ]),
               ),
-            ]))),
+            ])))),
           ),
         ),
       );
