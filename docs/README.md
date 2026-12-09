@@ -25,6 +25,7 @@
   [1.2.10](RELEASE_1.2.10_NOTES.md), [1.2.9](RELEASE_1.2.9_NOTES.md))
 - [Release and distribution](RELEASE_DISTRIBUTION.md)
 - [Software bill of materials](SBOM.md)
+- [Network destination verification](network-destinations.md)
 
 **Google Play**
 
