@@ -48,6 +48,43 @@ listening: `netstat -ano | grep ":8000 .*LISTEN"`.
   `python -c "import f2_dashboard_serve as f; f.restart_dashboard(); print(f.wait_listen('127.0.0.1'))"`.
 - Never run `hermes update`, migrations or `tailscale serve reset` as part of RTB operations.
 
+## Disabling or enabling an RTB plugin
+
+This is **not hot**: plugins load when the gateway and Dashboard start. Changing
+`plugins.enabled` requires restarting both consumers. Telegram and Discord normally reconnect in
+about 5–10 seconds. While the relay is interrupted, the APK can show gateway unavailable (close
+4513: nothing ran) or gateway connection lost (4514); it retries with backoff and reconciles state
+after reconnecting. A Dashboard restart can also temporarily make the server unreachable.
+
+1. Record baseline health with `python tool/rtb/f2_dashboard_serve.py --check`. Take and verify a
+   backup and its offline drill as described in [Backups and restore](#backups-and-restore). For
+   bridge changes, follow the queue safety checks in [MEM-13 rollout](f8-mem13-rollout.md#before-changing-production):
+   stop if publication is pending, failed or in flight; leave review-held entries untouched.
+2. In each affected profile home's `config.yaml`, remove the selected plugin name from
+   `plugins.enabled` to disable it, or add it to enable it, preserving the other entries. The default
+   home is `%LOCALAPPDATA%\hermes`; named homes are `%LOCALAPPDATA%\hermes\profiles\<name>`.
+   Use `rtb_memory_bridge` for shared memory and `rtb_orchestration_policy` for delegation policy.
+   Enabling requires the corresponding plugin copy in that home's `plugins` directory. A profile
+   without the policy plugin is not policed; do not disable it without accepting that impact.
+3. Restart the gateway via scheduled task `Hermes_Gateway`, then the Dashboard via
+   `Hermes_Dashboard_Tailscale`, using the established commands in
+   [Start or stop only RTB components](#start-or-stop-only-rtb-components). The Dashboard helper
+   stops and starts its scheduled task. Wait for Telegram and Discord to reconnect.
+4. Run `python tool/rtb/f2_dashboard_serve.py --check` again: confirm gateway alive, both platforms
+   connected, Dashboard loopback and HTTPS 401, and Engram RTB healthy. For an enabled bridge,
+   check `agent.log` for `Mounted plugin API routes: /api/plugins/rtb_memory_bridge/`; for enabled
+   policy, check the gateway log for the plugin loaded for each profile that runs. Check for plugin
+   errors; a disabled plugin should not be expected to provide its routes or policy.
+
+**Rollback:** restore the previous enabled-list membership from the backup without overwriting
+unrelated later config edits, restart both consumers and repeat the health and log checks. For an
+F6 installation rollback, `python tool/rtb/f6_install_policy.py --rollback <backup dir>` requires
+that installer's `f6-configs` backup; it removes policy plugin copies and F6 keys, restores the
+original default Kanban cap, saves pre-rollback configs and keeps `orchestration.json`. Restart both
+consumers and recheck. For bridge module rollback, follow the queue reconciliation and saved-file
+boundaries in [MEM-13 rollback](f8-mem13-rollout.md#rollback-boundary); never overwrite the bridge
+database or replay ambiguous entries from an older bridge.
+
 ## Phone setup and revocation
 
 - Install or update the APK: download the signed APK from your private release, check its SHA-256
