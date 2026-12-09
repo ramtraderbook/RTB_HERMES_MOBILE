@@ -58,6 +58,15 @@ accepts.
   `connection_manager.dart` (look for `apiGet`/`apiPost`) and in the typed
   clients of `lib/core/services/`.
 
+Hermes 1.0 routine inbox uses `inbox.list` (`profile`, optional `limit` 1–200;
+result `items` and `unread_count`) and `inbox.read` (`profile`, `session_id`,
+`read: true`; result `session_id`, `unread`). Items contain job and session
+IDs, job name, delivery epoch seconds, preview, unread and running. Hermes does
+not advertise an inbox-specific capability: Console probes the list and caches
+method-not-found per connection, falling back to the existing recent job results
+on older or legacy servers. Read state belongs to the server. Inbox sessions are
+read-only in mobile; no prompt is submitted or continuation attempted.
+
 The main model is **not isolated per profile**: `POST /api/model/set?profile=X`
 changes the model of the running gateway (there is a single gateway). The app
 asks for confirmation first. That is Hermes' semantics, not an app bug.

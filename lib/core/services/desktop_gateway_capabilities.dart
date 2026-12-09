@@ -1,4 +1,5 @@
 enum DesktopGatewayCapability {
+  inbox,
   sessionActivate,
   sessionActiveList,
   modelOptions,

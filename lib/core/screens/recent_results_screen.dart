@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../models/cron_job.dart';
+import '../models/inbox_item.dart';
 import '../services/cron_repository.dart';
 
 /// Every routine across all profiles, read from the VPS (cron jobs persist
@@ -49,25 +50,39 @@ RunOutcome runOutcome(CronJob job) {
 }
 
 class RecentResultsScreen extends StatefulWidget {
-  const RecentResultsScreen({super.key, required this.loadJobs, required this.onOpenJob});
+  const RecentResultsScreen({super.key, required this.loadJobs, required this.onOpenJob, this.loadInbox, this.onOpenInbox});
 
   final Future<List<CronJob>> Function() loadJobs;
   final void Function(CronJob) onOpenJob;
+  final Future<List<InboxItem>?> Function()? loadInbox;
+  final Future<void> Function(InboxItem)? onOpenInbox;
 
   @override
   State<RecentResultsScreen> createState() => _RecentResultsScreenState();
 }
 
 class _RecentResultsScreenState extends State<RecentResultsScreen> {
-  late Future<List<(CronJob, DateTime)>> _runs = _load();
+  late Future<(List<(CronJob, DateTime)>, List<InboxItem>?)> _runs = _load();
 
-  Future<List<(CronJob, DateTime)>> _load() async {
-    final jobs = await widget.loadJobs();
+  Future<(List<(CronJob, DateTime)>, List<InboxItem>?)> _load() async {
+    List<InboxItem>? inbox;
+    try {
+      inbox = await widget.loadInbox?.call();
+    } catch (_) {
+      // Older or unavailable servers retain the existing routine results.
+    }
+    List<CronJob> jobs;
+    try {
+      jobs = await widget.loadJobs();
+    } catch (_) {
+      if (inbox == null) rethrow;
+      jobs = [];
+    }
     final runs = [
       for (final job in jobs)
         if (cronRunTime(job.lastRunAt) case final at?) (job, at),
     ]..sort((a, b) => b.$2.compareTo(a.$2));
-    return runs;
+    return (runs, inbox);
   }
 
   Future<void> _reload() async {
@@ -93,7 +108,7 @@ class _RecentResultsScreenState extends State<RecentResultsScreen> {
     final s = Strings.of(context);
     return Scaffold(
       appBar: AppBar(title: Text(s.rtbRecentTitle)),
-      body: FutureBuilder<List<(CronJob, DateTime)>>(
+      body: FutureBuilder<(List<(CronJob, DateTime)>, List<InboxItem>?)>(
         future: _runs,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -107,15 +122,28 @@ class _RecentResultsScreenState extends State<RecentResultsScreen> {
           if (snapshot.connectionState != ConnectionState.done) {
             return const Center(child: CircularProgressIndicator());
           }
-          final runs = snapshot.data!;
+          final (runs, inbox) = snapshot.data!;
           return RefreshIndicator(
             onRefresh: _reload,
-            child: runs.isEmpty
+            child: runs.isEmpty && (inbox == null || inbox.isEmpty)
                 ? ListView(children: [Padding(padding: const EdgeInsets.all(HermesSpace.x6), child: Text(s.rtbRecentEmpty, key: const ValueKey('recent-empty')))])
                 : ListView.builder(
-                    itemCount: runs.length,
+                    itemCount: runs.length + (inbox?.length ?? 0),
                     itemBuilder: (context, i) {
-                      final (job, at) = runs[i];
+                      if (inbox != null && i < inbox.length) {
+                        final item = inbox[i];
+                        return ListTile(
+                          key: ValueKey('inbox-${item.sessionId}'),
+                          leading: item.unread ? Icon(Icons.circle, key: ValueKey('inbox-unread-${item.sessionId}'), semanticLabel: s.slUnreadDot) : const Icon(Icons.mail_outline),
+                          title: Text(item.jobName),
+                          subtitle: Text([item.preview, _when(context, item.deliveredAt), if (item.running) s.statusRunning].where((value) => value.isNotEmpty).join(' · ')),
+                          onTap: widget.onOpenInbox == null ? null : () async {
+                            await widget.onOpenInbox!(item);
+                            if (mounted) await _reload();
+                          },
+                        );
+                      }
+                      final (job, at) = runs[i - (inbox?.length ?? 0)];
                       final outcome = runOutcome(job);
                       final owner = job.targetProfile ?? job.profile;
                       return ListTile(

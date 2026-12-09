@@ -18,6 +18,7 @@ import '../../l10n/app_localizations.dart';
 import '../../main.dart';
 import '../models/agent_profile.dart';
 import '../models/cron_job.dart';
+import '../models/inbox_item.dart';
 import '../models/dock_config.dart' show DockItemId;
 import '../navigation/chat_route.dart';
 import '../navigation/enclosing_route.dart';
@@ -63,6 +64,7 @@ const _quickTimezone = 'America/Guayaquil';
 class CronScreen extends StatefulWidget {
   final SavedConnection connection;
   final DashboardClient? clientOverride;
+  final TuiGatewayClient Function(SavedConnection)? gatewayFactory;
   final Stream<TuiGatewayEvent>? eventStreamOverride;
   final String? initialJobId;
   final String? profileOverride;
@@ -89,6 +91,7 @@ class CronScreen extends StatefulWidget {
     this.connManager,
     this.rosterRegistry,
     @visibleForTesting this.clientOverride,
+    @visibleForTesting this.gatewayFactory,
     @visibleForTesting this.eventStreamOverride,
     @visibleForTesting this.cronPolicyWriterOverride,
     this.initialJobId,
@@ -175,6 +178,43 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
     unawaited(_loadProfiles());
   }
 
+  Future<void> _openInboxItem(InboxItem item) async {
+    final gateway = _ownedEventClient;
+    if (gateway == null || !mounted) return;
+    Future<SessionMessagesPage> open() async {
+      try {
+        await gateway.readInbox(item.sessionId, profile: _profile);
+      } catch (_) {
+        // Keep the server's unread state when marking read fails.
+      }
+      return gateway.sessionHistory(sessionId: item.sessionId, profile: _profile);
+    }
+    final history = open();
+    await Navigator.of(context).push<void>(MaterialPageRoute(
+      builder: (context) => Scaffold(
+        appBar: AppBar(title: Text(item.jobName)),
+        body: FutureBuilder<SessionMessagesPage>(
+          future: history,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(child: CircularProgressIndicator());
+            }
+            if (snapshot.hasError) {
+              return Padding(padding: const EdgeInsets.all(16), child: Text(item.preview));
+            }
+            final messages = snapshot.data!.messages;
+            return ListView(children: [
+              for (final message in messages)
+                if ((message['text'] ?? message['content']) is String)
+                  Padding(padding: const EdgeInsets.all(16), child: SelectableText((message['text'] ?? message['content']) as String)),
+              if (messages.isEmpty) Padding(padding: const EdgeInsets.all(16), child: Text(item.preview)),
+            ]);
+          },
+        ),
+      ),
+    ));
+  }
+
   void _onRoster() {
     if (mounted) setState(() {});
   }
@@ -230,8 +270,8 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
     final override = widget.eventStreamOverride;
     if (override != null) {
       _eventStream = override;
-    } else if (widget.clientOverride == null) {
-      final client = TuiGatewayClient(widget.connection);
+    } else if (widget.clientOverride == null || widget.gatewayFactory != null) {
+      final client = widget.gatewayFactory?.call(widget.connection) ?? TuiGatewayClient(widget.connection);
       _ownedEventClient = client;
       _eventStream = client.events;
       unawaited(_connectEventClient());
@@ -997,6 +1037,8 @@ class _CronScreenState extends State<CronScreen> with WidgetsBindingObserver {
               MaterialPageRoute(
                 builder: (_) => RecentResultsScreen(
                   loadJobs: () => loadAllJobs(_repository),
+                  loadInbox: () => _ownedEventClient?.listInbox(profile: _profile) ?? Future.value(null),
+                  onOpenInbox: _openInboxItem,
                   onOpenJob: (job) {
                     Navigator.of(context).pop();
                     _showJobDetail(job);

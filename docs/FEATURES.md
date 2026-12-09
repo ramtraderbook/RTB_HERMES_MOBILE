@@ -42,7 +42,10 @@ item.
 ![Scheduled Cron jobs](screenshots/1.2.15/cron.png)
 
 See and manage scheduled jobs, and move work across a Kanban board or a list.
-Each job and task can be muted from its own notification.
+Each job and task can be muted from its own notification. Recent results also
+shows routine inbox items and their unread state when the server supports them;
+opening an item marks it read and displays its session without continuing it.
+Older servers retain the existing recent job results.
 
 ## Models
 

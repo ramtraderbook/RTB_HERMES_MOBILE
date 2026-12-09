@@ -43,6 +43,7 @@ import '../models/interactive_prompt.dart';
 import '../models/hosted_groups.dart';
 import '../models/profile_pet.dart';
 import '../models/project_files.dart';
+import '../models/inbox_item.dart';
 import 'capability_payload_sanitizer.dart';
 import 'connection_manager.dart';
 import 'connection_request_gateway.dart';
@@ -4914,6 +4915,46 @@ class TuiGatewayClient
       _exclusiveSubmitCapabilityAllowed = allowed;
     }
     return allowed;
+  }
+
+  /// Null means this connection does not offer the inbox RPC.
+  Future<List<InboxItem>?> listInbox({String? profile}) async {
+    try {
+      final result = await _requestOptionalCapability(
+        DesktopGatewayCapability.inbox,
+        'inbox.list',
+        {if (profile != null && profile.trim().isNotEmpty) 'profile': profile.trim()},
+        timeout: listReadTimeout,
+      );
+      final items = result['items'];
+      if (items is! List || result['unread_count'] is! int || (result['unread_count'] as int) < 0) {
+        throw const FormatException('Invalid inbox list');
+      }
+      return items.map((item) {
+        if (item is! Map) throw const FormatException('Invalid inbox item');
+        return InboxItem.fromJson(Map<String, dynamic>.from(item));
+      }).toList();
+    } on TuiGatewayRpcError catch (error) {
+      if (error.code == -32601 || error.message.toLowerCase().contains('unknown method')) {
+        _capabilityCache.mark(DesktopGatewayCapability.inbox, DesktopGatewayCapabilityState.unsupported);
+        return null;
+      }
+      rethrow;
+    }
+  }
+
+  Future<void> readInbox(String sessionId, {String? profile}) async {
+    if (_connection.readOnly) {
+      throw const TuiGatewayRpcError('inbox.read', 'Read-only connection');
+    }
+    final result = await _request('inbox.read', {
+      'session_id': sessionId,
+      'read': true,
+      if (profile != null && profile.trim().isNotEmpty) 'profile': profile.trim(),
+    }, timeout: listReadTimeout);
+    if (result['session_id'] != sessionId || result['unread'] != false) {
+      throw const FormatException('Invalid inbox read result');
+    }
   }
 
   Future<Map<String, dynamic>> _requestOptionalCapability(
