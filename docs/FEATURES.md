@@ -11,6 +11,11 @@ Desktop, in plain words, and fold into one quiet line when the turn ends. A
 small island at the top names the profile and tells you, only when needed, that
 something wants you.
 
+- Collapsible Markdown sections in replies can be expanded or folded.
+- Live agent status uses the bot's halo to distinguish working, waiting and
+  failed states.
+- The composer context meter shows usage with a label and percentage.
+
 ## Voice
 
 ![A voice conversation inside the chat](screenshots/1.2.15/voice.png)

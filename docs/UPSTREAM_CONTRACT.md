@@ -78,6 +78,11 @@ responses may add `has_more`, `next_cursor`, preview fields and projected
 `display_content`; the existing offset-based reader tolerates these additions
 and does not use cursor pagination.
 
+Hermes GenUI boards require the server plugin `hermes-genui` and its Dashboard
+route. The plugin is not installed on our Hermes server, and the app does not
+currently support boards; this feature is deferred. Installing the plugin is a
+server change and is out of scope.
+
 The main model is **not isolated per profile**: `POST /api/model/set?profile=X`
 changes the model of the running gateway (there is a single gateway). The app
 asks for confirmation first. That is Hermes' semantics, not an app bug.
