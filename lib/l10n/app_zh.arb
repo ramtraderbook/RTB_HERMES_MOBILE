@@ -7836,7 +7836,7 @@
   "screenChatsSubtitleToday": "今天 {count}",
   "screenChatsBotFilter": "按机器人筛选",
   "screenProfileToolsGroups": "{count, plural, other{{count} 个分组}}",
-  "screenSettingsBrand": "HERMES CONSOLE",
+  "screenSettingsBrand": "RTB Hermes Mobile",
   "turnLineThinking": "思考中",
   "turnLineWorked": "已工作",
   "litThoughtRow": "推理过程",

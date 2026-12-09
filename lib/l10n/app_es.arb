@@ -3805,7 +3805,7 @@
   "diagDetailDns": "No se pudo resolver el nombre del host.",
   "diagDetailRefused": "La conexión fue rechazada. Comprueba el puerto.",
   "diagDetailAuth": "Revisa las credenciales configuradas.",
-  "diagCopyTitle": "── diagnóstico hermes console ──",
+  "diagCopyTitle": "── diagnóstico RTB Hermes Mobile ──",
   "diagCopySuggestions": "sugerencias",
   "ieExternalPairingTitle": "Revisar este enlace",
   "ieExternalPairingReview": "Solo revisar",
@@ -13781,7 +13781,7 @@
       }
     }
   },
-  "screenSettingsBrand": "HERMES CONSOLE",
+  "screenSettingsBrand": "RTB Hermes Mobile",
   "turnLineThinking": "Pensando",
   "turnLineWorked": "Trabajó",
   "litThoughtRow": "Pensamiento",

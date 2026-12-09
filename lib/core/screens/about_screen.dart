@@ -27,7 +27,8 @@ class AboutScreen extends StatefulWidget {
 }
 
 class _AboutScreenState extends State<AboutScreen> {
-  static const _repositoryUrl = 'https://github.com/ramtraderbook/RTB_HERMES_MOBILE';
+  static const _repositoryUrl =
+      'https://github.com/ramtraderbook/RTB_HERMES_MOBILE';
   static bool _appLicensesRegistered = false;
 
   static const _upstreamMitNotice = '''
@@ -83,13 +84,18 @@ SOFTWARE.
     if (!_appLicensesRegistered) {
       LicenseRegistry.addLicense(() async* {
         final projectLicense = await rootBundle.loadString('LICENSE');
-        yield LicenseEntryWithLineBreaks(const [rtbProductName], projectLicense);
+        yield LicenseEntryWithLineBreaks(const [
+          rtbProductName,
+        ], projectLicense);
         yield const LicenseEntryWithLineBreaks([
           'hermes-android (upstream)',
         ], _upstreamMitNotice);
+        yield LicenseEntryWithLineBreaks(const [
+          'Ares',
+        ], await rootBundle.loadString('assets/licenses/ares-MIT.txt'));
         yield LicenseEntryWithLineBreaks(
-          const ['Ares'],
-          await rootBundle.loadString('assets/licenses/ares-MIT.txt'),
+          const ['LobeHub Icons'],
+          await rootBundle.loadString('assets/licenses/lobehub-icons-MIT.txt'),
         );
         final fontLicense = await rootBundle.loadString('assets/fonts/OFL.txt');
         yield LicenseEntryWithLineBreaks(const [
@@ -104,20 +110,18 @@ SOFTWARE.
         yield LicenseEntryWithLineBreaks(const [
           'Material Symbols',
         ], iconLicense);
-        yield LicenseEntryWithLineBreaks(
-          const ['Mermaid'],
-          await rootBundle.loadString('assets/viewers/mermaid-LICENSE.txt'),
-        );
+        yield LicenseEntryWithLineBreaks(const [
+          'Mermaid',
+        ], await rootBundle.loadString('assets/viewers/mermaid-LICENSE.txt'));
         yield LicenseEntryWithLineBreaks(
           const ['model-viewer'],
           await rootBundle.loadString(
             'assets/viewers/model-viewer-LICENSE.txt',
           ),
         );
-        yield LicenseEntryWithLineBreaks(
-          const ['Draco'],
-          await rootBundle.loadString('assets/viewers/draco-LICENSE.txt'),
-        );
+        yield LicenseEntryWithLineBreaks(const [
+          'Draco',
+        ], await rootBundle.loadString('assets/viewers/draco-LICENSE.txt'));
         yield LicenseEntryWithLineBreaks(
           const ['Basis Universal'],
           await rootBundle.loadString(
@@ -179,10 +183,7 @@ SOFTWARE.
                       ),
                     ),
                     const SizedBox(height: 2),
-                    HermesStatusText(
-                      label: 'v$_version',
-                      meta: '',
-                    ),
+                    HermesStatusText(label: 'v$_version', meta: ''),
                   ],
                 ),
               ),
@@ -219,18 +220,22 @@ SOFTWARE.
               icon: HIcons.visibility_off_outlined,
               iconColor: colors.success,
               title: s.aboutPrivacyPolicyTitle,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
-                builder: (_) => const PrivacyPolicyScreen(),
-              )),
+              onTap: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const PrivacyPolicyScreen(),
+                ),
+              ),
             ),
           ],
         ),
         Padding(
           padding: const EdgeInsets.all(8),
           child: TextButton(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => const _FullLicenseScreen(),
-            )),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const _FullLicenseScreen(),
+              ),
+            ),
             child: Text(s.rtbLegalNotice),
           ),
         ),
@@ -254,7 +259,9 @@ SOFTWARE.
                 icon: HIcons.language_outlined,
                 title: s.rtbSocialTitle,
                 subtitle: '@${widget.xHandle.replaceFirst('@', '')}',
-                onTap: () => _openLink('https://x.com/${widget.xHandle.replaceFirst('@', '')}'),
+                onTap: () => _openLink(
+                  'https://x.com/${widget.xHandle.replaceFirst('@', '')}',
+                ),
               ),
           ],
         ),
