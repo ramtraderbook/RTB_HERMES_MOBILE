@@ -2,6 +2,7 @@ import os
 import sqlite3
 import tempfile
 import unittest
+from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -41,6 +42,31 @@ class FaultTests(unittest.TestCase):
                 self.assertEqual(self.outbox.status()['failed'], 0)
 
     def test_disk_full_rejects_without_partial_enqueue(self):
-        with patch.object(self.outbox, 'enqueue', side_effect=sqlite3.OperationalError('database or disk is full')):
-            self.assertEqual(self.service.publish('analyst', self.args, KW)['status'], 'rejected')
-        self.assertEqual(sum(self.outbox.status().values()), 0)
+        self.assertEqual(self.service.publish('analyst', self.args, KW),
+                         {'status': 'queued', 'reasons': []})
+        before_counts = self.outbox.status()
+        before_rows = self.outbox.pending(100)
+        original_connect = self.outbox._connect
+        failures = []
+
+        @contextmanager
+        def full_database():
+            with original_connect() as db:
+                pages = db.execute('PRAGMA page_count').fetchone()[0]
+                self.assertEqual(db.execute(f'PRAGMA max_page_count = {pages}').fetchone()[0], pages)
+                try:
+                    yield db
+                except sqlite3.OperationalError as error:
+                    failures.append(error)
+                    raise
+
+        # A large, otherwise valid item requires new SQLite pages. The real
+        # outbox opens its own connection, so apply the limit on that handle.
+        new_args = {'title': 'Silver', 'content': TEXT * 100, 'domain': 'markets'}
+        with patch.object(self.outbox, '_connect', full_database):
+            result = self.service.publish('analyst', new_args, KW)
+        self.assertEqual(result, {'status': 'rejected', 'reasons': ['outbox unavailable']})
+        self.assertEqual(len(failures), 1)
+        self.assertEqual(failures[0].sqlite_errorcode, sqlite3.SQLITE_FULL)
+        self.assertEqual(self.outbox.status(), before_counts)
+        self.assertEqual(self.outbox.pending(161), before_rows)
