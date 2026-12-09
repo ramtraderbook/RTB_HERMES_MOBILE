@@ -1089,7 +1089,7 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
     Widget row(int index) {
       final (provider, modelId) = entries[index];
       final starred = widget.favorites.contains(provider.slug, modelId);
-      return Padding(
+      final pill = Padding(
         padding: EdgeInsets.only(
           bottom: index == entries.length - 1 ? 0 : _kPillGap,
         ),
@@ -1111,6 +1111,20 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
           starEnabled: _star != null && (starred || !widget.favorites.isFull),
           onStar: _star,
         ),
+      );
+      if (!searching || (index > 0 && entries[index - 1].$1.slug == provider.slug)) {
+        return pill;
+      }
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            key: ValueKey('model-group-${provider.slug}'),
+            padding: const EdgeInsets.symmetric(vertical: HermesSpace.x2),
+            child: _SectionLabel(names[provider.slug] ?? provider.slug),
+          ),
+          pill,
+        ],
       );
     }
 

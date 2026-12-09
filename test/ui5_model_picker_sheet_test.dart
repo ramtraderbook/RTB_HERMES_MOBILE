@@ -5,6 +5,32 @@ import 'package:hermes_android/core/widgets/session_model_sheet.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
+  testWidgets('cross-provider search labels each provider group', (tester) async {
+    const providers = [
+      ModelProvider(slug: 'one', name: 'Provider One', isCurrent: true, authenticated: true, authType: '', oauthProviderId: '', keyEnv: '', warning: '', models: ['shared-one']),
+      ModelProvider(slug: 'two', name: 'Provider Two', isCurrent: false, authenticated: true, authType: '', oauthProviderId: '', keyEnv: '', warning: '', models: ['shared-two']),
+    ];
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: Strings.localizationsDelegates,
+      supportedLocales: Strings.supportedLocales,
+      home: Scaffold(body: SingleChildScrollView(child: SessionModelSheetBody(
+        providers: providers, isSelected: (_, id) => id == 'shared-one',
+        isSelectedProvider: (slug) => slug == 'one', cardInfo: (_, _) => const SessionModelCardInfo(),
+        modelLabel: (id) => id, onPick: (_, _) {}, reasoning: null,
+        reasoningSupported: true, onReasoning: (_) {}, fastMode: null,
+        fastSupported: true, onFastMode: (_) {},
+      ))),
+    ));
+    await tester.tap(find.byKey(const ValueKey('model-all-link')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('model-search-toggle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const ValueKey('chat-model-search')), 'shared');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('model-group-one')), findsOneWidget);
+    expect(find.byKey(const ValueKey('model-group-two')), findsOneWidget);
+  });
+
   testWidgets('large catalog shows search without opening the keyboard', (tester) async {
     const provider = ModelProvider(
       slug: 'provider', name: 'Provider', isCurrent: true,
