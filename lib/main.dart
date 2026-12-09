@@ -4,7 +4,7 @@ import 'dart:io';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show EventChannel, MethodChannel;
+import 'package:flutter/services.dart' show EventChannel, MethodChannel, SystemChrome, SystemUiMode, SystemUiOverlayStyle;
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -121,6 +121,7 @@ import 'core/services/shared_gateway_pool.dart';
 import 'core/services/new_session_launch_coordinator.dart';
 import 'core/services/profile_pet_service.dart';
 import 'core/services/platform/native_appearance.dart';
+import 'core/services/platform/edge_to_edge.dart';
 import 'core/services/secure_storage.dart';
 import 'core/services/save_to_device.dart' show SavedDocument;
 import 'core/services/screen_security.dart';
@@ -150,6 +151,7 @@ import 'core/services/voice/voice_lang.dart';
 import 'core/services/voice/voice_service.dart';
 import 'core/services/voice/voice_settings.dart';
 import 'core/theme/active_theme_appearance.dart';
+import 'core/theme/system_color.dart';
 import 'core/theme/app_theme.dart';
 import 'core/theme/component_profile.dart';
 import 'core/theme/glass_look.dart';
@@ -324,6 +326,7 @@ Future<T?> pushNotificationOwnerRoute<T>(
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   // H8: en release, ninguna línea de log lleva URLs, IPs ni tokens.
   installReleaseLogRedaction();
   silenceDebugPrintInRelease(); // M5
@@ -803,6 +806,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
   /// Look & Feel choices (appearance, accent, backgrounds) and whether they
   /// or a theme of the catalogue («Más temas») are in force.
   late final LookFeelPrefs lookFeel;
+  late final SystemColorPrefs systemColor;
 
   /// Vigilante de sesiones SSH ociosas mientras la app está en background
   /// (U-11, spec 028). Se arma al pasar a paused y se cancela al volver.
@@ -1656,6 +1660,8 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
     themeId = ValueNotifier(initialThemes.activeProfileId);
     lookFeel = LookFeelPrefs(widget.connManager.prefs)
       ..addListener(_onLookFeelChanged);
+    systemColor = SystemColorPrefs(widget.connManager.prefs);
+    unawaited(systemColor.refresh());
     unawaited(_syncNativeAppearance(initialThemes));
     if (widget.initialThemeProfiles == null) {
       unawaited(refreshThemeProfiles(force: true));
@@ -1968,6 +1974,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
     _turnKeepAlive?.lifecycleChanged(state);
     // Battery saver can change while the app is in the background.
     if (state == AppLifecycleState.resumed) {
+      unawaited(systemColor.refresh());
       unawaited(FrostedBackdropPolicy.refresh());
       // Widgets placed or resized meanwhile get their pictures now.
       _redrawLauncherWidgets();
@@ -3474,6 +3481,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
     lookFeel
       ..removeListener(_onLookFeelChanged)
       ..dispose();
+    systemColor.dispose();
     fontId.dispose();
     localeId.dispose();
     voice.prepareReadAloudPlayback = null;
@@ -3502,6 +3510,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
       GlassLookPrefs.shared,
       HermesStylePrefs.shared,
       lookFeel,
+      systemColor,
     ]),
     builder: (context, _) => _buildApp(context),
   );
@@ -3553,7 +3562,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
               localeResolutionCallback: AppLocales.resolve,
               theme: hermesAmbientTheme(
                 applyHermesStyle(
-                  AppFonts.applyToTheme(activeTheme, AppFonts.byId(font)),
+                  AppFonts.applyToTheme(systemColor.apply(activeTheme), AppFonts.byId(font)),
                   style,
                 ),
               ),
@@ -3561,7 +3570,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
                   ? null
                   : hermesAmbientTheme(
                       applyHermesStyle(
-                        AppFonts.applyToTheme(darkTheme, AppFonts.byId(font)),
+                        AppFonts.applyToTheme(systemColor.apply(darkTheme), AppFonts.byId(font)),
                         style,
                       ),
                     ),
@@ -3643,7 +3652,10 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
                                     child: HermesAmbientBackdrop(
                                       child: BotMotionScope(
                                         child: HermesTapHaptics(
-                                          child: navChild!,
+                                          child: AnnotatedRegion<SystemUiOverlayStyle>(
+                                            value: edgeToEdgeOverlayStyle(Theme.of(context).brightness),
+                                            child: navChild!,
+                                          ),
                                         ),
                                       ),
                                     ),

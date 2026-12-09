@@ -1,5 +1,7 @@
 {
   "@@locale": "es",
+  "systemColorSetting": "Usar colores del sistema (Material You)",
+  "systemColorUnsupported": "Disponible en Android 12 o superior.",
   "rtbCopyright": "© 2026 RTB (ramtraderbook)",
   "rtbSocialTitle": "X / Twitter",
   "rtbLicenseTitle": "GPL-3.0-only",

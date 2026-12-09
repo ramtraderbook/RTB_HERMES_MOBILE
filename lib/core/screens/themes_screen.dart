@@ -14,6 +14,7 @@ import '../utils/theme_error_copy.dart';
 import '../../l10n/app_localizations.dart';
 import '../../main.dart';
 import '../theme/app_theme.dart';
+import '../theme/system_color.dart';
 import '../theme/component_profile.dart';
 import '../theme/theme_profile.dart';
 import '../theme/theme_profile_adapter.dart';
@@ -388,6 +389,12 @@ class _ThemesScreenState extends State<ThemesScreen> {
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
         children: [
           _Intro(activeName: activeName),
+          if (_root case final root?)
+            SystemColorSetting(
+              prefs: root.systemColor,
+              label: Strings.of(context).systemColorSetting,
+              unsupported: Strings.of(context).systemColorUnsupported,
+            ),
           const SizedBox(height: 12),
           _SectionLabel(
             '${Strings.of(context).themesMyThemes} · '

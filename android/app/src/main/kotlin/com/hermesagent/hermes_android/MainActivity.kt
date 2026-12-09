@@ -167,6 +167,16 @@ class MainActivity : FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "hermes/system_color")
+            .setMethodCallHandler { call, result ->
+                if (call.method != "getSeed") {
+                    result.notImplemented()
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    result.success(getColor(android.R.color.system_accent1_500).toLong() and 0xffffffffL)
+                } else {
+                    result.success(null)
+                }
+            }
         // The launcher widgets' sizes changed (one placed, resized, a new
         // font scale): the app, while its engine lives, redraws its pictures.
         val launcherWidgetsChannel =
