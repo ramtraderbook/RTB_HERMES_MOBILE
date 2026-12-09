@@ -19,6 +19,8 @@ import '../../browser/open_web_link.dart';
 import '../../design/tokens.dart';
 import '../../screens/image_viewer_screen.dart';
 import '../../services/chat_stream_trace.dart';
+import '../../services/generated_media_service.dart';
+import '../../services/generated_image_service.dart';
 import '../../services/link_opening_prefs.dart';
 import '../../services/media_dimensions.dart' show imageDimensionsFromHeader;
 import '../../theme/app_theme.dart';
@@ -72,10 +74,13 @@ class ChatMarkdownBody extends StatelessWidget {
     this.onLinkTap,
     this.embeds = false,
     this.styleSheet,
+    this.enableDetails = false,
   });
 
   /// Alternative style sheet for every block (e.g. the compact one of
   /// [CompactMarkdown]); defaults to [assistantMarkdownStyleSheet].
+  final bool enableDetails;
+
   final MarkdownStyleSheet? styleSheet;
 
   /// Rich embeds for a finished message (never while [isStreaming]).
@@ -118,22 +123,21 @@ class ChatMarkdownBody extends StatelessWidget {
                 CalloutCard(kind: b.kind, title: b.title, body: b.body),
             onLinkTap: tap,
           );
-    final pieces = _splitDetails(data);
+    final pieces = enableDetails ? _splitDetails(data) : <Object>[data];
     final blocks = <Widget>[];
     for (final piece in pieces) {
       if (piece is _DetailsSection) {
         blocks.add(_DetailsToggle(
           summary: piece.summary,
+          initiallyExpanded: piece.open,
           body: () => ChatMarkdownBody(
             data: piece.body,
             selectable: false,
             onLinkTap: onLinkTap,
             styleSheet: styleSheet,
-            embeds: embeds,
+            embeds: false,
           ),
         ));
-      } else if (piece is _PlainDetails) {
-        blocks.add(Text(piece.text));
       } else {
         blocks.addAll(render(piece as String));
       }
@@ -163,14 +167,10 @@ class ChatMarkdownBody extends StatelessWidget {
 // Copyright 2026 Sam Russell and contributors. Attribution is maintained in
 // docs/THIRD_PARTY_NOTICES_RTB.md.
 class _DetailsSection {
-  const _DetailsSection(this.summary, this.body);
+  const _DetailsSection(this.summary, this.body, this.open);
   final String summary;
   final String body;
-}
-
-class _PlainDetails {
-  const _PlainDetails(this.text);
-  final String text;
+  final bool open;
 }
 
 List<Object> _splitDetails(String text) {
@@ -189,9 +189,10 @@ List<Object> _splitDetails(String text) {
   int? start;
   var depth = 0;
   var invalid = false;
-  var orphan = false;
   String? title;
   var bodyStart = 0;
+  var initiallyOpen = false;
+  final tagLine = RegExp(r'^ {0,3}</?(?:details|summary)\b[^\n]*>[ \t\r]*$');
   var offset = 0;
   for (final line in lines) {
     final marker = fencePattern.firstMatch(line);
@@ -204,19 +205,11 @@ List<Object> _splitDetails(String text) {
       fence = null;
     } else if (fence == null) {
       if (start == null && open.hasMatch(line)) {
-        if (offset > cursor) {
-          final prefix = text.substring(cursor, offset);
-          pieces.add(orphan ? _PlainDetails(prefix) : prefix);
-        }
         start = offset;
-        orphan = false;
+        initiallyOpen = line.trim() == '<details open>';
         depth = 1;
         invalid = false;
         title = null;
-      } else if (start == null && (line.contains('<details') ||
-          line.contains('</details') || line.contains('<summary') ||
-          line.contains('</summary'))) {
-        orphan = true;
       } else if (start != null) {
         if (open.hasMatch(line)) {
           depth++;
@@ -226,11 +219,24 @@ List<Object> _splitDetails(String text) {
           if (depth == 0) {
             final end = offset + line.length;
             if (!invalid && title != null && title.isNotEmpty) {
-              pieces.add(_DetailsSection(title, text.substring(bodyStart, offset)));
-            } else {
-              pieces.add(_PlainDetails(text.substring(start, end)));
+              final body = text.substring(bodyStart, offset);
+              final candidate = text.substring(start, end);
+              bool containsMedia(String value) {
+                final media = GeneratedMediaService.parseSegments(value);
+                return media.any((segment) => segment is GeneratedMediaFileSegment) ||
+                    media.whereType<GeneratedMediaTextSegment>().map((segment) => segment.text).join() != value ||
+                    GeneratedImageService.segments(value).any((segment) => segment is ImageSegment);
+              }
+              final hasMedia = containsMedia(title) || containsMedia(body);
+              final hasEmbed = RegExp(r'https?://[^\s<>"\)]+', caseSensitive: false)
+                  .allMatches(candidate)
+                  .any((match) => detectEmbed(match.group(0)!) != null);
+              if (!hasMedia && !hasEmbed) {
+                if (start > cursor) pieces.add(text.substring(cursor, start));
+                pieces.add(_DetailsSection(title, body, initiallyOpen));
+                cursor = end;
+              }
             }
-            cursor = end;
             start = null;
           }
         } else if (title == null && !invalid) {
@@ -241,44 +247,32 @@ List<Object> _splitDetails(String text) {
           } else if (line.trim().isNotEmpty) {
             invalid = true;
           }
-        } else if (line.contains('<details') || line.contains('</details') ||
-            line.contains('<summary') || line.contains('</summary')) {
+        } else if (tagLine.hasMatch(line)) {
           invalid = true;
         }
       }
     }
     offset += line.length + 1;
   }
-  if (start != null) {
-    pieces.add(_PlainDetails(text.substring(start)));
-    cursor = text.length;
-  }
-  if (cursor < text.length) {
-    final tail = text.substring(cursor);
-    if (orphan) {
-      pieces.add(_PlainDetails(tail));
-    } else {
-      pieces.add(tail);
-    }
-  }
+  if (cursor < text.length) pieces.add(text.substring(cursor));
   return pieces;
 }
 
 /// Splits detail sections before reply projection can normalize or chunk them.
-/// Invalid sections are also isolated so their tags remain visible as text.
+/// Ineligible sections remain on the baseline rendering path.
 List<({String text, bool details})> splitChatDetails(String text) => [
   for (final piece in _splitDetails(text))
     switch (piece) {
-      _DetailsSection(:final summary, :final body) =>
-        (text: '<details>\n<summary>$summary</summary>\n$body</details>', details: true),
-      _PlainDetails(:final text) => (text: text, details: true),
+      _DetailsSection(:final summary, :final body, :final open) =>
+        (text: '<details${open ? ' open' : ''}>\n<summary>$summary</summary>\n$body</details>', details: true),
       String() => (text: piece, details: false),
       _ => throw StateError('Unexpected details segment'),
     },
 ];
 
 class _DetailsToggle extends StatefulWidget {
-  const _DetailsToggle({required this.summary, required this.body});
+  const _DetailsToggle({required this.summary, required this.body, required this.initiallyExpanded});
+  final bool initiallyExpanded;
   final String summary;
   final Widget Function() body;
 
@@ -287,7 +281,7 @@ class _DetailsToggle extends StatefulWidget {
 }
 
 class _DetailsToggleState extends State<_DetailsToggle> {
-  bool expanded = false;
+  late bool expanded = widget.initiallyExpanded;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -354,17 +348,6 @@ class ChatMarkdownBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if ((data.contains('<details') || data.contains('</details') ||
-        data.contains('<summary') || data.contains('</summary')) &&
-        _splitDetails(data).any((piece) => piece is! String)) {
-      return ChatMarkdownBody(
-        data: data,
-        selectable: false,
-        onLinkTap: onLinkTap,
-        styleSheet: styleSheet,
-        embeds: embeds,
-      );
-    }
     final code = liveCode;
     if (code == null) return _build(context);
     return _LiveCodeScope(

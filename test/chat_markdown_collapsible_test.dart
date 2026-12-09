@@ -27,7 +27,7 @@ Widget host(String data, {bool streaming = false}) => MaterialApp(
   localizationsDelegates: Strings.localizationsDelegates,
   supportedLocales: Strings.supportedLocales,
   theme: AppTheme.hermesRedDark,
-  home: Scaffold(body: SingleChildScrollView(child: ChatMarkdownBody(data: data, isStreaming: streaming))),
+  home: Scaffold(body: SingleChildScrollView(child: ChatMarkdownBody(data: data, isStreaming: streaming, enableDetails: true))),
 );
 
 final connection = SavedConnection(id: 'details-test', label: 'Details', host: 'example.invalid', port: 443, apiKey: 'test-key', useHttps: true, kind: InstanceKind.vps);
@@ -60,6 +60,39 @@ Future<ActiveChatService> pumpChat(WidgetTester tester, String answer, {ChatPerf
 }
 
 void main() {
+  test('unsafe or incomplete details remain in baseline projection', () {
+    for (final text in [
+      '<details>\n<summary>MEDIA:https://example.invalid/video.mp4?token=secret</summary>\nBody\n</details>',
+      '<details>\n<summary>More</summary>\nMEDIA:https://example.invalid/video.mp4?token=secret',
+      '<details>\n<summary>More</summary>\nhttps://www.youtube.com/watch?v=abcdefghijk\n</details>',
+    ]) {
+      final pieces = splitChatDetails(text);
+      expect(pieces, [(text: text, details: false)]);
+    }
+  });
+
+  test('media inside details stays in baseline projection', () {
+    for (final body in ['MEDIA:https://example.invalid/video.mp4?token=secret', '/home/test/.hermes/cache/images/example.png']) {
+      final pieces = splitChatDetails('<details>\n<summary>More</summary>\n$body\n</details>');
+      expect(pieces.any((piece) => piece.details), isFalse);
+    }
+  });
+
+  testWidgets('inline details mention preserves Markdown', (tester) async {
+    await tester.pumpWidget(host('Use `<details>` with **bold** text.'));
+    expect(find.byType(ChatMarkdownBlock), findsOneWidget);
+  });
+
+  testWidgets('open details start expanded', (tester) async {
+    await tester.pumpWidget(host('<details open>\n<summary>More</summary>\nVisible\n</details>'));
+    expect(find.textContaining('Visible'), findsOneWidget);
+  });
+
+  testWidgets('expanded details disable embeds', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: ChatMarkdownBody(data: '<details open>\n<summary>More</summary>\nSafe text\n</details>', embeds: true, enableDetails: true))));
+    final block = tester.widget<ChatMarkdownBlock>(find.byType(ChatMarkdownBlock).last);
+    expect(block.embeds, isFalse);
+  });
   testWidgets('main chat projects an image alongside collapsible details', (tester) async {
     final active = await pumpChat(tester, '/home/test/.hermes/cache/images/example.png\n\n<details>\n<summary>More</summary>\nSecret\n</details>');
     expect(find.byType(GeneratedImageCard), findsOneWidget);
@@ -99,7 +132,7 @@ void main() {
     await tester.pumpWidget(host('<details>\n<summary>More</summary>\nUnclosed'));
     expect(find.byType(ExpansionTile), findsNothing);
     expect(find.textContaining('Unclosed'), findsOneWidget);
-    expect(find.textContaining('<details>'), findsOneWidget);
+    expect(find.byType(ChatMarkdownBlock), findsOneWidget);
   });
 
   testWidgets('long collapsed content is not built', (tester) async {
@@ -113,7 +146,7 @@ void main() {
   testWidgets('streamed incomplete details stay text until closed', (tester) async {
     const partial = '<details>\n<summary>Streaming</summary>\nBody';
     await tester.pumpWidget(host(partial, streaming: true));
-    expect(find.textContaining('<details>'), findsOneWidget);
+    expect(find.byType(ChatMarkdownBlock), findsOneWidget);
     expect(find.text('Streaming'), findsNothing);
     await tester.pumpWidget(host('$partial\n</details>', streaming: true));
     await tester.pump();
@@ -124,18 +157,17 @@ void main() {
     expect(find.textContaining('Body'), findsOneWidget);
   });
 
-  testWidgets('projected main-chat Markdown supports details', (tester) async {
+  testWidgets('direct markdown blocks retain baseline rendering', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: AppTheme.hermesRedDark,
-      localizationsDelegates: Strings.localizationsDelegates,
-      supportedLocales: Strings.supportedLocales,
-      home: const Scaffold(body: ChatMarkdownBlock(data: '<details>\n<summary>Projected</summary>\n\n**Hidden**\n</details>')),
+      home: const Scaffold(body: ChatMarkdownBlock(data: '''<details>
+<summary>Projected</summary>
+
+**Hidden**
+</details>''')),
     ));
-    expect(find.text('Projected'), findsOneWidget);
-    expect(find.textContaining('Hidden'), findsNothing);
-    await tester.tap(find.text('Projected'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.textContaining('Hidden'), findsOneWidget);
+    expect(find.byType(ChatMarkdownBlock), findsOneWidget);
+    expect(find.text('Projected'), findsNothing);
   });
 
   testWidgets('details examples in fenced code remain code', (tester) async {

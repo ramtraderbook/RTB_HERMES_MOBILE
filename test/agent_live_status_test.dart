@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hermes_android/core/characters/bot_motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/bots/agent_live_status.dart';
 import 'package:hermes_android/core/bots/ui/roster/dots_home_view.dart';
@@ -14,6 +15,14 @@ import 'package:hermes_android/core/services/tui_gateway_client.dart';
 import 'chat_markdown_collapsible_test.dart' as harness;
 
 void main() {
+  testWidgets('halo respects bot motion preference', (tester) async {
+    final prefs = BotMotionPrefs.shared;
+    await prefs.setAnimate(false);
+    addTearDown(() => prefs.setAnimate(true));
+    await tester.pumpWidget(MaterialApp(home: BotMotionScope(prefs: prefs, child: const AgentLiveHalo(status: AgentLiveStatus.working, child: SizedBox(width: 40, height: 40)))));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.hasRunningAnimations, isFalse);
+  });
   test('waiting takes precedence, then working, failure and idle', () {
     expect(agentLiveStatus(running: true, waiting: true, failed: true), AgentLiveStatus.waiting);
     expect(agentLiveStatus(running: true, waiting: false, failed: true), AgentLiveStatus.working);

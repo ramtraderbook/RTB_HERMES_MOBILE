@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../characters/bot_motion.dart';
 
 enum AgentLiveStatus { idle, working, waiting, failed }
 
@@ -20,7 +21,7 @@ class _AgentLiveHaloState extends State<AgentLiveHalo> with SingleTickerProvider
   late final AnimationController _clock = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
 
   void _sync() {
-    if (widget.status != AgentLiveStatus.idle && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) && TickerMode.valuesOf(context).enabled) {
+    if (widget.status != AgentLiveStatus.idle && botMotionAllowed(context) && TickerMode.valuesOf(context).enabled) {
       if (!_clock.isAnimating) _clock.repeat(reverse: true);
     } else {
       _clock.stop();
@@ -48,7 +49,7 @@ class _AgentLiveHaloState extends State<AgentLiveHalo> with SingleTickerProvider
       key: ValueKey('agent-live-${widget.status.name}'),
       decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: color, width: 2), boxShadow: [BoxShadow(color: color.withValues(alpha: .25 + .15 * _clock.value), blurRadius: 5 + 3 * _clock.value)]),
       child: widget.status == AgentLiveStatus.working &&
-              !(MediaQuery.maybeDisableAnimationsOf(context) ?? false)
+              botMotionAllowed(context)
           ? Transform.translate(offset: Offset(0, -1.5 * _clock.value), child: child)
           : child,
     ));

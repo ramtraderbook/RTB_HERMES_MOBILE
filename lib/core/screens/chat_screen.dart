@@ -27823,7 +27823,7 @@ class _AssistantMessage extends StatelessWidget {
               final visible = stripStructuredEchoes(data);
               if (visible.trim().isNotEmpty) yield markdownWidget(visible);
             case _ProjectedAssistantDetails(:final data):
-              yield ChatMarkdownBody(data: data, selectable: false, embeds: !isStreaming);
+              yield ChatMarkdownBody(data: data, selectable: false, embeds: false, enableDetails: true);
             case _ProjectedAssistantTable(:final rows):
               yield MarkdownTable(
                 rows: rows,
@@ -27905,7 +27905,7 @@ class _AssistantMessage extends StatelessWidget {
       var generatedMediaOrdinal = 0;
       for (final fragment in splitChatDetails(answer)) {
         if (fragment.details) {
-          yield ChatMarkdownBody(data: fragment.text, isStreaming: isStreaming, selectable: false, embeds: !isStreaming);
+          yield ChatMarkdownBody(data: fragment.text, isStreaming: isStreaming, selectable: false, embeds: false, enableDetails: true);
           continue;
         }
       for (final mediaSegment in GeneratedMediaService.parseSegments(fragment.text)) {
