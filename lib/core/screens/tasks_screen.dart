@@ -3369,7 +3369,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
     if (!await _verifyAppLock(copy.terminateTitle)) return;
     await _client.terminateRun(
       run.id,
-      reason: 'Terminated from Hermes Console',
+      reason: 'Terminated from RTB Hermes Mobile',
       board: _selectedBoard,
     );
     if (mounted) _snack(copy.runTerminated, FeedbackKind.routine);
@@ -3388,7 +3388,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
     if (!await _verifyAppLock(copy.reclaimTitle)) return;
     await _client.reclaimTask(
       task.id,
-      reason: 'Reclaimed from Hermes Console',
+      reason: 'Reclaimed from RTB Hermes Mobile',
       board: _selectedBoard,
     );
     if (mounted) _snack(copy.taskReclaimed, FeedbackKind.routine);
@@ -3423,7 +3423,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
       task.id,
       profile: profile,
       reclaimFirst: task.status == 'running',
-      reason: 'Reassigned from Hermes Console',
+      reason: 'Reassigned from RTB Hermes Mobile',
       board: _selectedBoard,
     );
     if (mounted) _snack(copy.taskReassigned, FeedbackKind.routine);

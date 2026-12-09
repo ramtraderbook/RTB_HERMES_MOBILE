@@ -79,7 +79,7 @@
         tools:node="remove" />
     <application
         android:name=".HermesApplication"
-        android:label="RTB Hermes"
+        android:label="RTB Hermes Mobile"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:allowBackup="false"

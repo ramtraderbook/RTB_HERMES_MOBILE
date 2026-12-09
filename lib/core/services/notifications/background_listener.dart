@@ -3668,7 +3668,7 @@ class BackgroundListener {
   @visibleForTesting
   static ({String title, String text, List<NotificationButton> buttons})
   networkCard(NotifL10n t, {required bool connected}) => (
-    title: connected ? t.bgConnected : 'Console',
+    title: connected ? t.bgConnected : 'RTB Hermes Mobile',
     text: connected ? '' : t.bgActive,
     buttons: [NotificationButton(id: 'stop', text: t.bgStop)],
   );
@@ -3832,7 +3832,7 @@ class BackgroundListener {
     final result = await FlutterForegroundTask.startService(
       serviceId: 256,
       serviceTypes: await _voiceServiceTypes(prefs),
-      notificationTitle: 'Console',
+      notificationTitle: 'RTB Hermes Mobile',
       notificationText: t.voiceActive,
       notificationIcon: _voiceNotificationIcon(paused: false),
       notificationButtons: [
@@ -3899,7 +3899,7 @@ class BackgroundListener {
     final result = await FlutterForegroundTask.startService(
       serviceId: 256,
       serviceTypes: await _readAloudServiceTypes(prefs),
-      notificationTitle: 'Console',
+      notificationTitle: 'RTB Hermes Mobile',
       notificationText: paused ? t.readAloudPaused : t.readAloudPlaying,
       notificationIcon: _serviceNotificationIcon,
       notificationButtons: [
@@ -3941,7 +3941,7 @@ class BackgroundListener {
     final prefs = await SharedPreferences.getInstance();
     final t = NotifL10n.of(prefs);
     await FlutterForegroundTask.updateService(
-      notificationTitle: 'Console',
+      notificationTitle: 'RTB Hermes Mobile',
       notificationText: paused ? t.readAloudPaused : t.readAloudPlaying,
       notificationIcon: _serviceNotificationIcon,
       notificationButtons: [
@@ -3974,7 +3974,7 @@ class BackgroundListener {
     final t = NotifL10n.of(prefs);
     final projection = _voiceProjection(t, state);
     await FlutterForegroundTask.updateService(
-      notificationTitle: 'Console',
+      notificationTitle: 'RTB Hermes Mobile',
       notificationText: projection.text,
       notificationIcon: _voiceNotificationIcon(paused: projection.paused),
       notificationButtons: [

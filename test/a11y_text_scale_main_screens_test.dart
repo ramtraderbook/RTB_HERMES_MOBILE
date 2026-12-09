@@ -39,7 +39,7 @@ void main() {
 
     await expectA11yLayoutUsable(tester, {
       'empty state': find.text(
-        'Connect Console to your Hermes to get started.',
+        'Connect RTB Hermes Mobile to your Hermes to get started.',
       ),
       'connect': find.text('Connect'),
       'navigation menu': find.byTooltip('Open navigation menu'),

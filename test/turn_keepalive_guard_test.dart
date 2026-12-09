@@ -279,7 +279,8 @@ void main() {
       expect(copy.text, isNotEmpty);
       for (final entry in notificationCatalogs.entries) {
         expect(entry.value['keepAliveTitle'], isNotEmpty, reason: entry.key);
-        expect(entry.value['keepAliveText'], isNotEmpty, reason: entry.key);
+        expect(entry.value['keepAliveText'], contains('RTB Hermes Mobile'), reason: entry.key);
+        expect(entry.value['testTitle'], 'RTB Hermes Mobile', reason: entry.key);
       }
     });
 

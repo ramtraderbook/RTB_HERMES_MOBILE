@@ -43,7 +43,7 @@ void main() {
 
     test('a transfer the user started keeps its Stop', () {
       final card = BackgroundListener.networkCard(es, connected: false);
-      expect(card.title, 'Console');
+      expect(card.title, 'RTB Hermes Mobile');
       expect(card.text, 'Activo en segundo plano');
       expect([for (final b in card.buttons) b.id], ['stop']);
       expect(card.buttons.single.text, 'Detener');

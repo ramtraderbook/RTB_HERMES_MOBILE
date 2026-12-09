@@ -83,7 +83,7 @@ SOFTWARE.
     if (!_appLicensesRegistered) {
       LicenseRegistry.addLicense(() async* {
         final projectLicense = await rootBundle.loadString('LICENSE');
-        yield LicenseEntryWithLineBreaks(const ['Console'], projectLicense);
+        yield LicenseEntryWithLineBreaks(const ['RTB Hermes Mobile'], projectLicense);
         yield const LicenseEntryWithLineBreaks([
           'hermes-android (upstream)',
         ], _upstreamMitNotice);

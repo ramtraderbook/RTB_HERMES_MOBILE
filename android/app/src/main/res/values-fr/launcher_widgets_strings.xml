@@ -13,11 +13,11 @@
     <string name="lw_new_description">Nouveau chat</string>
     <string name="lw_voice_description">Nouveau chat vocal</string>
     <string name="lw_camera_description">Nouveau chat avec l’appareil photo</string>
-    <string name="lw_open_description">Ouvrir Console</string>
+    <string name="lw_open_description">Ouvrir RTB Hermes Mobile</string>
     <string name="lw_agent">Hermes</string>
     <string name="lw_calm">Tout est calme</string>
     <string name="lw_setup">Configurer Hermes</string>
-    <string name="lw_setup_hint">Ouvre Console pour commencer</string>
+    <string name="lw_setup_hint">Ouvre RTB Hermes Mobile pour commencer</string>
     <string name="lw_no_connection">Pas de connexion</string>
     <string name="lw_since">depuis %1$s</string>
     <string name="lw_since_one">depuis %1$s</string>
@@ -55,7 +55,7 @@
     </plurals>
     <string name="lw_cron">Cron</string>
     <string name="lw_cron_empty">Aucune tâche planifiée</string>
-    <string name="lw_cron_unknown">Ouvre Cron dans Console pour les voir ici</string>
+    <string name="lw_cron_unknown">Ouvre Cron dans RTB Hermes Mobile pour les voir ici</string>
     <string name="lw_cron_unknown_short">Pas encore de données</string>
     <string name="lw_cron_last">Dernière : %1$s</string>
     <string name="lw_cron_failed_at">Échec %1$s</string>
@@ -74,7 +74,7 @@
     <string name="lw_bots_calm">Tout est calme</string>
     <string name="lw_bot_needs_you">A besoin de toi</string>
     <string name="lw_bot_free">libre</string>
-    <string name="lw_bots_unknown">Ouvre Bots dans Console pour les voir ici</string>
+    <string name="lw_bots_unknown">Ouvre Bots dans RTB Hermes Mobile pour les voir ici</string>
     <string name="lw_bots_unknown_short">Pas encore de données</string>
     <string name="lw_bots_empty">Pas encore de bots</string>
     <plurals name="lw_bots_working">
@@ -109,7 +109,7 @@
     <string name="lw_task_attention">T’attend</string>
     <string name="lw_task_pending">En attente</string>
     <string name="lw_tasks_empty">Rien en attente</string>
-    <string name="lw_tasks_unknown">Ouvre Tâches dans Console pour les voir ici</string>
+    <string name="lw_tasks_unknown">Ouvre Tâches dans RTB Hermes Mobile pour les voir ici</string>
     <plurals name="lw_task_pending_more">
         <item quantity="one">En attente · +%1$d</item>
         <item quantity="other">En attente · +%1$d</item>
@@ -135,7 +135,7 @@
     <string name="lw_asks_you_word">Te pose une question</string>
     <string name="lw_view">Voir</string>
     <string name="lw_chats_empty">Pas encore de chats</string>
-    <string name="lw_chats_unknown">Ouvre Chats dans Console pour les voir ici</string>
+    <string name="lw_chats_unknown">Ouvre Chats dans RTB Hermes Mobile pour les voir ici</string>
     <string name="lw_today">aujourd’hui</string>
     <string name="lw_tomorrow">demain</string>
     <string name="lw_yesterday">hier</string>

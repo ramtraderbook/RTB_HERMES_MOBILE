@@ -139,7 +139,7 @@ void main() {
       find.byKey(const ValueKey('console-theme-claude-dark')),
       findsOneWidget,
     );
-    expect(find.text('Hermes Console · 9'), findsOneWidget);
+    expect(find.text('RTB Hermes Mobile · 9'), findsOneWidget);
     // Quiet UI: no "N themes · tap to apply" hint under the header.
     expect(find.text('20 temas incluidos · toca para aplicar'), findsNothing);
   });

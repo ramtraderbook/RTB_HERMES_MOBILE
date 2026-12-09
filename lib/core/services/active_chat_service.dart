@@ -20060,7 +20060,7 @@ class ActiveChat with WidgetsBindingObserver {
         canonical == 'compress') {
       throw const TuiGatewayRpcError(
         'slash.exec',
-        'Command requires a dedicated Console adapter',
+        'Command requires a dedicated RTB Hermes Mobile adapter',
         code: 4004,
       );
     }

@@ -1,7 +1,7 @@
 // German OAuth callback copy.
 const Map<String, String> oauthCallbackDe = {
   "successTitle": "Angemeldet",
-  "successBody": "Du kannst diesen Tab schließen und zu Console zurückkehren.",
+  "successBody": "Du kannst diesen Tab schließen und zu RTB Hermes Mobile zurückkehren.",
   "failureTitle": "Anmeldung nicht abgeschlossen",
-  "failureBody": "Kehre zu Console zurück und versuche es erneut."
+  "failureBody": "Kehre zu RTB Hermes Mobile zurück und versuche es erneut."
 };

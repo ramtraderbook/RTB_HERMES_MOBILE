@@ -996,7 +996,7 @@ class _DrawerHeader extends StatelessWidget {
                           key: ValueKey('drawer-header-mark'),
                         ),
                         Text(
-                          'Console',
+                          'RTB Hermes Mobile',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(

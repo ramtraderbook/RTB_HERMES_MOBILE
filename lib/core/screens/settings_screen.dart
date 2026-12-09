@@ -4255,7 +4255,7 @@ class _AboutCardState extends State<_AboutCard> {
       child: _HistoryCleanupActionRow(
         actionKey: const ValueKey('about-hermes-console'),
         icon: HIcons.info_outline,
-        title: 'Console',
+        title: 'RTB Hermes Mobile',
         subtitle: Strings.of(
           context,
         ).setClientVersion(_version.isNotEmpty ? _version : '…'),

@@ -33,7 +33,7 @@ void main() {
 
     final entries = await LicenseRegistry.licenses.toList();
     final project = entries.singleWhere(
-      (entry) => entry.packages.contains('Console'),
+      (entry) => entry.packages.contains('RTB Hermes Mobile'),
     );
     final projectNotice = project.paragraphs
         .map((paragraph) => paragraph.text)

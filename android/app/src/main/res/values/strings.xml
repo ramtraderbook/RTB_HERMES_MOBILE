@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="voice_notification_title">Hermes Voice</string>
+    <string name="voice_notification_title">RTB Hermes Mobile Voice</string>
     <string name="voice_notification_active">Listening</string>
     <string name="voice_notification_paused">Paused</string>
     <string name="voice_notification_mic_active">Microphone active</string>
     <string name="voice_notification_mic_paused">Microphone paused</string>
-    <string name="voice_notification_orb">Hermes voice status</string>
+    <string name="voice_notification_orb">RTB Hermes Mobile voice status</string>
     <string name="voice_notification_duration">Conversation duration</string>
-    <string name="voice_notification_open_hint">Tap to open Hermes</string>
+    <string name="voice_notification_open_hint">Tap to open RTB Hermes Mobile</string>
     <string name="voice_notification_primary_action">Pause</string>
     <string name="voice_notification_end_action">End conversation</string>
     <string name="external_data_sync_channel">Secure transfers</string>
@@ -18,16 +18,16 @@
     <string name="rich_channel_live">Live activity</string>
     <string name="rich_channel_live_desc">Ongoing progress while a Bot or room works</string>
     <string name="rich_channel_approvals">Approvals</string>
-    <string name="rich_brand">Hermes</string>
+    <string name="rich_brand">RTB Hermes Mobile</string>
     <string name="rich_you">You</string>
     <string name="rich_thinking">Thinking…</string>
     <string name="rich_done">Done</string>
     <string name="rich_sending">Sending…</string>
-    <string name="rich_unlock_to_answer">Unlock Hermes to answer</string>
+    <string name="rich_unlock_to_answer">Unlock RTB Hermes Mobile to answer</string>
     <string name="rich_reply_failed">Couldn’t send · open to retry</string>
-    <string name="rich_action_failed">Couldn’t send · open Hermes</string>
+    <string name="rich_action_failed">Couldn’t send · open RTB Hermes Mobile</string>
     <!-- Lock-screen summary of the quiet (non-approval) Hermes cards. -->
-    <string name="rich_quiet_title" translatable="false">Console</string>
+    <string name="rich_quiet_title" translatable="false">RTB Hermes Mobile</string>
     <plurals name="rich_quiet_more">
         <item quantity="one">%d more</item>
         <item quantity="other">%d more</item>

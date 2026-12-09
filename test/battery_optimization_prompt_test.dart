@@ -12,7 +12,7 @@ import 'package:hermes_android/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const _languages = ['es', 'en', 'pt', 'de', 'fr', 'it', 'ja', 'ko', 'zh'];
-const _title = 'Mantén Console conectada en segundo plano';
+const _title = 'Mantén RTB Hermes Mobile conectada en segundo plano';
 const _openKey = ValueKey('battery-prompt-open');
 const _dismissKey = ValueKey('battery-prompt-dismiss');
 

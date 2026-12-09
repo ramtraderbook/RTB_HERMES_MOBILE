@@ -15,7 +15,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/test_api_client.dart';
 
-const _title = 'Mantén Console conectada en segundo plano';
+const _title = 'Mantén RTB Hermes Mobile conectada en segundo plano';
 const _restoreKey = ValueKey('battery-prompt-restore');
 
 class _HomeClient extends ApiClient {
