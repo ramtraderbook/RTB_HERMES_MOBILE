@@ -1,5 +1,7 @@
 {
   "@@locale": "ko",
+  "relayGatewayUnavailable": "Hermes gateway unavailable",
+  "relayGatewayLost": "Connection to the Hermes gateway lost",
   "notifRoutineDetailsTitle": "루틴 세부정보 표시",
   "notifRoutineDetailsSub": "이름, 상태 및 요약을 표시합니다. 앱 잠금 시 숨깁니다.",
   "identityStepPetSelection": "펫을 활성화하지 못했습니다",

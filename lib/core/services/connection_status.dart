@@ -12,6 +12,8 @@ enum ConnectionStatusKind {
   noNetwork,
   authRequired,
   noServer,
+  gatewayUnavailable,
+  gatewayLost,
 
   /// The Dashboard answers 502/503/504: it is booting (Desktop
   /// `backend-health.ts`), not refusing the credential.
@@ -89,6 +91,10 @@ abstract interface class ConnectionLinkSource {
 /// A socket that also knows its last ticket failed with 502/503/504. Kept
 /// apart from [ConnectionLinkSource] so a source without the signal stays
 /// valid.
+abstract interface class RelayCloseLinkSource {
+  int? get linkRelayCloseCode;
+}
+
 abstract interface class ServerStartingLinkSource {
   bool get linkServerStarting;
 }
@@ -109,6 +115,7 @@ ConnectionStatus deriveConnectionStatus({
   required bool authRejected,
   required bool networkLost,
   bool serverStarting = false,
+  int? relayCloseCode,
   bool? restReachable,
   bool linkHasBeenUp = true,
   int attempt = 0,
@@ -122,6 +129,10 @@ ConnectionStatus deriveConnectionStatus({
       ? ConnectionStatusKind.authRequired
       : networkLost
       ? ConnectionStatusKind.noNetwork
+      : relayCloseCode == 4513
+      ? ConnectionStatusKind.gatewayUnavailable
+      : relayCloseCode == 4514
+      ? ConnectionStatusKind.gatewayLost
       : serverStarting
       ? ConnectionStatusKind.starting
       : restReachable == false
@@ -270,6 +281,10 @@ class ConnectionStatusRegistry {
                 source is ServerStartingLinkSource &&
                 (source as ServerStartingLinkSource).linkServerStarting,
           ),
+          relayCloseCode: down.whereType<RelayCloseLinkSource>()
+              .map((source) => source.linkRelayCloseCode)
+              .whereType<int>()
+              .firstOrNull,
           restReachable: _rest[connectionId],
           linkHasBeenUp: down.any(
             (source) =>
@@ -383,6 +398,8 @@ String connectionStatusWord(Strings s, ConnectionStatusKind kind) =>
       ConnectionStatusKind.noNetwork => s.connStatusNoNetwork,
       ConnectionStatusKind.authRequired => s.connStatusAuthRequired,
       ConnectionStatusKind.noServer => s.connStatusNoServer,
+      ConnectionStatusKind.gatewayUnavailable => s.relayGatewayUnavailable,
+      ConnectionStatusKind.gatewayLost => s.relayGatewayLost,
       ConnectionStatusKind.starting => s.serverStartingTitle,
       ConnectionStatusKind.connecting => s.qrcConnecting,
     };

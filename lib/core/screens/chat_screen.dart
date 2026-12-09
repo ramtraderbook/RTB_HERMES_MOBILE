@@ -9439,6 +9439,8 @@ class _ChatScreenState extends State<ChatScreen>
     if (_transportVisibility.visible &&
         !_chat.dashboardAuthRequired &&
         (_transportVisibility.persistent ||
+            _transportVisibility.linkKind == ConnectionStatusKind.gatewayUnavailable ||
+            _transportVisibility.linkKind == ConnectionStatusKind.gatewayLost ||
             _transportVisibility.linkKind ==
                 ConnectionStatusKind.authRequired)) {
       final reconnecting =
@@ -9469,7 +9471,9 @@ class _ChatScreenState extends State<ChatScreen>
             ),
             onRetry: () => unawaited(_chat.retryConnectionNow()),
           ),
-          line: _transportVisibility.persistent
+          line: _transportVisibility.persistent &&
+                  _transportVisibility.linkKind != ConnectionStatusKind.gatewayUnavailable &&
+                  _transportVisibility.linkKind != ConnectionStatusKind.gatewayLost
               ? str.connStatusPersistent
               : switch (_transportVisibility.linkKind) {
                   ConnectionStatusKind.noNetwork => str.connStatusNoNetwork,
@@ -9479,6 +9483,8 @@ class _ChatScreenState extends State<ChatScreen>
                     simpleConnect: kSimpleConnectEnabled,
                   )!,
                   ConnectionStatusKind.starting => str.serverStartingTitle,
+                  ConnectionStatusKind.gatewayUnavailable => str.relayGatewayUnavailable,
+                  ConnectionStatusKind.gatewayLost => str.relayGatewayLost,
                   ConnectionStatusKind.authRequired =>
                     str.connStatusAuthRequired,
                   _ =>

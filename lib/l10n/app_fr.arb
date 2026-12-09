@@ -1,5 +1,7 @@
 {
   "@@locale": "fr",
+  "relayGatewayUnavailable": "Hermes gateway unavailable",
+  "relayGatewayLost": "Connection to the Hermes gateway lost",
   "notifRoutineDetailsTitle": "Afficher les détails des routines",
   "notifRoutineDetailsSub": "Afficher le nom, l’état et le résumé ; masqués si App Lock est activé.",
   "identityStepPetSelection": "Impossible d’activer la mascotte",

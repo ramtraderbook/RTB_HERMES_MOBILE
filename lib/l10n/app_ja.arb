@@ -1,5 +1,7 @@
 {
   "@@locale": "ja",
+  "relayGatewayUnavailable": "Hermes gateway unavailable",
+  "relayGatewayLost": "Connection to the Hermes gateway lost",
   "notifRoutineDetailsTitle": "ルーティンの詳細を表示",
   "notifRoutineDetailsSub": "名前、状態、概要を表示します。アプリロック中は非表示です。",
   "identityStepPetSelection": "ペットを有効にできませんでした",

@@ -1,5 +1,7 @@
 {
   "@@locale": "de",
+  "relayGatewayUnavailable": "Hermes gateway unavailable",
+  "relayGatewayLost": "Connection to the Hermes gateway lost",
   "notifRoutineDetailsTitle": "Routinedetails anzeigen",
   "notifRoutineDetailsSub": "Name, Status und Zusammenfassung anzeigen; bei App-Sperre verborgen.",
   "identityStepPetSelection": "Haustier konnte nicht aktiviert werden",

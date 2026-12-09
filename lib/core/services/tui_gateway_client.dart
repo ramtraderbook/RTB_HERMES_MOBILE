@@ -1671,6 +1671,7 @@ final class _SessionRosterSocketLease {
 class TuiGatewayClient
     implements
         ConnectionLinkSource,
+        RelayCloseLinkSource,
         ServerStartingLinkSource,
         LinkHistorySource,
         HermesConnectionRequestGateway,
@@ -2013,6 +2014,10 @@ class TuiGatewayClient
 
   /// The last ticket request got 502/503/504: the Dashboard is booting.
   bool _serverStarting = false;
+  int? _relayCloseCode;
+
+  @override
+  int? get linkRelayCloseCode => _relayCloseCode;
 
   /// Credential epoch at which the Dashboard refused the credential. While it
   /// is unchanged nothing dials: the user has to sign in (a login moves the
@@ -2547,6 +2552,7 @@ class TuiGatewayClient
             : '[tui-gateway] Dashboard ticket request failed (transport: '
                   '${_safeFailureKind(error)})$_meterTag',
       );
+      _relayCloseCode = null;
       _authRejected = isDashboardAuthRejection(error);
       _serverStarting =
           _dashboard.simpleConnect && isServerStartingError(error);
@@ -2624,6 +2630,7 @@ class TuiGatewayClient
         throw StateError('Hermes Desktop connection was superseded');
       }
       _capabilityCache.resetForReconnect();
+      _relayCloseCode = null;
       _connected = true;
       _connectedAt = _now();
       TrafficCounter.instance.socketOpened(again: _hasBeenUp);
@@ -3460,6 +3467,7 @@ class TuiGatewayClient
     if (generation != _socketGeneration || !identical(_channel, channel)) {
       return;
     }
+    _relayCloseCode = null;
     final wasConnected = _connected;
     _replayCoordinator.retireTransport(
       generation: generation,
@@ -3542,6 +3550,11 @@ class TuiGatewayClient
     if (generation != _socketGeneration || !identical(_channel, channel)) {
       return;
     }
+    _relayCloseCode = switch (channel.closeCode) {
+      4513 => 4513,
+      4514 => 4514,
+      _ => null,
+    };
     final wasConnected = _connected;
     _replayCoordinator.retireTransport(
       generation: generation,
@@ -3558,7 +3571,7 @@ class TuiGatewayClient
         ),
       );
     }
-    if (wasConnected) _noteTransportLoss(generation);
+    _noteTransportLoss(generation);
     if (wasConnected) {
       debugPrint(
         '[tui-gateway] WebSocket closed '

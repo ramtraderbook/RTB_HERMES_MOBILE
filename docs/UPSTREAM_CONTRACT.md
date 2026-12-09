@@ -15,7 +15,7 @@ does not invent endpoints. The adaptation and its limits are described in
 Sources of truth for the contract (do not invent endpoints): Hermes Agent's own
 source and the behaviour of a live Hermes server. Console talks to the Dashboard
 of Hermes itself and to nothing else; the Mobile Bridge was retired in 1.2.15
-(section 4) and the Gateway is no longer used (section 3).
+(section 4) and the app never connects directly to the Gateway (section 3).
 
 ---
 
@@ -44,7 +44,11 @@ accepts.
 - **Chat and live state:** the WebSocket `/api/ws` carrying JSON-RPC 2.0, the
   same channel Hermes Desktop uses (`TuiGatewayClient`, sessions, history,
   approvals, profiles, rooms, Kanban and voice methods). Unknown
-  methods degrade silently.
+  methods degrade silently. In Hermes 1.0 standalone gateway mode (the default
+  when `dashboard.sessions` is unset), the Dashboard relays this socket to the
+  server-side gateway. Close 4513 means the gateway was unavailable and nothing
+  ran; 4514 means the gateway connection was lost. Console reconnects with its
+  usual backoff and reconciles state after reconnecting.
 - **REST endpoints used:** `/api/status`, `/api/profiles` (and `/{name}/soul`),
   `/api/sessions`, `/api/model/info|options|set`, `/api/cron/jobs`, `/api/logs`,
   `/api/config`, `/api/env`, `/api/mcp/servers`, `/api/plugins` and the voice
@@ -60,7 +64,10 @@ asks for confirmation first. That is Hermes' semantics, not an app bug.
 
 ## 3. Gateway (retired from the app)
 
-The app no longer calls the Gateway REST API. Chat, history, approvals and
+The app no longer calls the Gateway REST API or connects directly to its socket.
+The Dashboard may relay to the gateway on the server; setting
+`dashboard.sessions: legacy` on the server rolls back to its in-process session
+dispatcher. Chat, history, approvals and
 every other read go through the Dashboard, for every profile: a named profile
 is selected with `?profile=`, never with the Gateway's `/p/<profile>/` prefix
 (a Dashboard-only connection has no Gateway behind that address; the

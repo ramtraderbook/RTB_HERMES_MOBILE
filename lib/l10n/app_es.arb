@@ -1,5 +1,7 @@
 {
   "@@locale": "es",
+  "relayGatewayUnavailable": "Gateway de Hermes no disponible",
+  "relayGatewayLost": "Se perdió la conexión con el gateway de Hermes",
   "notifRoutineDetailsTitle": "Mostrar detalles de rutinas",
   "notifRoutineDetailsSub": "Muestra el nombre, estado y resumen; se ocultan con App Lock.",
   "identityStepPetSelection": "No se pudo activar la mascota",

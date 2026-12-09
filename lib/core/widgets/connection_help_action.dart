@@ -43,6 +43,8 @@ IslandAction? connectionIslandAction({
     null ||
     ConnectionStatusKind.reconnecting ||
     ConnectionStatusKind.connecting ||
+    ConnectionStatusKind.gatewayUnavailable ||
+    ConnectionStatusKind.gatewayLost ||
     ConnectionStatusKind.starting => true,
     _ => false,
   };
