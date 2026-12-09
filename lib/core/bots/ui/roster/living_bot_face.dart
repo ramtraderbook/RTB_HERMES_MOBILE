@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../agent_live_status.dart';
 import '../../../models/agent_profile.dart';
 import '../../../models/profile_identity.dart';
 import '../../../widgets/profile_pet_avatar.dart';
@@ -194,6 +195,7 @@ class LivingBotFace extends StatefulWidget {
   /// cache to say it (a chat of another instance than the active one).
   final String? connectionId;
   final BotFaceSignal signal;
+  final AgentLiveStatus liveStatus;
   final double size;
   final String? semanticLabel;
 
@@ -218,6 +220,7 @@ class LivingBotFace extends StatefulWidget {
     super.key,
     required this.profileName,
     required this.signal,
+    this.liveStatus = AgentLiveStatus.idle,
     this.profile,
     this.avatarCache,
     this.connectionId,
@@ -467,7 +470,7 @@ class _LivingBotFaceState extends State<LivingBotFace>
       excludeSemantics: true,
       child: RepaintBoundary(
         key: ValueKey('living-face-${widget.profileName}-${signal.name}'),
-        child: body,
+        child: AgentLiveHalo(status: widget.liveStatus, child: body),
       ),
     );
   }

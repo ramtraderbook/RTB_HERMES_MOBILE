@@ -11,6 +11,7 @@ import 'package:hermes_android/core/design/hicons.dart';
 import '../utils/memory_context.dart';
 import '../utils/projected_content_copy.dart';
 import '../utils/enum_labels.dart';
+import '../bots/agent_live_status.dart';
 import '../bots/data/gateway_socket_meter.dart';
 import '../browser/agent_browser_bridge.dart';
 import '../browser/agent_browser_pip.dart';
@@ -9862,7 +9863,25 @@ class _ChatScreenState extends State<ChatScreen>
       mascot: headerMascot,
       // Voz inline: the face stays on the island while voice is on, with
       // the voice's halo behind it.
-      faces: identity,
+      faces: botSurface
+          ? ValueListenableBuilder<int>(
+              valueListenable: _activityRevision,
+              builder: (context, _, child) {
+                final snapshot = _buildActivitySnapshot();
+                return AgentLiveHalo(
+                  status: agentLiveStatus(
+                    running: snapshot.turnActive,
+                    waiting: _chat.pendingApproval != null ||
+                        _chat.pendingInteractivePrompt != null ||
+                        _chat.awaitsUnseenInput || snapshot.waitingForUser,
+                    failed: _chat.state == ChatPipelineState.failed,
+                  ),
+                  child: child!,
+                );
+              },
+              child: identity,
+            )
+          : identity,
       faceHalo: Stack(
         fit: StackFit.expand,
         children: [
@@ -9932,7 +9951,33 @@ class _ChatScreenState extends State<ChatScreen>
                     child: Align(
                       alignment: Alignment.topCenter,
                       heightFactor: 1,
-                      child: _lockWhileEditing(island),
+                      child: _lockWhileEditing(
+                        botSurface
+                            ? Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  island,
+                                  if (agentLiveStatus(
+                                        running: snapshot.turnActive,
+                                        waiting: _chat.pendingApproval != null ||
+                                            _chat.pendingInteractivePrompt != null ||
+                                            _chat.awaitsUnseenInput || snapshot.waitingForUser,
+                                        failed: _chat.state == ChatPipelineState.failed,
+                                      ) case final activity when activity != AgentLiveStatus.idle)
+                                    Text(
+                                      switch (activity) {
+                                        AgentLiveStatus.working => str.agentLiveWorking,
+                                        AgentLiveStatus.waiting => str.agentLiveWaiting,
+                                        AgentLiveStatus.failed => str.agentLiveFailed,
+                                        AgentLiveStatus.idle => '',
+                                      },
+                                      key: const ValueKey('agent-live-status-label'),
+                                      style: Theme.of(context).textTheme.labelSmall,
+                                    ),
+                                ],
+                              )
+                            : island,
+                      ),
                     ),
                   ),
                 );

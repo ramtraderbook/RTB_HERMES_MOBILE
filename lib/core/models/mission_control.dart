@@ -461,6 +461,9 @@ final class MissionAgent {
   /// opens, so its aura says nothing about the profile's other chats.
   final BotPresence botChatPresence;
 
+  /// Whether the canonical Bot Chat's attached turn failed.
+  final bool botChatFailed;
+
   /// Title behind [botChatPresence], for the «Working · chat» line.
   final String? botChatTitle;
 
@@ -491,6 +494,7 @@ final class MissionAgent {
     this.livePresence = BotPresence.idle,
     this.livePresenceTitle,
     this.botChatPresence = BotPresence.idle,
+    this.botChatFailed = false,
     this.botChatTitle,
     this.botChatDelegated = 0,
   });
@@ -693,6 +697,7 @@ abstract final class MissionProjector {
               ? null
               : _liveRowTitle(profile, liveRow),
           botChatPresence: botChat.presence,
+          botChatFailed: botChat.failed,
           botChatTitle: botChat.title,
           botChatDelegated: botChat.delegated,
         ),
@@ -719,7 +724,7 @@ abstract final class MissionProjector {
 
   /// The canonical Bot Chat's own state: its open Console chat, else its
   /// `session.active_list` row (the chat speaks for a row of the same id).
-  static ({BotPresence presence, String? title, int delegated})
+  static ({BotPresence presence, String? title, int delegated, bool failed})
   _botChatPresence(
     AgentProfile profile,
     List<MissionLiveChat> chats,
@@ -739,8 +744,10 @@ abstract final class MissionProjector {
       }
     }
     var delegated = 0;
+    var failed = false;
     for (final chat in chats) {
       if (!chat.botChat && !ids.contains(chat.sessionId)) continue;
+      if (chat.phase == MissionLivePhase.error) failed = true;
       if (chat.subagentCount > delegated) delegated = chat.subagentCount;
       final presence = switch (chat.phase) {
         MissionLivePhase.approvalRequired => BotPresence.attention,
@@ -758,6 +765,7 @@ abstract final class MissionProjector {
       presence: best,
       title: best == BotPresence.idle ? null : title,
       delegated: delegated,
+      failed: failed,
     );
   }
 

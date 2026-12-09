@@ -16,6 +16,7 @@ import '../../../widgets/room_mirror_avatar.dart';
 import '../../state/bot_phone_archive.dart';
 import '../bot_screen_access.dart';
 import 'dots_home_model.dart';
+import '../../agent_live_status.dart';
 import 'living_bot_face.dart';
 import 'roster_model.dart';
 import 'roster_rows.dart' show rosterTime;
@@ -816,6 +817,11 @@ class _TeamTile extends StatelessWidget {
                           profile: entry.profile,
                           avatarCache: avatarCache,
                           signal: entry.signal,
+                          liveStatus: agentLiveStatus(
+                            running: entry.working,
+                            waiting: entry.needsYou,
+                            failed: entry.agent.botChatFailed,
+                          ),
                           size: face,
                           style: LivingBotFaceStyle.calm,
                         ),

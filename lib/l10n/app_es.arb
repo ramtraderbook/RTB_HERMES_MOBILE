@@ -1,5 +1,8 @@
 {
   "@@locale": "es",
+  "agentLiveWorking": "Trabajando",
+  "agentLiveWaiting": "Te espera",
+  "agentLiveFailed": "Falló",
   "healthTitle": "Salud del servidor",
   "healthDashboard": "Panel",
   "healthGateway": "Gateway",
