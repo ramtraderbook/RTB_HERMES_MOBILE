@@ -11,7 +11,7 @@ A flavor name is a security boundary, not a rename operation.
 
 The reviewed executable policy is `tool/release/release_contract.json`. The
 source lock is `pubspec.lock` with SHA-256
-`d4ca77fba619727e1b824c604c50ade17000a419eb4513d6a606db6200b6f8da`.
+`4c1097f2f3d78ecfb8581369cce74e3a49784c56609f36031da7dd335663f5c5`.
 Changing a lock, signer, authorized source actor or inspection-tool digest
 requires a normal source review; release scripts never rewrite those values.
 The reviewed contract anchors both channel signer certificates, all public and

@@ -3572,6 +3572,9 @@ class TuiGatewayClient
         ),
       );
     }
+    // Before readiness the dial owns teardown and decides whether a refused
+    // ticket is retried without recording a transport loss.
+    if (!wasConnected) return;
     _noteTransportLoss(generation);
     if (wasConnected) {
       debugPrint(

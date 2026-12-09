@@ -2,7 +2,7 @@
   "schema": 1,
   "source": {
     "authoritativeLock": "pubspec.lock",
-    "authoritativeLockSha256": "d4ca77fba619727e1b824c604c50ade17000a419eb4513d6a606db6200b6f8da"
+    "authoritativeLockSha256": "4c1097f2f3d78ecfb8581369cce74e3a49784c56609f36031da7dd335663f5c5"
   },
   "sourceAuthorization": {
     "forge": "github.com",

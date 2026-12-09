@@ -35,6 +35,12 @@ const _knownMethodDrift = <String, String>{
       '(tui_gateway/contracts/groups_bot_relay.py); this snapshot predates '
       'it. Only asked for the sender bot of a canonical Bot Chat: an older '
       'gateway answers -32601 and the strip stays out',
+  'inbox.list':
+      'Hermes 1.0 inbox method absent from the pinned contract; optional '
+      'capability for gateways that do not support inbox',
+  'inbox.read':
+      'Hermes 1.0 inbox method absent from the pinned contract; called after '
+      'a supported inbox is shown',
   'groups.attachment.download':
       'room file read published by the newer upstream contract '
       '(apps/shared/src/gateway-contract.openrpc.json); this snapshot '

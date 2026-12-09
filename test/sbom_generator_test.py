@@ -192,7 +192,8 @@ class SbomGeneratorTest(unittest.TestCase):
         self.assertTrue(all(entry["sha256"] for entry in entries))
         self.assertTrue(all(entry["kind"] == "native-binary" for entry in entries))
 
-    def test_checked_in_source_sboms_cover_all_156_gradle_coordinates(self):
+    def test_checked_in_source_sboms_cover_all_162_gradle_coordinates(self):
+        # Update this count when Gradle dependencies change; regenerate with tool/sbom/generate.sh.
         coordinate_sets = []
         for variant in ("playRelease", "fullRelease"):
             bom = json.loads((ROOT / f"sbom/{variant}.cdx.json").read_text())
@@ -201,8 +202,8 @@ class SbomGeneratorTest(unittest.TestCase):
                 for component in bom["components"]
                 if component.get("purl", "").startswith("pkg:maven/")
             ]
-            self.assertEqual(len(components), 156, variant)
-            self.assertEqual(len({component["bom-ref"] for component in components}), 156)
+            self.assertEqual(len(components), 162, variant)
+            self.assertEqual(len({component["bom-ref"] for component in components}), 162)
             for component in components:
                 self.assertNotIn("hashes", component)
                 self.assertNotIn("hermes.gradle.binary", properties(component))
