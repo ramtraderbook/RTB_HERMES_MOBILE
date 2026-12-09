@@ -28,6 +28,16 @@ Now, Chats, Bots, Rooms, Cron and Tasks, each in three sizes, on a screen that
 never scrolls. Now puts what needs you first, then what is running. Plan limits
 name the provider they belong to.
 
+## Server health
+
+The Home health chip opens a read-only view of the active Dashboard, gateway,
+platforms and WebSocket relay. The memory bridge section shows its available
+queue counts, Engram reachability and owner-visible failure history when the
+server exposes them. Missing data remains unknown or unavailable. Dashboard
+and relay status refresh while the view is visible; bridge status is requested
+only on opening the view or pressing refresh because that server route can
+trigger delivery attempts.
+
 ## Bots and rooms
 
 ![A bot room with several profiles replying](screenshots/1.2.15/room.png)

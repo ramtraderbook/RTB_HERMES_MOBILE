@@ -108,6 +108,9 @@ import 'session_list_screen.dart';
 import 'app_settings_screen.dart';
 import 'tasks_screen.dart';
 import '../widgets/hermes_app_bar.dart';
+import '../widgets/server_health_chip.dart';
+import '../services/server_health_service.dart';
+import 'server_health_screen.dart';
 import '../widgets/instance_status_panel.dart';
 import '../../l10n/app_localizations.dart';
 import '../navigation/unsaved_work_guard.dart';
@@ -3033,6 +3036,20 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
         // Before it, «Editar» opens the board's edit mode (the long press
         // on a tile still does); it steps aside on the narrowest screens.
         actions: [
+          if (_active != null && !_locked && !_boardEditing)
+            ServerHealthChip(
+              dashboardReachable: _healthOk && _healthOkConnectionId == _active!.id,
+              relay: _link?.kind,
+              onPressed: () {
+                final connection = _active!;
+                Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => ServerHealthScreen(
+                    service: ServerHealthService.forConnection(connection),
+                    connectionId: connection.id,
+                  ),
+                ));
+              },
+            ),
           if (_active != null &&
               !_locked &&
               !_boardEditing &&

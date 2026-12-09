@@ -27,6 +27,7 @@ import 'package:hermes_android/core/models/hosted_groups.dart';
 import 'package:hermes_android/core/models/kanban.dart';
 import 'package:hermes_android/core/models/mission_control.dart';
 import 'package:hermes_android/core/screens/home_dashboard_screen.dart';
+import 'package:hermes_android/core/screens/server_health_screen.dart';
 import 'package:hermes_android/core/screens/cron_screen.dart';
 import 'package:hermes_android/core/screens/mission_control_screen.dart';
 import 'package:hermes_android/core/screens/session_list_screen.dart';
@@ -798,6 +799,17 @@ void main() {
         find.byKey(const ValueKey('profile-switcher-option-default')),
         findsOneWidget,
       );
+      await unmount(tester);
+    });
+
+    testWidgets('the health indicator opens the active server health view', (tester) async {
+      final h = await harness(tester);
+      await pumpHome(tester, h);
+      await tester.tap(find.byTooltip('Salud del servidor'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ServerHealthScreen), findsOneWidget);
+      expect(tester.widget<ServerHealthScreen>(find.byType(ServerHealthScreen)).connectionId, h.connection.id);
       await unmount(tester);
     });
 
