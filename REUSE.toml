@@ -36,6 +36,7 @@ path = [
   "android/gradle.properties",
   "android/settings.gradle.kts",
   "assets/branding/**",
+  "assets/legal/**",
   "assets/icon/**",
   "docs/**",
   "lib/**",
@@ -49,7 +50,7 @@ path = [
   "tool/**",
 ]
 precedence = "override"
-SPDX-FileCopyrightText = "Copyright (c) 2026 XPeta Lab"
+SPDX-FileCopyrightText = ["Copyright (c) 2026 XPeta Lab", "Copyright (c) 2026 RTB (ramtraderbook)"]
 SPDX-License-Identifier = "GPL-3.0-only"
 
 # This notice contains both project-authored commentary and the preserved MIT

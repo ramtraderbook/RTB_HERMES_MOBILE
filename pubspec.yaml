@@ -131,6 +131,7 @@ flutter:
     # Copia canónica de GPLv3 accesible desde Acerca de → Licencias.
     - LICENSE
     - assets/licenses/ares-MIT.txt
+    - assets/legal/privacy_rtb.md
     - assets/
     - assets/fonts/OFL.txt
     - assets/fonts/MaterialSymbols-LICENSE.txt

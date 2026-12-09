@@ -11,22 +11,23 @@ import '../widgets/install_source_section.dart';
 import '../widgets/animated_hermes_logo.dart' show kConsoleIconAsset;
 import '../design/hermes_design.dart';
 import '../feedback/feedback_policy.dart';
+import '../branding/rtb_branding.dart';
+import 'privacy_policy_screen.dart';
 
 /// Acerca de: identidad de la app, estado del proyecto, atribuciones y
 /// acceso a las licencias open source. Las licencias viven aquí a propósito
 /// — no son una pantalla protagonista.
 class AboutScreen extends StatefulWidget {
-  const AboutScreen({super.key});
+  const AboutScreen({super.key, this.xHandle = rtbXHandle});
+
+  final String xHandle;
 
   @override
   State<AboutScreen> createState() => _AboutScreenState();
 }
 
 class _AboutScreenState extends State<AboutScreen> {
-  /// Sitio oficial de la app (XPeta Lab). La política de privacidad enlaza a
-  /// la misma página que declara la ficha de Google Play.
-  static const _websiteUrl = 'https://hermes.xpetalab.dev';
-  static const _privacyPolicyUrl = 'https://hermes.xpetalab.dev/privacy';
+  static const _repositoryUrl = 'https://github.com/ramtraderbook/RTB_HERMES_MOBILE';
   static bool _appLicensesRegistered = false;
 
   static const _upstreamMitNotice = '''
@@ -172,7 +173,7 @@ SOFTWARE.
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Console',
+                      'RTB Hermes Mobile',
                       style: HermesType.display.copyWith(
                         color: colors.textPrimary,
                       ),
@@ -180,7 +181,7 @@ SOFTWARE.
                     const SizedBox(height: 2),
                     HermesStatusText(
                       label: 'v$_version',
-                      meta: s.aboutReleaseStatus,
+                      meta: '',
                     ),
                   ],
                 ),
@@ -191,7 +192,7 @@ SOFTWARE.
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
           child: Text(
-            s.aboutTagline,
+            '© 2026 RTB (ramtraderbook)',
             style: HermesType.text.copyWith(color: colors.textSecondary),
           ),
         ),
@@ -204,52 +205,57 @@ SOFTWARE.
               subtitle: s.aboutThirdParty,
               onTap: () => showLicensePage(
                 context: context,
-                applicationName: 'Console',
+                applicationName: 'RTB Hermes Mobile',
                 applicationVersion: 'v$_version',
               ),
             ),
             HermesListRow(
               icon: HIcons.fork_right_outlined,
               title: s.aboutBaseProject,
-              subtitle: s.aboutAttributions,
-              subtitleMaxLines: 3,
+              subtitle: s.rtbCredits,
+              subtitleMaxLines: 6,
             ),
             HermesListRow(
               icon: HIcons.visibility_off_outlined,
               iconColor: colors.success,
-              title: s.aboutPrivacyTitle,
-              subtitle: s.aboutPrivacyBody,
-              subtitleMaxLines: 6,
+              title: s.aboutPrivacyPolicyTitle,
+              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => const PrivacyPolicyScreen(),
+              )),
             ),
           ],
         ),
-        // Enlaces oficiales: web y política de privacidad. Solo URLs https
-        // propias y constantes (sin entrada del usuario).
+        Padding(
+          padding: const EdgeInsets.all(8),
+          child: TextButton(
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
+              builder: (_) => const _FullLicenseScreen(),
+            )),
+            child: Text(s.rtbLegalNotice),
+          ),
+        ),
         HermesSectionHeader(s.aboutSectionLinks),
         HermesListGroup(
           children: [
             HermesListRow(
               icon: HIcons.language_outlined,
-              title: s.aboutWebsiteTitle,
-              subtitle: s.aboutWebsiteSub,
+              title: s.rtbRepository,
+              subtitle: _repositoryUrl,
               trailing: Icon(
                 HIcons.open_in_new,
                 size: 18,
                 color: colors.textDisabled,
               ),
-              onTap: () => _openLink(_websiteUrl),
+              onTap: () => _openLink(_repositoryUrl),
             ),
-            HermesListRow(
-              icon: HIcons.policy_outlined,
-              title: s.aboutPrivacyPolicyTitle,
-              subtitle: s.aboutPrivacyPolicySub,
-              trailing: Icon(
-                HIcons.open_in_new,
-                size: 18,
-                color: colors.textDisabled,
+            if (widget.xHandle.trim().isNotEmpty)
+              HermesListRow(
+                key: const Key('about-x-link'),
+                icon: HIcons.language_outlined,
+                title: 'X / Twitter',
+                subtitle: widget.xHandle,
+                onTap: () => _openLink('https://x.com/${widget.xHandle.replaceFirst('@', '')}'),
               ),
-              onTap: () => _openLink(_privacyPolicyUrl),
-            ),
           ],
         ),
         // Which channel delivers the updates (it was only in the full list of
@@ -267,4 +273,19 @@ SOFTWARE.
       ],
     );
   }
+}
+
+class _FullLicenseScreen extends StatelessWidget {
+  const _FullLicenseScreen();
+
+  @override
+  Widget build(BuildContext context) => HermesPage(
+    title: 'GPL-3.0-only',
+    children: [
+      FutureBuilder<String>(
+        future: rootBundle.loadString('LICENSE'),
+        builder: (context, snapshot) => SelectableText(snapshot.data ?? ''),
+      ),
+    ],
+  );
 }

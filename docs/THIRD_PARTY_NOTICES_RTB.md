@@ -1,5 +1,7 @@
 # RTB Hermes Mobile additions
 
+RTB Hermes Mobile is GPL-3.0-only, © 2026 RTB (ramtraderbook), derived from Hermes Console.
+
 F1 must preserve Console's `LICENSE`, `NOTICE`, `LICENSES/`, `REUSE.toml`, `ASSET_PROVENANCE.md` and `THIRD_PARTY_NOTICES.md` verbatim, never overwritten. This draft is an additive appendix to the inherited notices, not a replacement; integrate it without overwriting the upstream file.
 
 Console copyright © 2026 XPeta Lab. Its inherited notice preserves MIT attribution to rusty4444/hermes-android contributors, base commit 5f9baafe349f960817041a44ce8d80b87fbb9f2d. The original repository URL, https://github.com/rusty4444/hermes-android, now redirects to https://github.com/rusty4444/ares. Preserve the complete upstream notice and license texts. Mermaid is MIT, model-viewer Apache-2.0; webview_flutter BSD-3-Clause. noVNC is MPL-2.0, except pako MIT and DES LicenseRef-noVNC-DES.
