@@ -475,6 +475,17 @@ void main() {
       // words are there under both pieces' rects.
       final composerRect = tester.getRect(find.byKey(_composer));
       final capsuleRect = tester.getRect(find.byKey(_capsule));
+      final surface = tester.widget<HermesComposerSurface>(
+        find.ancestor(
+          of: find.byKey(_composer),
+          matching: find.byType(HermesComposerSurface),
+        ),
+      );
+      // Clamp the painted radius before insetting, as in the real-chat probe.
+      final composerMask = RRect.fromRectAndRadius(
+        composerRect,
+        Radius.circular(surface.radius),
+      ).scaleRadii().deflate(5);
       final bare = <ByteData>[];
       for (final ink in [true, false]) {
         await pump(
@@ -493,11 +504,11 @@ void main() {
         image.dispose();
       }
       final width = _size.width.toInt();
-      for (final (name, rect) in [
-        ('composer', composerRect),
-        ('capsule', capsuleRect),
+      for (final (name, mask) in [
+        ('composer', composerMask),
+        ('capsule', _mask(capsuleRect)),
       ]) {
-        final stimulus = _ghost(bare[0], bare[1], width, _mask(rect));
+        final stimulus = _ghost(bare[0], bare[1], width, mask);
         // ignore: avoid_print
         print(
           'foot glass $themeId stimulus under $name '
@@ -533,7 +544,10 @@ void main() {
           shots[0],
           shots[1],
           width,
-          _mask(composer),
+          RRect.fromRectAndRadius(
+            composer,
+            Radius.circular(surface.radius),
+          ).scaleRadii().deflate(5),
         );
         final ghostCapsule = _ghost(shots[0], shots[1], width, _mask(capsule));
         // ignore: avoid_print
