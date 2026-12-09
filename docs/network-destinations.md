@@ -1,8 +1,21 @@
 # Network destination verification
 
-The exact host policy below is read by `tool/rtb/apk_destinations.py`; no wildcard
-matches are permitted. The lists below classify known source-backed literals;
-they do not grant permission to follow redirects or enable optional features.
+The machine-readable policy is `tool/rtb/apk-destinations-policy.json`, read by
+`tool/rtb/apk_destinations.py`; no wildcard matches are permitted. Each entry
+requires a category, justification and source path. The lists below summarize
+existing source-backed literals; they do not grant permission to follow redirects
+or enable optional features.
+
+Classification rule: a host is inert when the app's own `lib/`,
+`android/app/src/`, and non-third-party `assets/` sources do not build or
+request its URL, and its searchable package and engine occurrences are only
+comments, documentation, licenses, attribution, error/help strings,
+namespaces, or test fixtures. Record one representative source path. A host
+used in a runtime request by a package or bundled script remains suspicious
+and unclassified, unless the application explicitly overrides that default
+with local assets and enforces a network-denying CSP. The local
+`appassets.androidplatform.net` WebViewAssetLoader host is classified automatic
+but is served from app assets, not the network.
 
 <!-- allowlist:start -->
 - github.com | Model and voice downloads: lib/core/services/voice/tts_model_manager.dart and lib/core/services/litert_engine.dart.
@@ -47,12 +60,18 @@ Run `python tool/rtb/apk_destinations.py static path/to/candidate.apk`.
 The tool searches dex, compiled resources, assets, res entries and native
 libraries for ASCII and UTF-16LE HTTP(S) or WS(S) URL literals with DNS-shaped
 public suffixes (not a public-suffix-list validation). It prints deduplicated
-hosts as automatic, user-initiated, or unclassified. Unclassified hosts fail
+hosts as automatic, user-initiated, inert, or unclassified. Inert literals are
+accepted only with recorded source evidence and are not permitted dynamically.
+Unclassified hosts fail
 the gate; classify them only with source evidence. Exit 2 indicates errors or
 no URL coverage. Entries are streamed with a 128 MiB per-entry limit and a
-120-second overall scan budget; truncated and skipped entries are identified on
-stderr. These limits alone do not fail the scan, so an exit 0 with warnings is
-incomplete coverage, not evidence that the full APK was inspected.
+120-second overall scan budget; truncation or a time limit fails the scan.
+When `assets/flutter_assets/kernel_blob.bin` is present, the scanner skips it
+and the two Flutter snapshot data files as debug-only, reporting each skip on
+stderr. Debug detection uses the kernel blob presence only; the manifest's
+debuggable flag is not inspected. A debuggable APK without a kernel blob is
+scanned without these exclusions. This debug inventory excludes those artifacts
+and is not equivalent to scanning a release APK.
 A literal is not proof of a connection: examples, package names, namespaces and
 third-party strings can cause findings. Conversely this heuristic cannot prove
 absence of dynamically constructed, encoded, compressed, or IP-only endpoints.

@@ -91,17 +91,33 @@ class ReleaseVerifyTest(unittest.TestCase):
                 self.assertEqual(module.main(['hosts', '--apk', str(apk)]), 1)
             directory = root / '.toolchain/evidence/release-hosts'
             report = json.loads((directory / 'report.json').read_text())
-            self.assertEqual(report['destinations'], {'automatic': ['github.com'], 'user-initiated': [], 'unclassified': ['evil.example'], 'unexpected-automatic': []})
+            self.assertEqual(report['destinations'], {'automatic': ['github.com'], 'user-initiated': [], 'inert': [], 'unclassified': ['evil.example'], 'unexpected-automatic': []})
             for name in ('report.json', 'report.md'):
                 contents = (directory / name).read_text()
                 self.assertIn('evil.example', contents)
                 self.assertNotIn('private-secret', contents)
 
     def test_destination_categories_fail_closed(self):
-        output = 'automatic github.com\nuser-initiated player.vimeo.com\nunclassified unknown.example\n'
+        output = 'automatic github.com\nuser-initiated player.vimeo.com\ninert www.w3.org\nunclassified unknown.example\n'
         self.assertEqual(module.destination_hosts(output), {
-            'automatic': ['github.com'], 'user-initiated': ['player.vimeo.com'],
+            'automatic': ['github.com'], 'user-initiated': ['player.vimeo.com'], 'inert': ['www.w3.org'],
             'unclassified': ['unknown.example'], 'unexpected-automatic': []})
+
+    def test_debug_skips_are_recorded(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            apk = root / 'input.apk'
+            apk.write_bytes(b'apk')
+            signature = 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64
+            def run(step, args):
+                if step == 'destinations':
+                    return module.DestinationOutput('automatic github.com\n', 'skipped: debug-only assets/flutter_assets/kernel_blob.bin\n')
+                return {'package': module.PACKAGE, 'signature': signature}.get(step, '')
+            with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run):
+                self.assertEqual(module.main(['debug', '--apk', str(apk)]), 0)
+            report = json.loads((root / '.toolchain/evidence/release-debug/report.json').read_text())
+            self.assertEqual(report['destination_debug_skipped_entries'], ['assets/flutter_assets/kernel_blob.bin'])
+            self.assertEqual(report['destination_incomplete_entries'], 0)
 
     def test_incomplete_destination_scan_requires_recorded_override(self):
         for accept in (False, True):

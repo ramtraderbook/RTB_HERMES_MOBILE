@@ -40,6 +40,10 @@ class DestinationOutput(str):
     def __new__(cls, output, warnings):
         instance = super().__new__(cls, output)
         instance.incomplete_entries = sum(line.startswith(('TRUNCATED ', 'SKIPPED ')) for line in warnings.splitlines())
+        prefix = 'skipped: debug-only '
+        allowed = {'assets/flutter_assets/kernel_blob.bin', 'assets/flutter_assets/isolate_snapshot_data', 'assets/flutter_assets/vm_snapshot_data'}
+        instance.debug_skipped_entries = [line[len(prefix):] for line in warnings.splitlines()
+                                          if line.startswith(prefix) and line[len(prefix):] in allowed]
         return instance
 
 
@@ -50,9 +54,9 @@ class DestinationFailure(RuntimeError):
 
 
 def destination_hosts(output):
-    result = {'automatic': [], 'user-initiated': [], 'unclassified': [], 'unexpected-automatic': []}
+    result = {'automatic': [], 'user-initiated': [], 'inert': [], 'unclassified': [], 'unexpected-automatic': []}
     for line in output.splitlines():
-        match = re.fullmatch(r'(automatic|user-initiated|unclassified|unexpected-automatic) ((?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63})', line)
+        match = re.fullmatch(r'(automatic|user-initiated|inert|unclassified|unexpected-automatic) ((?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63})', line)
         if match:
             result[match.group(1)].append(match.group(2).lower())
     return result
@@ -122,9 +126,11 @@ def main(argv=None):
         except DestinationFailure as failure:
             report['destinations'] = destination_hosts(failure.output)
             report['destination_incomplete_entries'] = failure.output.incomplete_entries
+            report['destination_debug_skipped_entries'] = failure.output.debug_skipped_entries
             raise
         report['destinations'] = destination_hosts(output)
         report['destination_incomplete_entries'] = getattr(output, 'incomplete_entries', 0)
+        report['destination_debug_skipped_entries'] = getattr(output, 'debug_skipped_entries', [])
         if report['destination_incomplete_entries'] and not args.accept_incomplete:
             raise ValueError('Destination scan incomplete; review and explicitly accept incomplete coverage if appropriate.')
         report['steps'].append('destinations')
@@ -142,6 +148,7 @@ def main(argv=None):
                  'Signer SHA-256: ' + str(report['signer_sha256'])]
         if 'destinations' in report:
             lines.append('Destination incomplete entries: ' + str(report['destination_incomplete_entries']))
+            lines.append('Debug-only skipped entries: ' + (', '.join(report['destination_debug_skipped_entries']) or 'none'))
             lines.append('Accept incomplete: ' + str(report['accept_incomplete']).lower())
             for category, hosts in report['destinations'].items():
                 lines.append(category.capitalize() + ' hosts: ' + (', '.join(hosts) or 'none'))

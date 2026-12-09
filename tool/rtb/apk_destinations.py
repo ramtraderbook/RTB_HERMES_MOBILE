@@ -10,7 +10,7 @@ import zipfile
 from pathlib import Path
 from urllib.parse import urlsplit
 
-POLICY = Path(__file__).resolve().parents[2] / 'docs' / 'network-destinations.md'
+POLICY = Path(__file__).with_name('apk-destinations-policy.json')
 MAX_ENTRY = 128 * 1024 * 1024
 CHUNK_SIZE = 1024 * 1024
 OVERLAP = 512
@@ -33,29 +33,40 @@ def normalize(value):
 
 
 def policy_hosts():
-    text = POLICY.read_text(encoding='utf-8')
-    def section(name):
-        block = text.split(f'<!-- {name}:start -->', 1)[1].split(f'<!-- {name}:end -->', 1)[0]
-        return {normalize(line.strip()[2:].split(' | ', 1)[0]) for line in block.splitlines() if line.startswith('- ')}
-    automatic = section('allowlist')
-    user_initiated = section('user-initiated')
-    if automatic & user_initiated:
-        raise ValueError('host in multiple destination categories')
-    return automatic, user_initiated
+    entries = json.loads(POLICY.read_text(encoding='utf-8'))
+    if not isinstance(entries, list) or not entries:
+        raise ValueError('invalid destination policy')
+    categories = {name: set() for name in ('automatic', 'user-initiated', 'inert')}
+    seen = set()
+    for entry in entries:
+        if not isinstance(entry, dict) or set(entry) != {'host', 'category', 'justification', 'source path'}:
+            raise ValueError('invalid destination policy entry')
+        if not all(isinstance(value, str) and value.strip() for value in entry.values()):
+            raise ValueError('missing destination policy evidence')
+        host = normalize(entry['host'])
+        category = entry['category']
+        if category not in categories or host in seen:
+            raise ValueError('invalid or duplicate destination category')
+        seen.add(host)
+        categories[category].add(host)
+    return categories
 
 
 def static_hosts(path):
     found = set()
     deadline = time.monotonic() + MAX_SECONDS
     with zipfile.ZipFile(path) as apk:
+        debug = 'assets/flutter_assets/kernel_blob.bin' in apk.namelist()
         for entry in apk.infolist():
             name = entry.filename
+            if debug and name in {'assets/flutter_assets/kernel_blob.bin', 'assets/flutter_assets/isolate_snapshot_data', 'assets/flutter_assets/vm_snapshot_data'}:
+                print('skipped: debug-only ' + name, file=sys.stderr)
+                continue
             if not (re.fullmatch(r'classes\d*\.dex', name) or name == 'resources.arsc'
                     or name.startswith(('res/', 'assets/', 'lib/'))):
                 continue
             if time.monotonic() >= deadline:
-                print('SKIPPED ' + name + ' (time limit)', file=sys.stderr)
-                continue
+                raise ValueError('incomplete scan: time limit at ' + name)
             read = 0
             tail = b''
             with apk.open(entry) as stream:
@@ -73,7 +84,7 @@ def static_hosts(path):
                     tail = data[-OVERLAP:]
             if read < entry.file_size:
                 reason = 'time limit' if time.monotonic() >= deadline else 'entry limit'
-                print('TRUNCATED ' + name + ' (' + reason + ')', file=sys.stderr)
+                raise ValueError('incomplete scan: ' + name + ' (' + reason + ')')
     if not found:
         raise ValueError('no host literals found; scan cannot establish coverage')
     return found
@@ -107,16 +118,19 @@ def main():
     parser.add_argument('--dashboard', help='exact runtime Dashboard hostname')
     args = parser.parse_args()
     try:
-        automatic, user_initiated = policy_hosts()
+        categories = policy_hosts()
+        automatic = categories['automatic']
+        user_initiated = categories['user-initiated']
+        inert = categories['inert']
         if args.dashboard:
             automatic.add(normalize(args.dashboard))
         hosts = static_hosts(args.input) if args.mode == 'static' else captured_hosts(args.input)
-        unclassified = hosts - automatic - (user_initiated if args.mode == 'static' else set())
+        unclassified = hosts - automatic - (user_initiated | inert if args.mode == 'static' else set())
         for host in sorted(hosts):
             if args.mode == 'dynamic':
                 category = 'UNEXPECTED' if host in unclassified else 'allowed'
             else:
-                category = 'automatic' if host in automatic else 'user-initiated' if host in user_initiated else 'unclassified'
+                category = 'automatic' if host in automatic else 'user-initiated' if host in user_initiated else 'inert' if host in inert else 'unclassified'
             print(category + ' ' + host)
         return 1 if unclassified else 0
     except (OSError, ValueError, IndexError, KeyError, zipfile.BadZipFile) as error:
