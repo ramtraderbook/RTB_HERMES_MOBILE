@@ -29,7 +29,7 @@ import '../services/tui_gateway_client.dart';
 import '../navigation/chat_route.dart';
 import '../navigation/instance_route_guard.dart';
 import '../design/glass_strip.dart';
-import '../design/tokens.dart' show HermesRadius, HermesSpace;
+import '../design/tokens.dart' show HermesRadius;
 import '../theme/app_theme.dart';
 import '../utils/home_recent_sessions.dart';
 import '../utils/session_timestamp.dart';
@@ -884,8 +884,6 @@ class _DrawerHeader extends StatelessWidget {
         : Strings.of(context).statusOffline;
     final canSwitch = connections.isNotEmpty;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final compactHeader = MediaQuery.sizeOf(context).height < 400 &&
-        MediaQuery.textScalerOf(context).scale(20) > 50;
     final instanceStatus = connectionLabel == null
         ? Strings.of(context).drawerNoActiveInstance
         : '$connectionLabel · $statusWord';
@@ -968,7 +966,6 @@ class _DrawerHeader extends StatelessWidget {
         builder: (context, controller, child) => Semantics(
           header: true,
           button: canSwitch,
-          value: compactHeader ? instanceStatus : null,
           hint: canSwitch ? Strings.of(context).drawerSwitchInstance : null,
           child: Material(
             color: Colors.transparent,
@@ -984,41 +981,55 @@ class _DrawerHeader extends StatelessWidget {
                       }
                     },
               child: Padding(
-                padding: compactHeader
-                    ? const EdgeInsets.fromLTRB(20, HermesSpace.x2, 14, HermesSpace.x2)
-                    : const EdgeInsets.fromLTRB(20, 20, 14, 13),
+                padding: const EdgeInsets.fromLTRB(20, 20, 14, 13),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Keep the whole name beside the logo, wrapping at large
-                    // text sizes instead of truncating it.
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        const ExcludeSemantics(
-                          child: SeasonalMark(
-                            size: 23,
-                            key: ValueKey('drawer-header-mark'),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final style = TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                          color: colors.textPrimary,
+                        );
+                        final painter = TextPainter(
+                          text: TextSpan(
+                            text: rtbShortName,
+                            style: DefaultTextStyle.of(context).style.merge(style),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            rtbShortName,
-                            semanticsLabel: rtbProductName,
-                            softWrap: true,
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: -0.3,
-                              color: colors.textPrimary,
+                          textDirection: Directionality.of(context),
+                          textScaler: MediaQuery.textScalerOf(context),
+                          locale: Localizations.maybeLocaleOf(context),
+                          maxLines: 1,
+                        )..layout();
+                        final name = painter.width <= constraints.maxWidth - 23 - 8
+                            ? rtbShortName
+                            : rtbMarkName;
+                        painter.dispose();
+                        return Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: [
+                            const ExcludeSemantics(
+                              child: SeasonalMark(
+                                size: 23,
+                                key: ValueKey('drawer-header-mark'),
+                              ),
                             ),
-                          ),
-                        ),
-                      ],
+                            Text(
+                              name,
+                              semanticsLabel: rtbProductName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: style,
+                            ),
+                          ],
+                        );
+                      },
                     ),
-                    if (!compactHeader) ...[
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -1053,7 +1064,6 @@ class _DrawerHeader extends StatelessWidget {
                         ],
                       ],
                     ),
-                    ],
                   ],
                 ),
               ),

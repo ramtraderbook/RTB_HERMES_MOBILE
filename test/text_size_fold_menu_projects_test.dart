@@ -263,7 +263,9 @@ void main() {
         );
         final title = find.descendant(
           of: selector,
-          matching: find.text('RTB Hermes'),
+          // Inter at 2.2× and 3.3× cannot fit the longer name beside
+          // the 23 dp mark in either orientation's fixed-width drawer.
+          matching: find.text(scale > 1.1 ? 'RTB' : 'RTB Hermes'),
         );
         final paragraph = _paragraphOf(tester, title);
         _expectInter(paragraph);
