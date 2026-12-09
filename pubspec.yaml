@@ -17,7 +17,7 @@ dependencies:
   intl: any
 
   # UI
-  cupertino_icons: ^1.0.8
+  cupertino_icons: ^2.0.0
   flutter_markdown: ^0.7.7+1
   markdown: ^7.3.1
 
@@ -27,7 +27,7 @@ dependencies:
   flutter_staggered_animations: ^1.1.1
 
   # Navigation
-  go_router: ^14.0.0
+  go_router: ^18.2.0
 
   # Wall clock the holdoff windows read (package:clock: the tests drive it).
   clock: ^1.1.3
@@ -40,7 +40,7 @@ dependencies:
   shared_preferences: ^2.5.6
   # Puente de estado no sensible entre Flutter y el widget Android Glance.
   # No mantiene workers ni conexiones; la app solicita updates explícitos.
-  home_widget: ^0.9.3
+  home_widget: ^0.10.0
   path_provider: ^2.1.6
 
   # Data models
@@ -50,9 +50,9 @@ dependencies:
   # Misc
   url_launcher: ^6.3.3
   package_info_plus: ^10.2.2
-  app_links: ^6.3.0 # deep link hermes://pair (abrir la app ya rellena)
+  app_links: ^7.2.2 # deep link hermes://pair (abrir la app ya rellena)
   share_plus: ^13.3.1 # compartir imágenes generadas (spec 030)
-  gal: ^2.3.1 # guardar imágenes generadas en la galería (spec 030)
+  gal: ^3.0.1 # guardar imágenes generadas en la galería (spec 030)
 
   # Markdown syntax highlighting
   highlight: ^0.7.0
@@ -77,10 +77,10 @@ dependencies:
   flutter_tts: ^4.2.5
   audioplayers: ^6.8.1
   # Whisper on-device (STT privado): grabación + whisper.cpp
-  record: ^6.0.0
+  record: ^7.2.0
   whisper_ggml_plus: ^1.5.2
   # Voz neuronal on-device (TTS privado): sherpa-onnx + modelos Piper/VITS de HF
-  sherpa_onnx: ^1.13.2
+  sherpa_onnx: ^2.0.4
   # Emparejado por QR: ZXing open source (sin ML Kit ni servicios de Google).
   qr_code_scanner_plus: ^2.5.0
   # Descompresión del modelo Piper (.tar.bz2): bzip2 + tar

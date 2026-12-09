@@ -253,7 +253,7 @@ void _neuralTtsWorkerMain(Map<String, Object?> bootstrap) {
         debug: false,
         provider: 'cpu',
       ),
-      maxNumSenetences: 1,
+      maxNumSentences: 1,
     );
     tts = sherpa.OfflineTts(config);
   }
