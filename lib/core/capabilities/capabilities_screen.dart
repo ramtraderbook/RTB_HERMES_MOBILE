@@ -1764,6 +1764,14 @@ class _CapabilitiesScreenState extends State<CapabilitiesScreen> {
             child: ConsoleLoader.large(key: ValueKey('cph-loading-catalog')),
           ),
         )
+      else if (_filter.kind == CapabilityKind.mcp &&
+          !snapshot.catalog.any((item) => item.kind == CapabilityKind.mcp) &&
+          !snapshot.partial)
+        HermesEmptyStateView(
+          key: const ValueKey('mcp-no-catalog'),
+          icon: HIcons.storefront_outlined,
+          title: s.i18n131AiA2aUnavailable,
+        )
       else if (items.isEmpty && hub.isEmpty)
         HermesEmptyStateView(
           key: const ValueKey('cph-empty-catalog'),

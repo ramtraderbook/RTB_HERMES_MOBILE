@@ -1345,6 +1345,8 @@ class ApiClient {
   final String baseUrl;
   final String _apiKey;
   final String? _connectionId;
+  // Only previously validated pages can satisfy an unexpected 304.
+  final Map<String, Map<String, dynamic>> _sessionPages = {};
 
   /// Dashboard that serves a named profile's session list (see
   /// [getSessions]). Owned: [close] closes it.
@@ -1443,7 +1445,8 @@ class ApiClient {
             503 => CoreReadErrorKind.temporarilyUnavailable,
             _ => CoreReadErrorKind.malformed,
           }, statusCode: status);
-      final Map<String, dynamic> data;
+      late Map<String, dynamic> data;
+      final String cacheKey;
       if (dashboard != null) {
         // Desktop `listSessions(limit)`: one recent-first page per call.
         final query = Uri(
@@ -1456,10 +1459,15 @@ class ApiClient {
             'profile': ?owner,
           },
         ).query;
+        cacheKey = 'dashboard:$query';
         try {
           data = await dashboard.apiGet('sessions?$query');
         } on DashboardHttpException catch (error) {
-          throw readFailure(error.statusCode);
+          final previous = _sessionPages[cacheKey];
+          if (error.statusCode != 304 || previous == null) {
+            throw readFailure(error.statusCode);
+          }
+          data = previous;
         } on DashboardAuthException {
           if (owner != null) rethrow;
           throw readFailure(401);
@@ -1472,11 +1480,16 @@ class ApiClient {
         final uri = Uri.parse(
           '$baseUrl/$endpoint', // U6c
         ).replace(queryParameters: query);
+        cacheKey = 'gateway:$uri';
         final res = await _http
             .within(_requestTimeout)
             .get(uri, headers: _headers);
-        if (res.statusCode != 200) throw readFailure(res.statusCode);
-        data = jsonDecode(res.body) as Map<String, dynamic>;
+        if (res.statusCode == 304 && _sessionPages[cacheKey] != null) {
+          data = _sessionPages[cacheKey]!;
+        } else {
+          if (res.statusCode != 200) throw readFailure(res.statusCode);
+          data = jsonDecode(res.body) as Map<String, dynamic>;
+        }
       }
       final rawRows = dashboard != null ? data['sessions'] : data['data'];
       if (rawRows is! List) {
@@ -1533,6 +1546,10 @@ class ApiClient {
           added += 1;
         }
       }
+      if (!_sessionPages.containsKey(cacheKey) && _sessionPages.length >= 16) {
+        _sessionPages.remove(_sessionPages.keys.first);
+      }
+      _sessionPages[cacheKey] = data;
       if (!hasMore) return sessions;
       pagesRead += 1;
       if (enough != null && enough(sessions)) return sessions;

@@ -69,11 +69,14 @@ read-only in mobile; no prompt is submitted or continuation attempted.
 
 Cron trigger replies may be a direct job object (Hermes 1.0) or an older
 `{ok: true, message: ...}` acknowledgement. For the latter the app retains the
-previous job until it is refreshed. Hermes 1.0 also retires the in-tree MCP
-catalog and permits slash-containing MCP server names in the auth route. Session
-lists may answer conditional requests with 304, and transcript projections
-change cursor and preview metadata; compatibility with these cases is still
-being audited.
+previous job until it is refreshed. Hermes 1.0 retires the in-tree MCP
+catalog: an empty catalog is shown as unavailable, while older catalog rows
+remain installable. MCP OAuth encodes the complete server name, including any
+slashes. Session list requests do not send conditional headers; an unexpected
+304 reuses a previously validated page only for the same query. Transcript
+responses may add `has_more`, `next_cursor`, preview fields and projected
+`display_content`; the existing offset-based reader tolerates these additions
+and does not use cursor pagination.
 
 The main model is **not isolated per profile**: `POST /api/model/set?profile=X`
 changes the model of the running gateway (there is a single gateway). The app

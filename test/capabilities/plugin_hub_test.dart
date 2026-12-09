@@ -91,6 +91,7 @@ Future<void> _pump(
   bool settle = true,
   Locale? locale,
   double textScale = 1,
+  CapabilityKind kind = CapabilityKind.plugin,
 }) async {
   await setPhone(tester);
   final app = MaterialApp(
@@ -103,7 +104,7 @@ Future<void> _pump(
       repository: repoOf(rest, rpc: rpc),
       readOnly: readOnly,
       initialSegment: CapabilitiesSegment.catalog,
-      initialKind: CapabilityKind.plugin,
+      initialKind: kind,
       searchDebounce: Duration.zero,
     ),
   );
@@ -123,6 +124,20 @@ Finder _row(String name) =>
     find.byKey(ValueKey('cph-row-plugin:community:$name'));
 
 void main() {
+  testWidgets('published MCP catalog still lists its entries', (tester) async {
+    final rest = _server([])..gets['mcp/catalog'] = {'entries': [{'name': 'weather'}]};
+    await _pump(tester, rest, kind: CapabilityKind.mcp, locale: const Locale('en'));
+    expect(find.byKey(const ValueKey('mcp-no-catalog')), findsNothing);
+    expect(find.byKey(const ValueKey('cph-row-mcp:catalog:weather')), findsOneWidget);
+  });
+
+  testWidgets('empty MCP catalog reports unavailable without an error', (tester) async {
+    await _pump(tester, _server([]), kind: CapabilityKind.mcp, locale: const Locale('en'));
+    expect(find.byKey(const ValueKey('mcp-no-catalog')), findsOneWidget);
+    expect(find.text('This server does not publish its platform catalog.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('cph-partial')), findsNothing);
+  });
+
   setUpAll(loadInterFont);
 
   testWidgets('lists the catalog as cards with publisher, version and tier', (

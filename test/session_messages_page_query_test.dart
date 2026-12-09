@@ -9,8 +9,9 @@ final class _Recording extends DashboardClient {
 
   final endpoints = <String>[];
   final budgets = <int?>[];
+  Map<String, dynamic>? response;
 
-  Map<String, dynamic> _page() => {
+  Map<String, dynamic> _page() => response ?? {
     'messages': [
       {'role': 'assistant', 'content': 'MEDIA:/tmp/a.png'},
     ],
@@ -40,6 +41,23 @@ final class _Recording extends DashboardClient {
 }
 
 void main() {
+  test('Hermes 1.0 cursor metadata and projected rows remain readable', () async {
+    final client = _Recording()..response = {
+      'session_id': 'logical', 'profile': 'work',
+      'messages': [
+        {'role': 'user', 'content': 'model text', 'display_content': 'visible text'},
+        {'role': 'assistant', 'content': 'answer', 'preview': 'short'},
+      ],
+      'pagination': {'limit': 120, 'offset': 0, 'order': 'latest', 'returned': 2, 'has_more': true, 'next_cursor': 'opaque'},
+    };
+    final page = await client.getSessionMessagesPage('logical', limit: 120);
+    expect(page.hasPagination, isTrue);
+    expect(page.returned, 2);
+    expect(page.messages.first['display_content'], 'visible text');
+    expect(page.messages.last['preview'], 'short');
+    expect(page.messages.last.containsKey('display_kind'), isFalse);
+  });
+
   test('default read is unchanged: latest page, inline images', () async {
     final client = _Recording();
     await client.getSessionMessagesPage('s 1', limit: 120);
