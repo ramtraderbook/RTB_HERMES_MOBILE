@@ -158,11 +158,16 @@ class CronRepository {
     CronJob job,
     Future<Map<String, dynamic>> Function(String query) send, {
     bool hasQuery = false,
+    bool legacyAcknowledgement = false,
   }) async {
     final query = _ownerQuery(job, hasQuery: hasQuery);
     final owner = ownerProfileOf(job);
     try {
-      return CronJob.fromJson(await send(query)).withSourceProfile(owner);
+      final data = await send(query);
+      if (legacyAcknowledgement && data['ok'] == true && !data.containsKey('id')) {
+        return job.withSourceProfile(owner);
+      }
+      return CronJob.fromJson(data).withSourceProfile(owner);
     } on DashboardHttpException catch (error) {
       if (error.statusCode == 404) throw CronJobNotFoundException(owner);
       rethrow;
@@ -519,6 +524,7 @@ class CronRepository {
           'cron/jobs/${Uri.encodeComponent(job.id)}/trigger$query',
           timeout: triggerWait,
         ),
+        legacyAcknowledgement: true,
       );
     } on TimeoutException {
       throw CronRunInProgress(job.id);

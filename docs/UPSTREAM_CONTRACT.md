@@ -67,6 +67,14 @@ method-not-found per connection, falling back to the existing recent job results
 on older or legacy servers. Read state belongs to the server. Inbox sessions are
 read-only in mobile; no prompt is submitted or continuation attempted.
 
+Cron trigger replies may be a direct job object (Hermes 1.0) or an older
+`{ok: true, message: ...}` acknowledgement. For the latter the app retains the
+previous job until it is refreshed. Hermes 1.0 also retires the in-tree MCP
+catalog and permits slash-containing MCP server names in the auth route. Session
+lists may answer conditional requests with 304, and transcript projections
+change cursor and preview metadata; compatibility with these cases is still
+being audited.
+
 The main model is **not isolated per profile**: `POST /api/model/set?profile=X`
 changes the model of the running gateway (there is a single gateway). The app
 asks for confirmation first. That is Hermes' semantics, not an app bug.

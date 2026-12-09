@@ -8,6 +8,36 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 
 void main() {
+  test('trigger accepts legacy acknowledgement and retains the job', () async {
+    final client = DashboardClient(
+      host: 'hermes.local',
+      useHttps: true,
+      manualToken: 'token',
+      httpClientOverride: MockClient((request) async =>
+          http.Response(jsonEncode({'ok': true, 'message': 'started'}), 200)),
+    );
+    addTearDown(client.close);
+    final job = CronJob.fromJson({'id': 'job-1', 'name': 'Original', 'profile': 'default'});
+    final result = await CronRepository(client).trigger(job);
+    expect(result.id, 'job-1');
+    expect(result.name, 'Original');
+  });
+
+  test('trigger preserves direct job response', () async {
+    final client = DashboardClient(
+      host: 'hermes.local',
+      useHttps: true,
+      manualToken: 'token',
+      httpClientOverride: MockClient((request) async => http.Response(
+        jsonEncode({'id': 'job-1', 'name': 'Updated', 'profile': 'default'}), 200)),
+    );
+    addTearDown(client.close);
+    final job = CronJob.fromJson({'id': 'job-1', 'name': 'Original', 'profile': 'default'});
+    final result = await CronRepository(client).trigger(job);
+    expect(result.id, 'job-1');
+    expect(result.name, 'Updated');
+  });
+
   test('bot routine create and rename retain owning profile and canonical delivery', () async {
     final requests = <http.Request>[];
     final client = DashboardClient(host: 'hermes.local', useHttps: true, manualToken: 'token', httpClientOverride: MockClient((request) async {
