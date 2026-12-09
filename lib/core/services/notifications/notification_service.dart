@@ -18,11 +18,16 @@ import '../../utils/markdown_clipboard.dart';
 import '../../widgets/bot_face_identity.dart';
 import '../bot_mention_roster.dart';
 import '../bot_roster_store.dart' show BotRosterRegistry, agentNameFor;
+import 'background_listener.dart' show BackgroundWatch;
 import 'bot_face_bitmap.dart';
 import 'bot_notification_presenter.dart';
 import 'chat_notification_read_sync.dart';
 import 'rich_notifications.dart';
 import '../new_session_launch_coordinator.dart';
+import '../shared_gateway_pool.dart';
+import '../connection_manager.dart';
+import '../tui_gateway_client.dart';
+import 'notification_action_drain.dart' show loadConnectionsForActions;
 import '../sftp_downloads.dart' show sftpSafeFileName;
 import 'cron_notice_policy.dart';
 import 'notification_delivery_coordinator.dart';
@@ -78,6 +83,9 @@ class NotificationOpen {
   final NotificationChatSurface surface;
   final String? roomId;
 
+  /// Whether opening this session also marks an inbox item read.
+  final bool inboxItem;
+
   /// Tarjeta Kanban exacta que debe abrirse al tocar el aviso.
   final String? taskId;
 
@@ -107,6 +115,7 @@ class NotificationOpen {
     this.profile,
     this.surface = NotificationChatSurface.normal,
     this.roomId,
+    this.inboxItem = false,
     this.runId,
     this.jobId,
     this.requestId,
@@ -135,6 +144,7 @@ class NotificationOpen {
     if (profile != null && profile!.isNotEmpty) 'profile': profile,
     'surface': surface.name,
     if (roomId != null && roomId!.isNotEmpty) 'room': roomId,
+    if (inboxItem && sessionId.isNotEmpty) 'inbox': true,
     if (downloadUri != null && downloadUri!.isNotEmpty) ...{
       'dl': downloadUri,
       'dln': downloadName ?? '',
@@ -221,6 +231,10 @@ class NotificationOpen {
         profile: profile?.isNotEmpty == true ? profile : null,
         surface: NotificationChatSurface.fromWire(m['surface']),
         roomId: roomId?.isNotEmpty == true ? roomId : null,
+        inboxItem: m['inbox'] == true && sid.isNotEmpty &&
+            primaryDestinations == 1 && runId.isEmpty &&
+            taskId.isEmpty && jobId.isEmpty && requestId.isEmpty &&
+            download.isEmpty,
         runId: runId.isNotEmpty ? runId : null,
         jobId: jobId.isNotEmpty ? jobId : null,
         requestId: requestId.isNotEmpty ? requestId : null,
@@ -451,6 +465,9 @@ abstract interface class RunNotificationFacade {
 class NotificationService
     implements RunNotificationFacade, NotificationDeliveryPresenter {
   final SharedPreferences _prefs;
+  final TuiGatewayClient Function(SavedConnection)? inboxGatewayFactory;
+  @visibleForTesting
+  Future<void>? inboxReadForTesting;
   late final NotificationDeliveryCoordinator _delivery;
   late final NotificationMuteStore muteStore;
   final Map<String, _DurableDisplay> _pendingDisplays =
@@ -1009,7 +1026,7 @@ class NotificationService
       ? null
       : agentNameFor(BotRosterRegistry.shared.peek(connId), profile);
 
-  NotificationService(this._prefs, {NotificationDeliveryStore? deliveryStore}) {
+  NotificationService(this._prefs, {NotificationDeliveryStore? deliveryStore, this.inboxGatewayFactory}) {
     _automationNotificationsOptedIn =
         _prefs.getBool(backgroundListenPreferenceKey) ?? false;
     _delivery = NotificationDeliveryCoordinator(
@@ -1662,6 +1679,38 @@ class NotificationService
       try {
         final outcome = await handler(open);
         if (outcome == NavigationDeliveryOutcome.delivered) {
+          if (open.inboxItem) {
+            final task = () async {
+              try {
+                final profile = open.profile ?? 'default';
+                final token = await BackgroundWatch.claimInboxRead(
+                  connId: open.connId, profile: profile, sessionId: open.sessionId,
+                  enqueue: true,
+                );
+                if (token == null) return;
+                await BackgroundWatch.performInboxRead(
+                  connId: open.connId, profile: profile, sessionId: open.sessionId,
+                  token: token,
+                  read: () async {
+                    await _prefs.reload();
+                    final connections = await loadConnectionsForActions(_prefs);
+                    final connection = connections.where((c) => c.id == open.connId).firstOrNull;
+                    if (connection == null) throw StateError('Connection unavailable');
+                    final lease = SharedGatewayPool.instance.acquire(connection, factory: inboxGatewayFactory);
+                    try {
+                      await lease.client.readInbox(open.sessionId, profile: profile);
+                    } finally {
+                      lease.release();
+                    }
+                  },
+                );
+              } catch (error) {
+                _log('inbox read queue failed: ${error.runtimeType}');
+              }
+            }();
+            inboxReadForTesting = task;
+            unawaited(task);
+          }
           completePendingOpen(open);
           _log('tap entregado a la navegación');
           return outcome;
@@ -2402,6 +2451,7 @@ class NotificationService
     required String jobId,
     String? profile,
     String? preview,
+    bool neutralStatus = false,
   }) {
     final job = compactSessionLabel(title);
     final id = jobId.trim().isEmpty ? null : jobId.trim();
@@ -2409,7 +2459,9 @@ class NotificationService
     // The state, then what the run said first (never the job's name again).
     final said = plainNotificationText(preview, max: 300);
     final line = [
-      t.message(ok ? 'routineStatusCompleted' : 'routineStatusFailed'),
+      neutralStatus && ok
+          ? t.cronHead(true)
+          : t.message(ok ? 'routineStatusCompleted' : 'routineStatusFailed'),
       if (said.isNotEmpty && said != job) said,
     ].join(' · ');
     return ok

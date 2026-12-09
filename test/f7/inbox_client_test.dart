@@ -44,7 +44,7 @@ void main() {
         expect(items.single.deliveredAt, DateTime.utc(2025));
         await client.readInbox('s', profile: 'work');
         expect(requests.map((frame) => frame['method']), ['inbox.list', 'inbox.read']);
-        expect(requests.first['params'], {'profile': 'work'});
+        expect(requests.first['params'], {'profile': 'work', 'limit': 200});
         expect(requests.last['params'], {'profile': 'work', 'session_id': 's', 'read': true});
       } else {
         expect(items, isNull);

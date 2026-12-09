@@ -8,7 +8,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/models/inbox_item.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
+import 'package:hermes_android/core/services/tui_gateway_client.dart';
 import 'package:hermes_android/core/services/notifications/background_listener.dart';
 import 'package:hermes_android/core/services/notifications/notification_delivery_store.dart';
 import 'package:hermes_android/core/services/notifications/notification_service.dart';
@@ -24,6 +26,12 @@ SavedConnection _connection() => SavedConnection(
   apiKey: 'k',
   dashboardUrl: 'http://192.168.1.40:9119',
 );
+
+class _LegacyGateway extends TuiGatewayClient {
+  _LegacyGateway(super.connection);
+  @override
+  Future<List<InboxItem>?> listInbox({String? profile}) async => null;
+}
 
 class _FakeDashboard extends DashboardClient {
   _FakeDashboard() : super(host: '127.0.0.1', port: 1, manualToken: 'x');
@@ -146,7 +154,10 @@ void main() {
       )..appInForeground = false;
       await notif.init();
       dashboard = _FakeDashboard();
+      final gateway = _LegacyGateway(_connection());
+      addTearDown(gateway.close);
       discovery = BackgroundAutomationDiscovery(
+        keptGateway: (_) => gateway,
         dashboardClients: BackgroundDashboardClientCache(
           create: (_) => dashboard,
         ),

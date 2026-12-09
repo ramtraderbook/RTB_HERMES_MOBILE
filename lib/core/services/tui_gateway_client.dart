@@ -4926,7 +4926,10 @@ class TuiGatewayClient
       final result = await _requestOptionalCapability(
         DesktopGatewayCapability.inbox,
         'inbox.list',
-        {if (profile != null && profile.trim().isNotEmpty) 'profile': profile.trim()},
+        {
+          if (profile != null && profile.trim().isNotEmpty) 'profile': profile.trim(),
+          'limit': 200,
+        },
         timeout: listReadTimeout,
       );
       final items = result['items'];
