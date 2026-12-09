@@ -66,13 +66,15 @@ class SystemColorPrefs extends ChangeNotifier {
       divider: scheme.outlineVariant,
       secondary: scheme.secondary,
     ).withReadableInk();
-    final dynamicTheme = AppTheme.fromPreset(HermesThemePreset(
-      id: 'system', name: 'system', tagline: '', brightness: theme.brightness,
-      colors: colors, secondary: scheme.secondary,
-      fontFamily: theme.textTheme.bodyMedium?.fontFamily ?? 'Inter',
-      uppercaseTitles: original.uppercaseTitles,
-    ));
-    return dynamicTheme.copyWith(colorScheme: scheme);
+    return theme.copyWith(
+      colorScheme: scheme,
+      scaffoldBackgroundColor: colors.background,
+      extensions: [
+        for (final extension in theme.extensions.values)
+          if (extension is! HermesThemeColors) extension,
+        colors,
+      ],
+    );
   }
 
   @override

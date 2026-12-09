@@ -334,6 +334,7 @@ class SessionModelSheetBody extends StatefulWidget {
 class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
     with SingleTickerProviderStateMixin {
   final _search = TextEditingController();
+  final _searchFocus = FocusNode();
   final _searchFieldKey = GlobalKey();
   final _selectedPillKey = GlobalKey();
   final _providerRow = ScrollController();
@@ -364,6 +365,13 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
   void initState() {
     super.initState();
     _lastThinking = _above(widget.reasoning);
+    _searchFocus.addListener(_searchFocusChanged);
+  }
+
+  void _searchFocusChanged() {
+    if (_searchFocus.hasFocus && !_searching) {
+      setState(() => _searching = true);
+    }
   }
 
   @override
@@ -375,6 +383,8 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
   @override
   void dispose() {
     _page.dispose();
+    _searchFocus.removeListener(_searchFocusChanged);
+    _searchFocus.dispose();
     _search.dispose();
     _providerRow.dispose();
     _modelList.dispose();
@@ -479,13 +489,19 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
   ];
 
   void _toggleSearch() {
+    final closing = _searching;
     setState(() {
-      _searching = !_searching;
-      if (!_searching) {
+      _searching = !closing;
+      if (closing) {
         _query = '';
         _search.clear();
       }
     });
+    if (closing) {
+      _searchFocus.unfocus();
+    } else {
+      _searchFocus.requestFocus();
+    }
   }
 
   void _openProviderPill(ModelProvider provider) {
@@ -1001,6 +1017,7 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
         _SearchField(
           key: _searchFieldKey,
           controller: _search,
+          focusNode: _searchFocus,
           hint: strings.mdlPillSearchHint,
           autofocus: false,
           onChanged: (value) => setState(() => _query = value),
@@ -1018,6 +1035,7 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
         _SearchField(
           key: _searchFieldKey,
           controller: _search,
+          focusNode: _searchFocus,
           hint: strings.mdlPillSearchHint,
           onChanged: (value) => setState(() => _query = value),
         ),
@@ -1454,6 +1472,7 @@ class _SearchButton extends StatelessWidget {
 class _SearchField extends StatelessWidget {
   const _SearchField({
     required this.controller,
+    required this.focusNode,
     required this.hint,
     required this.onChanged,
     this.autofocus = true,
@@ -1461,6 +1480,7 @@ class _SearchField extends StatelessWidget {
   });
 
   final TextEditingController controller;
+  final FocusNode focusNode;
   final String hint;
   final ValueChanged<String> onChanged;
   final bool autofocus;
@@ -1479,6 +1499,7 @@ class _SearchField extends StatelessWidget {
           child: TextField(
             key: const ValueKey('chat-model-search'),
             controller: controller,
+            focusNode: focusNode,
             autofocus: autofocus,
             textInputAction: TextInputAction.search,
             onChanged: onChanged,

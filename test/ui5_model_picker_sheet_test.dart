@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/design/hicons.dart';
 import 'package:hermes_android/core/models/model_provider.dart';
 import 'package:hermes_android/core/widgets/session_model_sheet.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
@@ -53,9 +54,24 @@ void main() {
     final field = find.byKey(const ValueKey('chat-model-search'));
     expect(field, findsOneWidget);
     expect(tester.widget<TextField>(field).autofocus, isFalse);
+    final toggle = find.byKey(const ValueKey('model-search-toggle'));
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.testTextInput.isVisible, isTrue);
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isTrue);
+    expect(find.descendant(of: toggle, matching: find.byIcon(HIcons.close_rounded)), findsOneWidget);
     await tester.enterText(field, 'g');
     await tester.pump();
     expect(find.byKey(const ValueKey('model-card-provider-g')), findsOneWidget);
     expect(find.byKey(const ValueKey('model-card-provider-a')), findsNothing);
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+    expect(tester.testTextInput.isVisible, isFalse);
+    expect(tester.widget<EditableText>(find.byType(EditableText)).focusNode.hasFocus, isFalse);
+    await tester.tap(field);
+    await tester.enterText(field, 'g');
+    await tester.pump();
+    expect(find.descendant(of: toggle, matching: find.byIcon(HIcons.close_rounded)), findsOneWidget);
   });
 }

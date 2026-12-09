@@ -29,6 +29,19 @@ void main() {
     expect(theme.hermes.accent, palette.primary);
   });
 
+  test('dynamic colors preserve Amber typography and component geometry', () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = SystemColorPrefs(await SharedPreferences.getInstance(), palette: palette);
+    await prefs.setEnabled(true);
+    final amber = AppTheme.fromPreset(AppTheme.presets.firstWhere((p) => p.id == 'amber'));
+    final result = prefs.apply(amber);
+    expect(result.hermes.accent, palette.primary);
+    expect(result.textTheme.headlineSmall!.fontWeight, FontWeight.w700);
+    expect(result.textTheme.headlineSmall!.letterSpacing, 0.5);
+    expect(result.cardTheme.shape, amber.cardTheme.shape);
+    expect(result.hermesComponents.profile, amber.hermesComponents.profile);
+  });
+
   testWidgets('unsupported option is disabled and explains why', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = SystemColorPrefs(await SharedPreferences.getInstance());
