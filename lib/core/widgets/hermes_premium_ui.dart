@@ -2034,7 +2034,9 @@ class _HermesTactileActionState extends State<HermesTactileAction> {
       child: Center(
         child: AnimatedSlide(
           duration: duration,
-          offset: _pressed && enabled ? const Offset(0, 0.04) : Offset.zero,
+          offset: _pressed && enabled && !reduceMotion
+              ? const Offset(0, 0.04)
+              : Offset.zero,
           child: ExcludeSemantics(
             child: Icon(widget.icon, size: widget.iconSize, color: foreground),
           ),
@@ -2062,7 +2064,9 @@ class _HermesTactileActionState extends State<HermesTactileAction> {
               onLongPress: enabled ? widget.onLongPress : null,
               child: Center(
                 child: AnimatedScale(
-                  scale: _pressed && enabled ? HermesGel.pressScale : 1,
+                  scale: _pressed && enabled && !reduceMotion
+                      ? HermesGel.pressScale
+                      : 1,
                   duration: duration,
                   curve: Curves.easeOutCubic,
                   child: AnimatedContainer(

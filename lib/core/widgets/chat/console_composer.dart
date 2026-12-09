@@ -420,11 +420,11 @@ class ConsoleComposer extends StatelessWidget {
     );
   }
 
-  Widget _primaryAction() {
+  Widget _primaryAction(bool motionDisabled) {
     final voice = showBotModeToggle ? voiceModeAction : null;
     return AnimatedSwitcher(
       key: const ValueKey('composer-primary-action-switcher'),
-      duration: reduceMotion
+      duration: motionDisabled
           ? Duration.zero
           : const Duration(milliseconds: 220),
       // The fade's layer is as large as its box: the glow room keeps the
@@ -474,7 +474,8 @@ class ConsoleComposer extends StatelessWidget {
     final voiceTakesPrimarySlot = voiceControls?.takesPrimarySlot ?? false;
     final voiceDock = showBotModeToggle ? this.voiceDock : null;
     final dockShown = voiceDock != null && voiceDockShown;
-    final swap = reduceMotion ? Duration.zero : voiceDockSwap;
+    final motionDisabled = reduceMotion || MediaQuery.disableAnimationsOf(context);
+    final swap = motionDisabled ? Duration.zero : voiceDockSwap;
     // La lectura del teclado/orientación vive en un builder propio: así
     // solo este subárbol se reconstruye con cada frame de la animación del
     // teclado, en vez de suscribir al host (y con él el transcript) a
@@ -723,7 +724,7 @@ class ConsoleComposer extends StatelessWidget {
                                           SizedBox.square(
                                             dimension: 48,
                                             child: Center(
-                                              child: _primaryAction(),
+                                              child: _primaryAction(motionDisabled),
                                             ),
                                           ),
                                         ],
@@ -736,7 +737,7 @@ class ConsoleComposer extends StatelessWidget {
                                 ListenableBuilder(
                                   listenable: focusNode,
                                   builder: (context, _) => AnimatedSize(
-                                    duration: reduceMotion
+                                    duration: motionDisabled
                                         ? HermesMotion.instant
                                         : HermesMotion.base,
                                     curve: Curves.easeOutCubic,
@@ -768,7 +769,7 @@ class ConsoleComposer extends StatelessWidget {
                                                 SizedBox.square(
                                                   dimension: 48,
                                                   child: Center(
-                                                    child: _primaryAction(),
+                                                    child: _primaryAction(motionDisabled),
                                                   ),
                                                 ),
                                             ],
@@ -798,8 +799,12 @@ class ConsoleComposer extends StatelessWidget {
                                               ),
                                             ),
                                           )
-                                        : const SizedBox(
-                                            width: double.infinity,
+                                        : IgnorePointer(
+                                            ignoring: locked,
+                                            child: ExcludeSemantics(
+                                              excluding: locked,
+                                              child: footer,
+                                            ),
                                           ),
                                   ),
                                 ),
@@ -834,6 +839,14 @@ class ConsoleComposer extends StatelessWidget {
                                 child: contextMeter!,
                               ),
                             child!,
+                            if (footer != null && !footerInside)
+                              IgnorePointer(
+                                ignoring: locked,
+                                child: ExcludeSemantics(
+                                  excluding: locked,
+                                  child: footer,
+                                ),
+                              ),
                           ],
                         ),
                       );
@@ -867,11 +880,6 @@ class ConsoleComposer extends StatelessWidget {
                     },
                   ),
                 ),
-                if (footer != null && !footerInside)
-                  IgnorePointer(
-                    ignoring: locked,
-                    child: ExcludeSemantics(excluding: locked, child: footer),
-                  ),
               ],
             ),
           ),
