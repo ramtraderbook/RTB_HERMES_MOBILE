@@ -90,9 +90,10 @@ class _SshCredentialsScreenState extends State<SshCredentialsScreen> {
   Future<void> _importKeyFile() async {
     final s = Strings.of(context);
     final picked = await FilePicker.pickFile();
-    if (picked == null) return;
+    if (picked == null || !mounted) return;
     try {
       final bytes = await picked.readAsBytes();
+      if (!mounted) return;
       final text = utf8.decode(bytes);
       setState(() => _keyCtrl.text = text.trim());
     } catch (e) {
