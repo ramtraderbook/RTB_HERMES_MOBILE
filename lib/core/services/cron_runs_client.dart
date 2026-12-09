@@ -71,7 +71,17 @@ class CronRunsClient {
         }
       }
       if (matches.length != 1) return null;
-      final preview = matches.single['preview'];
+      // A metadata row in the same second may be another completed attempt,
+      // not a companion for this output. A timestamp cannot prove ownership.
+      final output = matches.single;
+      final second = (output['ended_at'] as num).floor();
+      if (rows.whereType<Map>().any((row) =>
+          !identical(row, output) &&
+          row['ended_at'] is num &&
+          (row['ended_at'] as num).floor() == second)) {
+        return null;
+      }
+      final preview = output['preview'];
       return preview is String && preview.trim().isNotEmpty ? preview : null;
     } catch (_) {
       return null;
