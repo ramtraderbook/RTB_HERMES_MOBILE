@@ -18,9 +18,13 @@ void main() {
     for (final entry in [(75, 0), (76, 1), (90, 1), (91, 2)]) {
       metrics.value = SessionContextMetrics(percent: entry.$1);
       await tester.pump();
-      final progress = tester.widget<LinearProgressIndicator>(find.byType(LinearProgressIndicator));
-      final colors = Theme.of(tester.element(find.byType(LinearProgressIndicator))).hermes;
-      expect(progress.color, [colors.accentText, colors.warning, colors.error][entry.$2]);
+      expect(find.byType(LinearProgressIndicator), findsNothing);
+      final fill = find.byKey(const ValueKey('composer-context-meter-fill'));
+      final fraction = tester.widget<FractionallySizedBox>(fill);
+      final box = tester.widget<ColoredBox>(find.descendant(of: fill, matching: find.byType(ColoredBox)));
+      final colors = Theme.of(tester.element(fill)).hermes;
+      expect(fraction.widthFactor, entry.$1 / 100);
+      expect(box.color, [colors.accentText, colors.warning, colors.error][entry.$2]);
       expect(find.text('${entry.$1}%'), findsOneWidget);
     }
     final semantics = tester.getSemantics(find.byType(SessionContextMeter));

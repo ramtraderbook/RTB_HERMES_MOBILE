@@ -352,10 +352,17 @@ class SessionContextMeter extends StatelessWidget {
             child: Center(child: SizedBox(height: 28, child: Stack(fit: StackFit.expand, children: [
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
-                child: LinearProgressIndicator(
-                  value: (percent ?? 0) / 100,
-                  color: color,
-                  backgroundColor: colors.surfaceVariant,
+                child: ColoredBox(
+                  color: colors.surfaceVariant,
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: FractionallySizedBox(
+                      key: const ValueKey('composer-context-meter-fill'),
+                      widthFactor: ((percent ?? 0) / 100).clamp(0.0, 1.0),
+                      heightFactor: 1,
+                      child: ColoredBox(color: color),
+                    ),
+                  ),
                 ),
               ),
               Padding(
