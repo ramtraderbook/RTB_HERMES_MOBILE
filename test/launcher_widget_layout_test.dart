@@ -69,7 +69,7 @@ class _Values {
 
   /// An `android:` attribute of a layout element, its own or its style's.
   String? attr(XmlElement el, String name) {
-    final own = el.getAttribute(name, namespace: _android);
+    final own = el.getAttribute(name, namespaceUri: _android);
     if (own != null) return own;
     final style = el.getAttribute('style');
     if (style == null || !style.startsWith('@style/')) return null;
@@ -77,7 +77,7 @@ class _Values {
   }
 }
 
-String _id(XmlElement el) => (el.getAttribute('id', namespace: _android) ?? '')
+String _id(XmlElement el) => (el.getAttribute('id', namespaceUri: _android) ?? '')
     .replaceFirst('@+id/', '')
     .replaceFirst('@android:id/', '');
 
@@ -544,12 +544,12 @@ void main() {
     () {
       for (final name in ['plus', 'mic', 'cam', 'clock', 'lock', 'ring']) {
         final root = _xml('$_res/drawable/lw_ic_$name.xml');
-        expect(root.getAttribute('viewportWidth', namespace: _android), '24');
-        expect(root.getAttribute('viewportHeight', namespace: _android), '24');
+        expect(root.getAttribute('viewportWidth', namespaceUri: _android), '24');
+        expect(root.getAttribute('viewportHeight', namespaceUri: _android), '24');
         final centre = _pathCentre(
           root.descendantElements
               .where((e) => e.name.local == 'path')
-              .map((e) => e.getAttribute('pathData', namespace: _android)!),
+              .map((e) => e.getAttribute('pathData', namespaceUri: _android)!),
         );
         expect(centre.x, closeTo(12, 0.3), reason: name);
         expect(centre.y, closeTo(12, 0.3), reason: name);

@@ -18,37 +18,37 @@ dependencies:
 
   # UI
   cupertino_icons: ^1.0.8
-  flutter_markdown: ^0.7.6
-  markdown: ^7.3.0
+  flutter_markdown: ^0.7.7+1
+  markdown: ^7.3.1
 
   # Animación / fluidez estilo Telegram-ChatGPT (spec 041). Dart puro: sin
   # permisos, telemetría ni destinos de red — no tocan la política de privacidad.
-  flutter_animate: ^4.5.0
+  flutter_animate: ^4.5.2
   flutter_staggered_animations: ^1.1.1
 
   # Navigation
   go_router: ^14.0.0
 
   # Wall clock the holdoff windows read (package:clock: the tests drive it).
-  clock: ^1.1.1
+  clock: ^1.1.3
 
   # Network
-  http: ^1.2.0
-  web_socket_channel: ^3.0.0
+  http: ^1.6.0
+  web_socket_channel: ^3.0.3
 
   # Local storage
-  shared_preferences: ^2.3.0
+  shared_preferences: ^2.5.6
   # Puente de estado no sensible entre Flutter y el widget Android Glance.
   # No mantiene workers ni conexiones; la app solicita updates explícitos.
   home_widget: ^0.9.3
-  path_provider: ^2.1.5
+  path_provider: ^2.1.6
 
   # Data models
-  json_annotation: ^4.9.0
-  uuid: ^4.5.1
+  json_annotation: ^4.12.0
+  uuid: ^4.7.0
 
   # Misc
-  url_launcher: ^6.3.0
+  url_launcher: ^6.3.3
   package_info_plus: ^10.2.2
   app_links: ^6.3.0 # deep link hermes://pair (abrir la app ya rellena)
   share_plus: ^13.3.1 # compartir imágenes generadas (spec 030)
@@ -57,34 +57,34 @@ dependencies:
   # Markdown syntax highlighting
   highlight: ^0.7.0
   flutter_secure_storage: ^11.2.0
-  image_picker: ^1.2.2
+  image_picker: ^1.2.4
   # Configura explícitamente el Photo Picker múltiple nativo en Android 13+.
   # Ya era dependencia transitiva de image_picker; declararla permite usar su
   # API pública sin depender accidentalmente de una dependencia indirecta.
-  image_picker_android: ^0.8.13+19
-  image_picker_platform_interface: ^2.11.1
+  image_picker_android: ^0.8.13+25
+  image_picker_platform_interface: ^2.11.2
   file_picker: ^13.6.0
 
   # App lock (biometric/PIN)
   local_auth: ^3.0.2
-  crypto: ^3.0.6
+  crypto: ^3.0.8
   # ChaCha20-Poly1305 of the cold-start tail files (cold_start_tail_cipher).
   # Already resolved through dartssh2: pinned to the version the lock holds.
   pointycastle: 4.0.0
 
   # Voz: dictado (STT del sistema), lectura (TTS on-device) y audio (ElevenLabs)
-  speech_to_text: ^7.0.0
-  flutter_tts: ^4.2.0
-  audioplayers: ^6.1.0
+  speech_to_text: ^7.5.0
+  flutter_tts: ^4.2.5
+  audioplayers: ^6.8.1
   # Whisper on-device (STT privado): grabación + whisper.cpp
   record: ^6.0.0
-  whisper_ggml_plus: ^1.0.0
+  whisper_ggml_plus: ^1.5.2
   # Voz neuronal on-device (TTS privado): sherpa-onnx + modelos Piper/VITS de HF
   sherpa_onnx: ^1.13.2
   # Emparejado por QR: ZXing open source (sin ML Kit ni servicios de Google).
-  qr_code_scanner_plus: ^2.2.0
+  qr_code_scanner_plus: ^2.5.0
   # Descompresión del modelo Piper (.tar.bz2): bzip2 + tar
-  archive: ^4.0.0
+  archive: ^4.7.1
 
   # Notificaciones locales (sin Google/FCM): eventos del agente
   flutter_local_notifications: ^18.0.1
@@ -93,8 +93,8 @@ dependencies:
   # SSH: cliente puro Dart (terminal PTY + SFTP) y emulador de terminal
   dartssh2: ^4.3.0
   xterm: ^4.0.0
-  sqflite: ^2.4.3
-  video_player: ^2.14.0
+  sqflite: ^2.4.6
+  video_player: ^2.14.1
   # Visor interno de artefactos HTML/SVG (spec 1215): WebView del sistema
   # Android, sin motor empaquetado. BSD-3-Clause (Flutter Authors). La
   # implementación Android se declara para fijar ajustes de seguridad
@@ -104,15 +104,15 @@ dependencies:
   # GPT-Live (experimental voice, opt-in): full-duplex WebRTC against the voice
   # model. MIT (flutter-webrtc.org). Only imported by the adapter
   # lib/core/services/voice/live/flutter_webrtc_transport.dart.
-  flutter_webrtc: ^1.6.2+hotfix.3
+  flutter_webrtc: ^1.7.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
-  build_runner: ^2.4.14
-  json_serializable: ^6.9.4
-  sqflite_common_ffi: ^2.4.2+1
+  build_runner: ^2.17.1
+  json_serializable: ^6.15.2
+  sqflite_common_ffi: ^2.4.7
   # Plataforma falsa de WebView para los tests del visor (no se empaqueta).
   webview_flutter_platform_interface: ^2.15.1
   # Lanzador falso para comprobar la apertura externa de enlaces del visor.
