@@ -31,6 +31,7 @@ class _FakeManager extends SherpaSttModelManager {
 }
 
 void _expectDesktopSpeechCaptureConfig() {
+  expect(kSherpaSttRecordConfig.audioRouteChange, AudioRouteChangeMode.follow);
   expect(kSherpaSttRecordConfig.encoder, AudioEncoder.pcm16bits);
   expect(kSherpaSttRecordConfig.sampleRate, 16000);
   expect(kSherpaSttRecordConfig.numChannels, 1);

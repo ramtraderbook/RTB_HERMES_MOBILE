@@ -28,6 +28,7 @@ import 'voice_microphone.dart';
 @visibleForTesting
 const kHermesServerSttRecordConfig = RecordConfig(
   encoder: AudioEncoder.wav,
+  audioRouteChange: AudioRouteChangeMode.follow,
   sampleRate: 16000,
   numChannels: 1,
   echoCancel: true,
@@ -44,6 +45,7 @@ const kHermesServerSttRecordConfig = RecordConfig(
 @visibleForTesting
 const kHermesServerLiveSttRecordConfig = RecordConfig(
   encoder: AudioEncoder.pcm16bits,
+  audioRouteChange: AudioRouteChangeMode.follow,
   sampleRate: 16000,
   numChannels: 1,
   echoCancel: true,

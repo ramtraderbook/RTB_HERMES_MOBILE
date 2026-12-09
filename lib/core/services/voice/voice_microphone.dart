@@ -33,7 +33,13 @@ const String _kBuiltInMicrophoneType = '(built-in microphone';
 /// The Hermes server capture asks for it when the setting is «phone».
 InputDevice? builtInMicrophoneOf(List<InputDevice> devices) {
   for (final device in devices) {
-    if (device.label.contains(_kBuiltInMicrophoneType)) return device;
+    if (device.type == InputDeviceType.builtIn) return device;
+  }
+  for (final device in devices) {
+    if (device.type == InputDeviceType.unknown &&
+        device.label.contains(_kBuiltInMicrophoneType)) {
+      return device;
+    }
   }
   return null;
 }
@@ -66,6 +72,7 @@ RecordConfig recordConfigForMicrophone(
     ),
     iosConfig: base.iosConfig,
     audioInterruption: base.audioInterruption,
+    audioRouteChange: base.audioRouteChange,
     streamBufferSize: base.streamBufferSize,
   );
 }

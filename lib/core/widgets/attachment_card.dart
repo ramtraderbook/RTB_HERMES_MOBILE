@@ -2866,11 +2866,17 @@ Future<void> saveMediaToGallery(
 }) async {
   final s = Strings.of(context);
   final messenger = HermesNotice.of(context);
+  Directory? temporary;
   try {
+    temporary = await Directory.systemTemp.createTemp('gallery-save-');
+    final copy = await file.copy(
+      '${temporary.path}${Platform.pathSeparator}${file.uri.pathSegments.last}',
+    );
+    await copy.setLastModified(DateTime.now());
     if (isVideo) {
-      await Gal.putVideo(file.path);
+      await Gal.putVideo(copy.path);
     } else {
-      await Gal.putImage(file.path);
+      await Gal.putImage(copy.path);
     }
     messenger.showSnackBar(
       SnackBar(content: Text(isVideo ? s.genVideoSaved : s.imgSavedToGallery)),
@@ -2879,6 +2885,14 @@ Future<void> saveMediaToGallery(
     messenger.showSnackBar(
       SnackBar(content: Text(isVideo ? s.genVideoSaveFailed : s.imgSaveFailed)),
     );
+  } finally {
+    if (temporary != null) {
+      try {
+        await temporary.delete(recursive: true);
+      } on FileSystemException catch (_) {
+        // Gallery save already completed; cleanup is best effort.
+      }
+    }
   }
 }
 

@@ -810,6 +810,7 @@ abstract class SherpaSttRuntime {
 /// audio antes de entregarlo al worker local.
 @visibleForTesting
 const kSherpaSttRecordConfig = RecordConfig(
+  audioRouteChange: AudioRouteChangeMode.follow,
   encoder: AudioEncoder.pcm16bits,
   sampleRate: 16000,
   numChannels: 1,

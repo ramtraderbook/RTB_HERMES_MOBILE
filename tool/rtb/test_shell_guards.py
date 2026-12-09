@@ -57,6 +57,11 @@ if require_free_kb . 999999999999; then echo HUGE_OK; else echo HUGE_BAD; fi
         self.assertIn("HUGE_BAD", proc.stdout)
         self.assertIn("below 10 GB", proc.stderr)
 
+    def test_installs_and_validates_android_platform_37(self):
+        text = (RTB / "install-toolchain.sh").read_text(encoding="utf-8")
+        self.assertRegex(text, r'"\$SDKM"[^\n]*"platforms/android-37"')
+        self.assertIn('[ -d "$ANDROID_HOME/platforms/android-37" ]', text)
+
     def test_pinned_hashes_match_local_zips(self):
         text = (RTB / "install-toolchain.sh").read_text(encoding="utf-8")
         pins = {}

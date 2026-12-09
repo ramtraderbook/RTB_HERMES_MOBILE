@@ -70,6 +70,19 @@ void main() {
     expect(builtInMicrophoneOf(const [_car]), isNull);
   });
 
+  test('typed built-in microphone takes precedence over legacy labels', () {
+    const typed = InputDevice(id: '8', label: 'Phone', type: InputDeviceType.builtIn);
+    expect(builtInMicrophoneOf(const [_builtIn, _car, typed]), typed);
+    expect(builtInMicrophoneOf(const [_car, _builtIn]), _builtIn);
+  });
+
+  test('capture follows an available replacement input', () {
+    for (final base in [kHermesServerSttRecordConfig, kHermesServerLiveSttRecordConfig]) {
+      expect(base.audioRouteChange, AudioRouteChangeMode.follow);
+      expect(recordConfigForMicrophone(base, VoiceMicrophone.phone).audioRouteChange, AudioRouteChangeMode.follow);
+    }
+  });
+
   test('automatic is the capture as it was', () {
     expect(
       recordConfigForMicrophone(
