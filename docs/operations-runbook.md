@@ -102,6 +102,18 @@ files from the backup, restart and run the health check. Never overwrite the who
 old backup. Retention never deletes a backup that also holds an installer's rollback payload
 (`f6-configs`, `dashboard-service`, `plugin-before-*`).
 
+## Restore drill
+
+Run `python tool/rtb/hermes_backup.py --restore-drill <backup-dir> <empty-target-dir>` to restore
+into a disposable directory. Use `--home <path>` if the live Hermes home differs from the default.
+The target must be empty and must not overlap the live home, the default Hermes home, or the backup.
+The command verifies file sizes and hashes against the captured live-source manifest and runs SQLite
+integrity checks; JSON reports `PASS` (exit 0) or `FAIL` (exit 1). SQLite hashes describe the
+WAL-consistent backup API snapshot, not the raw live database file. The target remains for inspection;
+remove it after the drill using your normal approved cleanup procedure. Older backups without a
+live-source manifest cannot pass this drill. Credentials remain excluded, and the manifest is not a
+signature: protect the backup and manifest from tampering.
+
 ## Rollback of RTB changes
 
 - F6 policy: `python tool/rtb/f6_install_policy.py --rollback <backup dir>` (removes only the F6 keys

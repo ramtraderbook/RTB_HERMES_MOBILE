@@ -48,6 +48,19 @@ def sha(path):
     return h.hexdigest()
 
 
+def copy_source(src, dst):
+    """Hash the exact source bytes streamed into the backup."""
+    digest = hashlib.sha256()
+    size = 0
+    with open(src, "rb") as source, open(dst, "wb") as target:
+        for chunk in iter(lambda: source.read(1 << 20), b""):
+            digest.update(chunk)
+            size += len(chunk)
+            target.write(chunk)
+    shutil.copystat(src, dst)
+    return {"size": size, "sha256": digest.hexdigest()}
+
+
 def is_sqlite(path):
     with open(path, "rb") as f:
         return f.read(16) == b"SQLite format 3\x00"
@@ -153,7 +166,7 @@ def backup(home, dest_root, label, extras=()):
     protect_owner_only(dest_root)
     bdir = dest_root / f"hermes-{label}-{stamp}"
     bdir.mkdir()
-    manifest, excluded, dbs = {}, [], []
+    manifest, live_manifest, excluded, dbs = {}, {}, [], []
     seen = set()
 
     def note(rel):
@@ -177,8 +190,9 @@ def backup(home, dest_root, label, extras=()):
         if is_sqlite(src):
             sqlite_copy(src, dst)
             dbs.append(rel)
+            live_manifest[rel] = {"size": dst.stat().st_size, "sha256": sha(dst), "sqlite": True}
         else:
-            shutil.copy2(src, dst)
+            live_manifest[rel] = copy_source(src, dst)
         manifest[rel] = sha(dst)
     for name, root in extras:
         for src in sorted(root.rglob("*")):
@@ -195,8 +209,9 @@ def backup(home, dest_root, label, extras=()):
             if is_sqlite(src):
                 sqlite_copy(src, dst)
                 dbs.append(rel)
+                live_manifest[rel] = {"size": dst.stat().st_size, "sha256": sha(dst), "sqlite": True}
             else:
-                shutil.copy2(src, dst)
+                live_manifest[rel] = copy_source(src, dst)
             manifest[rel] = sha(dst)
     excluded.sort()
     if not manifest:
@@ -208,6 +223,7 @@ def backup(home, dest_root, label, extras=()):
                                    "rev-parse", "--short", "HEAD"],
                                   capture_output=True, text=True).stdout.strip() or "unknown"
     (bdir / "SHA256SUMS.json").write_text(json.dumps(manifest, indent=1, sort_keys=True), encoding="utf-8")
+    (bdir / "LIVE_SOURCE_MANIFEST.json").write_text(json.dumps(live_manifest, indent=1, sort_keys=True), encoding="utf-8")
     (bdir / "META.json").write_text(json.dumps({
         "hermes_commit": commit, "tool_version": tool_version, "utc": stamp, "label": label, "files": len(manifest),
         "sqlite_databases": len(dbs), "excluded_credential_files": excluded,
@@ -245,6 +261,51 @@ def restore_drill(bdir, manifest, dbs):
             raise RuntimeError("restore drill tree was not removed")
 
 
+def explicit_drill(bdir, target, home):
+    bdir, target, home = bdir.resolve(), target.resolve(), home.resolve()
+    protected = [home, bdir]
+    local = os.environ.get("LOCALAPPDATA")
+    if local:
+        protected.append((Path(local) / "hermes").resolve())
+    if any(target == p or target.is_relative_to(p) or p.is_relative_to(target) for p in protected):
+        raise RuntimeError("target overlaps a protected directory")
+    if target.exists() and (not target.is_dir() or any(target.iterdir())):
+        raise RuntimeError("target must be an empty directory")
+    data = json.loads((bdir / "LIVE_SOURCE_MANIFEST.json").read_text(encoding="utf-8"))
+    sums = json.loads((bdir / "SHA256SUMS.json").read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or not data or not isinstance(sums, dict) or data.keys() != sums.keys():
+        raise RuntimeError("invalid live-source manifest")
+    for rel, entry in data.items():
+        path = Path(rel)
+        if (not isinstance(rel, str) or path.is_absolute() or ".." in path.parts or
+                not path.parts or not isinstance(entry, dict) or
+                not isinstance(entry.get("size"), int) or entry["size"] < 0 or
+                ("sqlite" in entry and entry["sqlite"] is not True) or
+                not isinstance(entry.get("sha256"), str) or
+                not re.fullmatch(r"[0-9a-f]{64}", entry["sha256"]) or
+                not safe_candidate(bdir / path, bdir)):
+            raise RuntimeError("invalid manifest entry")
+    target.mkdir(parents=True, exist_ok=True)
+    bad_hash, bad_db = [], []
+    for rel, entry in data.items():
+        dst = target / rel
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(bdir / rel, dst)
+        if dst.stat().st_size != entry["size"] or sha(dst) != entry["sha256"]:
+            bad_hash.append(rel)
+        if entry.get("sqlite") is True or is_sqlite(dst):
+            try:
+                con = sqlite3.connect(dst.resolve().as_uri() + "?mode=ro", uri=True)
+                try:
+                    if con.execute("PRAGMA integrity_check").fetchall() != [("ok",)]:
+                        bad_db.append(rel)
+                finally:
+                    con.close()
+            except sqlite3.Error:
+                bad_db.append(rel)
+    return bad_hash, bad_db
+
+
 def prune_backups(dest, current, keep):
     old = []
     for path in dest.glob("hermes-*"):
@@ -267,7 +328,7 @@ def prune_backups(dest, current, keep):
         # A backup that also holds an installer's rollback payload (f6-configs,
         # dashboard-service, plugin-before-*, ...) is never pruned: deleting it
         # would make that rollback impossible.
-        own = {"META.json", "SHA256SUMS.json"} | {str(k).replace("\\", "/").split("/")[0] for k in sums}
+        own = {"META.json", "SHA256SUMS.json", "LIVE_SOURCE_MANIFEST.json"} | {str(k).replace("\\", "/").split("/")[0] for k in sums}
         if any(entry.name not in own for entry in path.iterdir()):
             continue
         old.append((stamp, path.name, path))
@@ -281,13 +342,26 @@ def prune_backups(dest, current, keep):
 
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument("label")
+    ap.add_argument("label", nargs="?")
+    ap.add_argument("--restore-drill", nargs=2, metavar=("BACKUP", "EMPTY_TARGET"),
+                    help="restore and verify a backup in a disposable empty directory")
     ap.add_argument("--home", default=os.path.join(os.environ.get("LOCALAPPDATA", ""), "hermes"))
     ap.add_argument("--dest", default=os.path.join(os.path.expanduser("~"), ".rtb-backups"))
     ap.add_argument("--extra", action="append", default=[], metavar="NAME=PATH",
                     help="include an additional data root (repeatable)")
     ap.add_argument("--keep", type=int, default=10, help="number of backups to retain (default: 10)")
     a = ap.parse_args(argv)
+    if a.restore_drill:
+        try:
+            bad_hash, bad_db = explicit_drill(Path(a.restore_drill[0]), Path(a.restore_drill[1]), Path(a.home))
+            status = "FAIL" if bad_hash or bad_db else "PASS"
+            print(json.dumps({"status": status, "hash_mismatch": bad_hash, "integrity_failed": bad_db}))
+            return 1 if status == "FAIL" else 0
+        except (OSError, ValueError, TypeError, RuntimeError, sqlite3.Error) as exc:
+            print(json.dumps({"status": "FAIL", "error": str(exc)}))
+            return 1
+    if not a.label:
+        ap.error("label is required for backup")
     if a.keep < 1:
         ap.error("--keep must be at least 1")
     extras = []

@@ -39,6 +39,51 @@ class BackupTest(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
+    def test_explicit_restore_drill_and_manifest(self):
+        import contextlib
+        import io
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            home, con = make_home(root)
+            try:
+                bdir, _, _, _ = hb.backup(home, root / "bk", "drill")
+                manifest = json.loads((bdir / "LIVE_SOURCE_MANIFEST.json").read_text(encoding="utf-8"))
+                self.assertEqual(manifest["config.yaml"], {"size": (home / "config.yaml").stat().st_size, "sha256": hb.sha(home / "config.yaml")})
+                self.assertEqual(manifest["profiles/p1/state.db"]["sha256"], hb.sha(bdir / "profiles/p1/state.db"))
+                target = root / "restored"
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = hb.main(["--home", str(home), "--restore-drill", str(bdir), str(target)])
+                self.assertEqual(rc, 0)
+                self.assertEqual(json.loads(out.getvalue())["status"], "PASS")
+                self.assertEqual((target / "config.yaml").read_bytes(), (home / "config.yaml").read_bytes())
+                (bdir / "config.yaml").write_text("tampered", encoding="utf-8")
+                out = io.StringIO()
+                with contextlib.redirect_stdout(out):
+                    rc = hb.main(["--home", str(home), "--restore-drill", str(bdir), str(root / "bad")])
+                self.assertEqual(rc, 1)
+                self.assertEqual(json.loads(out.getvalue())["status"], "FAIL")
+                for forbidden in (home, root, home / "new"):
+                    out = io.StringIO()
+                    with contextlib.redirect_stdout(out):
+                        rc = hb.main(["--home", str(home), "--restore-drill", str(bdir), str(forbidden)])
+                    self.assertEqual(rc, 1)
+                    self.assertEqual(json.loads(out.getvalue())["status"], "FAIL")
+                self.assertFalse((home / "new").exists())
+                nonempty = root / "nonempty"
+                nonempty.mkdir()
+                (nonempty / "keep").write_text("unchanged")
+                default_home = root / "local" / "hermes"
+                default_home.mkdir(parents=True)
+                with patch.dict("os.environ", {"LOCALAPPDATA": str(root / "local")}):
+                    for forbidden in (nonempty, default_home, default_home.parent):
+                        with contextlib.redirect_stdout(io.StringIO()):
+                            rc = hb.main(["--home", str(home), "--restore-drill", str(bdir), str(forbidden)])
+                        self.assertEqual(rc, 1)
+                self.assertEqual((nonempty / "keep").read_text(), "unchanged")
+            finally:
+                con.close()
+
     def test_candidate_rejects_symlink_escape(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
