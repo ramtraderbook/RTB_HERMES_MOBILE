@@ -54,5 +54,6 @@ Dashboard of the user's own Hermes Agent:
 - **Security:** Android Keystore through `flutter_secure_storage`; see
   [`SECURITY_POLICY.md`](SECURITY_POLICY.md).
 - **Origin:** started from a fork of
-  [`rusty4444/hermes-android`](https://github.com/rusty4444/hermes-android) (MIT
-  notice preserved in [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)).
+  [`rusty4444/ares`](https://github.com/rusty4444/ares), formerly
+  `rusty4444/hermes-android` (MIT notice preserved in
+  [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md)).

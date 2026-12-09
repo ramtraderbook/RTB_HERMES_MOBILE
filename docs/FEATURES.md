@@ -106,7 +106,8 @@ conversations or pairing codes in a public issue.
 ## License and independence
 
 Original source is licensed [GPL-3.0-only](../LICENSE). Portions derived from
-`rusty4444/hermes-android` keep their MIT notice. Dependencies, models, fonts and
+[`rusty4444/ares`](https://github.com/rusty4444/ares) (formerly
+`rusty4444/hermes-android`) keep their MIT notice. Dependencies, models, fonts and
 artwork keep their own terms: see [NOTICE](../NOTICE),
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) and
 [ASSET_PROVENANCE.md](../ASSET_PROVENANCE.md).
