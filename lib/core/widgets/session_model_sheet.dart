@@ -552,7 +552,7 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
     final base = _freeOnly ? _onlyFree(widget.providers) : widget.providers;
     final names = _names(widget.providers);
     final open = _openProvider(base);
-    final searching = _searching && _query.trim().isNotEmpty;
+    final searching = _query.trim().isNotEmpty;
     final results = searching
         ? searchModelEntries(
             _freeOnly ? base : widget.providers,
@@ -991,8 +991,21 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
   }) {
     // What heads the models: the back button, the magnifier, the provider
     // pills, the search field, and the title of the list.
+    final alwaysSearch = widget.providers.fold<int>(
+      0, (count, provider) => count + provider.models.length,
+    ) > 6;
     final top = <Widget>[
       _pageTwoBar(strings),
+      if (alwaysSearch) ...[
+        const SizedBox(height: HermesSpace.x2),
+        _SearchField(
+          key: _searchFieldKey,
+          controller: _search,
+          hint: strings.mdlPillSearchHint,
+          autofocus: false,
+          onChanged: (value) => setState(() => _query = value),
+        ),
+      ],
       const SizedBox(height: HermesSpace.x2),
       _providerPills(base, open, names),
       if (_connectOffer case final connect?)
@@ -1000,7 +1013,7 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
           key: const ValueKey('model-sheet-connect-account'),
           onTap: connect,
         ),
-      if (_searching) ...[
+      if (_searching && !alwaysSearch) ...[
         const SizedBox(height: HermesSpace.x2),
         _SearchField(
           key: _searchFieldKey,
@@ -1429,12 +1442,14 @@ class _SearchField extends StatelessWidget {
     required this.controller,
     required this.hint,
     required this.onChanged,
+    this.autofocus = true,
     super.key,
   });
 
   final TextEditingController controller;
   final String hint;
   final ValueChanged<String> onChanged;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -1450,7 +1465,7 @@ class _SearchField extends StatelessWidget {
           child: TextField(
             key: const ValueKey('chat-model-search'),
             controller: controller,
-            autofocus: true,
+            autofocus: autofocus,
             textInputAction: TextInputAction.search,
             onChanged: onChanged,
             style: TextStyle(
