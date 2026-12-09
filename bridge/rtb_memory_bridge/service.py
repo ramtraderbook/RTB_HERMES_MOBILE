@@ -119,7 +119,7 @@ class BridgeService:
                 self.outbox.mark_published(entry["idempotency_key"], str(saved.get("id") if isinstance(saved, dict) else saved))
                 published += 1
             except (OSError, ValueError) as exc:
-                self.outbox.mark_failed(entry["idempotency_key"], type(exc).__name__)
+                self.outbox.mark_failed(entry["idempotency_key"], type(exc).__name__, str(exc))
                 failed += 1
         return {"status": "ok", "published": published, "failed": failed}
 
@@ -185,4 +185,5 @@ class BridgeService:
                 pass
         # A bot sees only its own queue; global counts are for the owner.
         return {"store": "available" if available else "unavailable",
-                "outbox": self.outbox.status(principal)}
+                "outbox": self.outbox.status(principal),
+                "failure_history": self.outbox.failure_history(principal)}

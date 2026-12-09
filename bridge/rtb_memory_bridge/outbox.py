@@ -1,5 +1,7 @@
 """Durable operational queue for bridge publications."""
 import json
+import re
+from datetime import datetime, timezone
 from contextlib import contextmanager
 import sqlite3
 import time
@@ -9,6 +11,17 @@ try:
     from .publication_filter import MAX_ITEM_BYTES
 except ImportError:
     from publication_filter import MAX_ITEM_BYTES
+
+
+# Exception messages are untrusted and may contain arbitrary credentials. Only
+# retain a small diagnostic vocabulary; everything else is redacted by default.
+_SAFE_WORDS = frozenset('connection refused reset aborted timed out timeout failed failure request response invalid unavailable unreachable network server error missing bad gateway service temporary temporarily closed broken pipe remote host http https ssl certificate verification operation read write retry exceeded limit not found'.split())
+
+
+def _safe_message(message):
+    message = re.sub(r'(?i)\b(?:https?://|authorization\s*[:=]|(?:token|password|secret|api[_-]?key)\s*[:=])\S*(?:\s+\S+)?', ' [redacted] ', str(message))
+    words = re.findall(r'[A-Za-z]+|[^A-Za-z]+', message)
+    return ''.join(part if part.lower() in _SAFE_WORDS or part.isspace() else '[redacted]' for part in words)[:200]
 
 
 class OutboxFull(Exception):
@@ -38,7 +51,7 @@ class Outbox:
                 id INTEGER PRIMARY KEY, observation_id INTEGER, action TEXT, actor TEXT, note TEXT, time REAL)''')
             db.execute('BEGIN IMMEDIATE')
             columns = {row['name'] for row in db.execute('PRAGMA table_info(outbox)')}
-            for name, kind in [('lease_owner', 'TEXT'), ('lease_until', 'REAL')]:
+            for name, kind in [('lease_owner', 'TEXT'), ('lease_until', 'REAL'), ('failure_history', "TEXT NOT NULL DEFAULT '[]'")]:
                 if name not in columns:
                     db.execute(f'ALTER TABLE outbox ADD COLUMN {name} {kind}')
             db.execute('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT)')
@@ -52,6 +65,7 @@ class Outbox:
         entry.pop('lease_owner', None)
         entry.pop('lease_until', None)
         entry['provenance'] = json.loads(entry['provenance'])
+        entry['failure_history'] = json.loads(entry['failure_history'] or '[]')
         return entry
 
     @contextmanager
@@ -128,14 +142,27 @@ class Outbox:
         with self._connect() as db:
             db.execute("UPDATE outbox SET state = ?, error = ?, lease_owner = NULL, lease_until = NULL WHERE idempotency_key = ? AND state IN ('pending', 'failed')", (state, error, key))
 
-    def mark_failed(self, key, error):
+    def mark_failed(self, key, error, message=''):
         with self._connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            row = db.execute("SELECT attempts FROM outbox WHERE idempotency_key = ? AND state IN ('pending', 'failed')", (key,)).fetchone()
+            row = db.execute("SELECT attempts, failure_history FROM outbox WHERE idempotency_key = ? AND state IN ('pending', 'failed')", (key,)).fetchone()
             if row:
                 attempts = row['attempts'] + 1
                 delay = min(2 ** min(attempts, 12), 3600)
-                db.execute("UPDATE outbox SET state = 'failed', attempts = ?, next_attempt = ?, error = ?, lease_owner = NULL, lease_until = NULL WHERE idempotency_key = ?", (attempts, self.clock() + delay, error, key))
+                now = self.clock()
+                history = json.loads(row['failure_history'] or '[]')
+                history.append({'attempt': attempts, 'time': datetime.fromtimestamp(now, timezone.utc).isoformat(),
+                                'class': error, 'message': _safe_message(message)})
+                db.execute("UPDATE outbox SET state = 'failed', attempts = ?, next_attempt = ?, error = ?, failure_history = ?, lease_owner = NULL, lease_until = NULL WHERE idempotency_key = ?", (attempts, now + delay, error, json.dumps(history[-5:]), key))
+
+    def failure_history(self, profile=None):
+        with self._connect() as db:
+            query = "SELECT idempotency_key, profile, state, failure_history FROM outbox WHERE failure_history != '[]'"
+            params = ()
+            if profile is not None:
+                query += ' AND profile = ?'
+                params = (profile,)
+            return [{**dict(row), 'failure_history': json.loads(row['failure_history'])} for row in db.execute(query + ' ORDER BY rowid', params)]
 
     def status(self, profile=None):
         counts = dict.fromkeys(('pending', 'failed', 'published', 'review', 'blocked'), 0)

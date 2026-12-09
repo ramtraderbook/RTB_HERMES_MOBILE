@@ -32,6 +32,7 @@ def owner_status(service):
     if not _owner(service):
         return _denied()
     result = dict(service.status('owner'))
+    result['failure_history'] = service.outbox.failure_history()
     if result.get('store') == 'unavailable':
         result['message'] = UNAVAILABLE
     return result

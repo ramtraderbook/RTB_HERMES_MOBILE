@@ -108,6 +108,22 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(len(service.search("general", {"query": "resistencia", "domain": "markets"})["results"]), 1)
         self.assertEqual(service.search("general", {"query": "resistencia", "domain": "notes"})["results"], [])
 
+    def test_failure_history_is_visible_after_reconciliation(self):
+        from unittest.mock import patch
+        service, outbox = self.service()
+        args = {'title': 'Oro', 'content': TEXT, 'domain': 'markets'}
+        service.publish('analyst', args, KW)
+        with patch.object(service.client, 'save', side_effect=ValueError('request failed token=sk-' + 'A' * 40)):
+            self.assertEqual(service.deliver_pending()['failed'], 1)
+        entry = outbox.pending(float('inf'))[0]
+        outbox.mark_published(entry['idempotency_key'], 'remote')
+        status = service.status('analyst')
+        history = status['failure_history'][0]
+        self.assertEqual('published', history['state'])
+        self.assertEqual('ValueError', history['failure_history'][0]['class'])
+        self.assertNotIn('sk-' + 'A' * 40, str(status))
+        self.assertEqual([], service.status('writer')['failure_history'])
+
     def test_status_reports_store_and_counts(self):
         service, _ = self.service()
         service.publish("analyst", {"title": "Oro", "content": TEXT, "domain": "markets"}, KW)

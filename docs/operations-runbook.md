@@ -76,6 +76,11 @@ listening: `netstat -ano | grep ":8000 .*LISTEN"`.
   saved once as `orchestration.json.before` in the backup). Until the sync runs, a new bot is not policed.
 - Shared-memory permissions: `%LOCALAPPDATA%\rtb-engram\bridge.json` (profiles, read/write domains,
   publication mode, `owner.dashboard_users`). Restart the gateway and Dashboard after editing it.
+- Diagnose publication failures: inspect the authenticated owner Dashboard bridge status response's
+  `failure_history` list. Each entry identifies the profile, queue key and current state and contains
+  up to five failures with UTC time, attempt, class and sanitized message. History remains after a
+  successful retry; older failures from before this feature are not available. Profile tool status
+  shows only that profile's history.
 - Recover memory: the app's Shared memory screen searches the collective store; native memories stay
   in each profile. A full restore comes from a backup (below).
 - Review tasks: Bots → Teams for logical teams, the Kanban board for task state, Routines → Recent

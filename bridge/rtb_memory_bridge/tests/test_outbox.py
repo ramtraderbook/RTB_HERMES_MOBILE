@@ -21,6 +21,37 @@ class OutboxTests(unittest.TestCase):
         self.assertEqual(entry, self.put())
         self.assertEqual([entry], Outbox(self.path).pending(self.now))
 
+    def test_failure_history_survives_success_and_is_bounded(self):
+        self.put()
+        for attempt in range(7):
+            self.now = 100 + attempt
+            self.box.mark_failed('key', 'ValueError', 'request failed token=sk-' + 'A' * 40)
+        self.box.mark_published('key', 'remote')
+        entry = self.put()
+        self.assertEqual('published', entry['state'])
+        self.assertIsNone(entry['error'])
+        history = entry['failure_history']
+        self.assertEqual([3, 4, 5, 6, 7], [item['attempt'] for item in history])
+        self.assertEqual('1970-01-01T00:01:46+00:00', history[-1]['time'])
+        self.assertEqual('ValueError', history[-1]['class'])
+        self.assertNotIn('sk-' + 'A' * 40, str(history))
+        self.assertLessEqual(len(history[-1]['message']), 200)
+
+    def test_additive_migration_of_previous_schema(self):
+        import sqlite3
+        path = str(Path(self.tmp.name) / 'old.db')
+        from contextlib import closing
+        with closing(sqlite3.connect(path)) as db:
+            db.execute('''CREATE TABLE outbox (idempotency_key TEXT PRIMARY KEY, profile TEXT, domain TEXT,
+                title TEXT, content TEXT, provenance TEXT, state TEXT, attempts INTEGER,
+                next_attempt REAL, remote_id TEXT, error TEXT, lease_owner TEXT, lease_until REAL)''')
+            db.execute("INSERT INTO outbox VALUES ('old', 'profile', 'domain', 'title', 'content', '{}', 'failed', 2, 0, NULL, 'ValueError', NULL, NULL)")
+            db.commit()
+        box = Outbox(path)
+        entry = box.enqueue('old', 'profile', 'domain', 'ignored', 'ignored', {})
+        self.assertEqual(('content', 2, 'ValueError', []), (entry['content'], entry['attempts'], entry['error'], entry['failure_history']))
+        self.assertEqual(entry, Outbox(path).enqueue('old', 'profile', 'domain', 'ignored', 'ignored', {}))
+
     def test_backoff_and_published(self):
         self.put()
         self.box.mark_failed('key', 'error')
