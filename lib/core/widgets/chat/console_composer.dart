@@ -12,6 +12,7 @@ import 'package:flutter/services.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../design/gel_surface.dart' show HermesGlowRoom;
 import '../../design/liquid_glass.dart';
+import '../../design/tokens.dart' show HermesRadius;
 import '../../models/agent_profile.dart' show kMainProfileFallbackName;
 import '../../models/attachment_draft.dart';
 import '../../utils/large_paste.dart';
@@ -573,10 +574,11 @@ class ConsoleComposer extends StatelessWidget {
               children: [
                 ConsoleComposerPaletteOverlay(
                   palette: palette,
-                  child: ListenableBuilder(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => ListenableBuilder(
                     // Focus styling listens to the node itself, so a focus
                     // flip never needs a host (screen) rebuild.
-                    listenable: focusNode,
+                    listenable: Listenable.merge([focusNode, controller]),
                     // The input row is always under the same Stack, so the
                     // dock coming or going never remounts the field.
                     child: Stack(
@@ -823,7 +825,34 @@ class ConsoleComposer extends StatelessWidget {
                       ],
                     ),
                     builder: (context, child) {
+                      var fieldWidth = constraints.maxWidth - 2 -
+                          (compactIme ? 8 : 0) -
+                          (focusNode.hasFocus ? 0 : 2 * kConsoleComposerSurfaceInset);
+                      if (stackedNow()) {
+                        fieldWidth -= 14;
+                      } else {
+                        if (recording || onAttach != null) fieldWidth -= _leadingExtent;
+                        if (dictation != null) fieldWidth -= 48;
+                        if (!recording && !voiceTakesPrimarySlot) fieldWidth -= 50;
+                        if (recording) fieldWidth -= 48;
+                        if (voiceControls != null && !voiceOwnRow) {
+                          fieldWidth -= voiceMaxWidth;
+                        }
+                      }
+                      final textStyle = (Theme.of(context).textTheme.titleMedium ??
+                              const TextStyle())
+                          .copyWith(fontSize: HermesType.text.fontSize);
+                      final painter = TextPainter(
+                        text: TextSpan(text: controller.text, style: textStyle),
+                        textDirection: Directionality.of(context),
+                        textScaler: MediaQuery.textScalerOf(context),
+                      )..layout(maxWidth: math.max(1, fieldWidth - _fieldStartPadding - 4));
+                      final multiline = painter.computeLineMetrics().length > 1;
+                      painter.dispose();
                       final surface = HermesComposerSurface(
+                        radius: attachments.isNotEmpty || multiline
+                            ? HermesRadius.sheet
+                            : HermesRadius.tag,
                         material: material,
                         focused: focusNode.hasFocus,
                         unfocusedHorizontalInset: kConsoleComposerSurfaceInset,
@@ -878,6 +907,7 @@ class ConsoleComposer extends StatelessWidget {
                         ],
                       );
                     },
+                    ),
                   ),
                 ),
               ],

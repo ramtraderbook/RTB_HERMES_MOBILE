@@ -1,10 +1,82 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hermes_android/core/widgets/chat/console_composer.dart';
+import 'package:hermes_android/core/design/gel_surface.dart';
+import 'package:hermes_android/core/design/tokens.dart';
+import 'package:hermes_android/core/theme/app_theme.dart';
+import 'package:hermes_android/core/models/attachment_draft.dart';
 import 'package:hermes_android/core/widgets/hermes_premium_ui.dart';
+import 'package:hermes_android/core/widgets/chat/console_composer.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
+  testWidgets('composer rounds at rest and becomes a rounded rectangle when multiline', (tester) async {
+    final controller = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.hermesRedDark,
+      localizationsDelegates: Strings.localizationsDelegates,
+      supportedLocales: Strings.supportedLocales,
+      home: Scaffold(body: ConsoleComposer(controller: controller, focusNode: focus, onSend: (_, _) {})),
+    ));
+    OutlinedBorder shape() => tester.widget<HermesGelSurface>(find.byKey(const ValueKey('hermes-composer-gel'))).shape;
+    final initial = shape();
+    expect(initial, isA<RoundedRectangleBorder>());
+    expect((initial as RoundedRectangleBorder).borderRadius.resolve(TextDirection.ltr).topLeft.x,
+        greaterThanOrEqualTo(tester.getSize(find.byKey(const ValueKey('hermes-composer-visible-surface'))).height / 2));
+    await tester.enterText(find.byType(TextField), 'one\ntwo\nthree');
+    await tester.pumpAndSettle();
+    final expanded = shape();
+    expect(expanded, isA<RoundedRectangleBorder>());
+    expect((expanded as RoundedRectangleBorder).borderRadius, BorderRadius.circular(HermesRadius.sheet));
+  });
+
+  testWidgets('wrapping and attachments use the expanded radius', (tester) async {
+    final controller = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    Widget host(List<AttachmentDraft> attachments) => MaterialApp(
+      theme: AppTheme.hermesRedDark,
+      localizationsDelegates: Strings.localizationsDelegates,
+      supportedLocales: Strings.supportedLocales,
+      home: Scaffold(body: SizedBox(width: 300, child: ConsoleComposer(
+        controller: controller, focusNode: focus, onSend: (_, _) {}, attachments: attachments,
+      ))),
+    );
+    double radius() => (tester.widget<HermesGelSurface>(find.byKey(const ValueKey('hermes-composer-gel'))).shape as RoundedRectangleBorder).borderRadius.resolve(TextDirection.ltr).topLeft.x;
+    await tester.pumpWidget(host([]));
+    await tester.enterText(find.byType(TextField), List.filled(100, 'word').join(' '));
+    await tester.pumpAndSettle();
+    expect(radius(), HermesRadius.sheet);
+    controller.clear();
+    await tester.pumpWidget(host([const AttachmentDraft(type: AttachmentType.document, name: 'file.txt', mimeType: 'text/plain', sizeBytes: 1, localPath: '')]));
+    await tester.pumpAndSettle();
+    expect(radius(), HermesRadius.sheet);
+  });
+
+  testWidgets('standalone surface retains its original radius', (tester) async {
+    await tester.pumpWidget(MaterialApp(theme: AppTheme.hermesRedDark, home: const Scaffold(body: HermesComposerSurface(child: SizedBox(height: 48)))));
+    final shape = tester.widget<HermesGelSurface>(find.byKey(const ValueKey('hermes-composer-gel'))).shape as RoundedRectangleBorder;
+    expect(shape.borderRadius, BorderRadius.circular(HermesRadius.pane));
+  });
+
+  for (final mode in ConsoleSendMode.values) {
+    testWidgets('$mode has a circular 48 dp target', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        theme: AppTheme.hermesRedDark,
+        localizationsDelegates: Strings.localizationsDelegates,
+        supportedLocales: Strings.supportedLocales,
+        home: Scaffold(body: ConsoleSendButton(mode: mode, onSend: () {}, onStop: () {})),
+      ));
+      final button = find.byType(ConsoleSendButton);
+      final ink = find.descendant(of: button, matching: find.byType(InkWell));
+      expect(tester.widget<InkWell>(ink).customBorder, isA<CircleBorder>());
+      expect(tester.getSize(ink).shortestSide, greaterThanOrEqualTo(48));
+    });
+  }
+
   testWidgets('reduced motion prevents tactile scale and slide while pressed', (tester) async {
     await tester.pumpWidget(MaterialApp(home: MediaQuery(
       data: const MediaQueryData(disableAnimations: true),
@@ -77,4 +149,5 @@ void main() {
     expect(find.byKey(const ValueKey('stop')), findsOneWidget);
     expect(find.byKey(const ValueKey('send')), findsNothing);
   });
+
 }

@@ -1848,6 +1848,7 @@ class HermesComposerSurface extends StatelessWidget {
     this.padding = EdgeInsets.zero,
     this.unfocusedHorizontalInset = 4,
     this.material,
+    this.radius = HermesRadius.pane,
     super.key,
   }) : assert(unfocusedHorizontalInset >= 0);
 
@@ -1860,6 +1861,9 @@ class HermesComposerSurface extends StatelessWidget {
   final bool focused;
   final EdgeInsetsGeometry padding;
   final double unfocusedHorizontalInset;
+
+  /// Corner radius of the fill and every glass finish.
+  final double radius;
 
   /// Shared edge-only finish. The opaque text surface and its geometry stay
   /// unchanged; null leaves Home and other callers on their existing surface.
@@ -1878,7 +1882,7 @@ class HermesComposerSurface extends StatelessWidget {
     final glass = HermesGlassStrip.toneOf(context);
     final piece = HermesGlassStrip.tonedAround(context);
     final shape = RoundedRectangleBorder(
-      borderRadius: BorderRadius.circular(HermesRadius.pane),
+      borderRadius: BorderRadius.circular(radius),
     );
     final body = AnimatedContainer(
       key: const ValueKey('hermes-composer-visible-surface'),
@@ -1888,7 +1892,7 @@ class HermesComposerSurface extends StatelessWidget {
       padding: padding,
       decoration: BoxDecoration(
         color: glass?.veil ?? chrome.opaque,
-        borderRadius: BorderRadius.circular(HermesRadius.pane),
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(
           // Focus still reads: the secondary ink, a hair thicker.
           color: focused
@@ -1924,7 +1928,7 @@ class HermesComposerSurface extends StatelessWidget {
         ? CustomPaint(
             key: const ValueKey('hermes-composer-glass-base'),
             painter: glass == null
-                ? _OpaqueBase(chrome.opaque, HermesRadius.pane)
+                ? _OpaqueBase(chrome.opaque, radius)
                 : null,
             child: finished,
           )

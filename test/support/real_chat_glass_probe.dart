@@ -10,6 +10,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/core/theme/theme_contrast.dart';
+import 'package:hermes_android/core/widgets/hermes_premium_ui.dart';
 
 class _EmptyGaugeClipper extends CustomClipper<Rect> {
   @override
@@ -69,6 +70,17 @@ class RealChatGlassProbe {
 
     visit(tester.renderObject<RenderObject>(finder));
     return found;
+  }
+
+  RRect _composerMask(Rect r) {
+    final surface = tester.widget<HermesComposerSurface>(
+      find.ancestor(of: composer, matching: find.byType(HermesComposerSurface)),
+    );
+    // Resolve clamped radii before the 5 dp inset, so the mask stays inside
+    // the painted outline even when the supplied radius exceeds half-height.
+    return RRect.fromRectAndRadius(r, Radius.circular(surface.radius))
+        .scaleRadii()
+        .deflate(5);
   }
 
   RRect _mask(Rect r, {bool pill = false}) {
@@ -375,7 +387,7 @@ class RealChatGlassProbe {
       ('composer', before['composer']!, 1.1),
       ('capsule', before['capsule']!, 1.05),
     ]) {
-      final mask = _mask(r, pill: piece == 'capsule');
+      final mask = piece == 'composer' ? _composerMask(r) : _mask(r, pill: true);
       final ghost = full.contrastWith(noTranscript, mask);
       final stimulus = bare.contrastWith(bareNoTranscript, mask);
       final contentSpread = noFootInk.percentileChannelSpread(
@@ -445,7 +457,7 @@ class RealChatGlassProbe {
               box.toRect(),
             );
             for (final (x, y) in noFootInk.cells(
-              _mask(before['composer']!),
+              _composerMask(before['composer']!),
               clip: rect,
             )) {
               final bg = noFootInk.at(x, y);
