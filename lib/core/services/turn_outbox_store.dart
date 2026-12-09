@@ -489,7 +489,7 @@ class TurnOutboxStore
   final LocalConversationLifecycle? lifecycle;
 
   TurnOutboxStore({
-    FlutterSecureStorage secureStorage = const FlutterSecureStorage(),
+    FlutterSecureStorage secureStorage = defaultSecureStorage,
     Future<bool> Function(AttachmentDraft)? deletePrivateCopy,
     int Function()? nowMs,
     this.lifecycle,

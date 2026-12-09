@@ -3,7 +3,6 @@ import 'dart:convert';
 import 'dart:ui' show Locale;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../l10n/app_localizations.dart';
@@ -64,7 +63,7 @@ final class LocalTranscriptSnapshot {
 /// quedan conservadas pero fuera del alcance operativo; una copia v3 previa en
 /// SharedPreferences solo se admite como fallback de lectura.
 class LocalTranscriptStore {
-  static const _storage = FlutterSecureStorage();
+  static const _storage = defaultSecureStorage;
   static final _files = SealedLocalFiles(SealedLocalFiles.transcripts);
 
   /// What a file that does not open reads as: a corrupt value (never a

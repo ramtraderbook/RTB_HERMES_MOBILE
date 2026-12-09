@@ -99,7 +99,7 @@ final class SessionExportService {
   final DateTime Function() _clock;
 
   static Future<void> _defaultShare(File file) async {
-    await Share.shareXFiles([XFile(file.path, mimeType: 'application/json')]);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/json')]));
   }
 
   /// Exports [session] under [title] (its display name). [isCancelled] is

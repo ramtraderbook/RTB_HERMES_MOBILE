@@ -290,9 +290,9 @@ Future<bool> keepProfileArchive(File archive) async {
   final kept = File('${directory.path}/${_safeArchiveName(base)}');
   await archive.copy(kept.path);
   if (!await kept.exists() || await kept.length() == 0) return false;
-  await Share.shareXFiles([
+  await SharePlus.instance.share(ShareParams(files: [
     XFile(kept.path, mimeType: 'application/gzip'),
-  ]);
+  ]));
   return true;
 }
 

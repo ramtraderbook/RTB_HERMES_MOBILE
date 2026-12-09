@@ -273,7 +273,7 @@ class _ArtifactViewerScreenState extends State<ArtifactViewerScreen> {
     if (share != null) return share();
     final text = _decode(await _bytes);
     try {
-      await Share.share(text, subject: widget.name);
+      await SharePlus.instance.share(ShareParams(text: text, subject: widget.name));
     } catch (_) {
       // No share target: copying stays available.
     }

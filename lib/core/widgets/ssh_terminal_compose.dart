@@ -82,12 +82,16 @@ Future<List<SshComposePick>> sshComposePlatformPick(
           fromFile(file.name, file.path, await file.length(), true),
       ];
     case AttachmentSourceChoice.files:
-      final result = await FilePicker.platform.pickFiles(allowMultiple: true);
-      return [
-        for (final file in result?.files ?? const <PlatformFile>[])
-          if (file.path != null)
-            fromFile(file.name, file.path!, file.size, false),
-      ];
+      final result = await FilePicker.pickFiles();
+      final picks = <SshComposePick>[];
+      for (final file in result) {
+        final path = file.path;
+        final size = await file.length();
+        if (path != null && size != null) {
+          picks.add(fromFile(file.name, path, size, false));
+        }
+      }
+      return picks;
   }
 }
 

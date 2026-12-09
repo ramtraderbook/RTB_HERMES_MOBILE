@@ -4,13 +4,17 @@ import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+/// The existing default Android store, without destructive recovery on errors.
+const defaultSecureStorage = FlutterSecureStorage(
+  aOptions: AndroidOptions(resetOnError: false),
+);
+
 /// Wraps flutter_secure_storage for API key storage using Android Keystore.
 class SecureStorage {
   final FlutterSecureStorage _storage;
 
-  // flutter_secure_storage ≥10.x migrates to custom AES-256 ciphers
-  // automatically on first access — no AndroidOptions needed.
-  SecureStorage() : _storage = const FlutterSecureStorage();
+  // Preserve the default v10 store while surfacing errors instead of wiping it.
+  SecureStorage() : _storage = defaultSecureStorage;
 
   static String _key(String connectionId) => 'api_key_$connectionId';
   static String _dashKey(String connectionId, String field) =>
@@ -49,7 +53,11 @@ class SecureStorage {
   static Future<Iterable<String>> listKeys(FlutterSecureStorage storage) async {
     final channel = Platform.isAndroid ? _durable : androidKeysChannelForTesting;
     if (channel != null &&
-        identical(storage.aOptions, AndroidOptions.defaultOptions)) {
+        (identical(storage.aOptions, AndroidOptions.defaultOptions) ||
+            identical(
+              storage.aOptions,
+              const AndroidOptions(resetOnError: false),
+            ))) {
       var keys = await channel.invokeListMethod<String>('listKeys');
       if (keys == null) {
         // Initialize the plugin so it can migrate an older backend with

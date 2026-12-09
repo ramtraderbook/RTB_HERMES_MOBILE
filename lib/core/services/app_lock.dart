@@ -6,6 +6,8 @@ import 'app_lock_sensitive_read_fence.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+
+import 'secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -50,7 +52,7 @@ class AppLockService {
     this._prefs, {
     FlutterSecureStorage? storage,
     LocalAuthentication? localAuth,
-  }) : _storage = storage ?? const FlutterSecureStorage(),
+  }) : _storage = storage ?? defaultSecureStorage,
        _localAuth = localAuth ?? LocalAuthentication() {
     locked.value = enabled;
     AppLockSensitiveReadFence.bind(this, _prefs, locked);
@@ -226,10 +228,8 @@ class AppLockService {
     try {
       return await _localAuth.authenticate(
         localizedReason: reason,
-        options: const AuthenticationOptions(
-          biometricOnly: true,
-          stickyAuth: true,
-        ),
+        biometricOnly: true,
+        persistAcrossBackgrounding: true,
       );
     } catch (e) {
       debugPrint('[app-lock] excepción silenciada (se asume false): $e');

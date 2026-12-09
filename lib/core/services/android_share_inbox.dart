@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
+import 'secure_storage.dart';
+
 import '../models/attachment_draft.dart';
 import 'sealed_local_files.dart';
 
@@ -83,7 +85,7 @@ class AndroidSharedContent {
 class AndroidShareInbox {
   factory AndroidShareInbox({
     MethodChannel channel = const MethodChannel('hermes/share'),
-    FlutterSecureStorage secureStorage = const FlutterSecureStorage(),
+    FlutterSecureStorage secureStorage = defaultSecureStorage,
   }) => AndroidShareInbox._(
     channel,
     SealedLocalFiles(SealedLocalFiles.shareInbox, secureStorage: secureStorage),

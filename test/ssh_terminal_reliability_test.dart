@@ -15,7 +15,7 @@ class _ControlledSftpFile implements SftpFile {
   final String path;
 
   @override
-  Future<void> writeBytes(Uint8List data, {int offset = 0}) async {
+  Future<void> writeBytes(Uint8List data, {int offset = 0, int chunkSize = 32768, int maxPendingRequests = 64}) async {
     final gate = sftp.writeGate;
     if (gate != null) await gate.future;
     sftp.files[path]?.addAll(data);
@@ -105,7 +105,7 @@ class _ControlledSftp implements SftpClient {
   }
 
   @override
-  void close() {
+  Future<void> close() async {
     closed = true;
   }
 
@@ -407,7 +407,7 @@ class _CloseTrackClient implements SSHClient {
   Future<SftpClient> sftp() async => _sftp;
 
   @override
-  void close() {
+  Future<void> close() async {
     if (_sftp.removed.isNotEmpty) removedWhileOpen = true;
     closed = true;
     if (!_done.isCompleted) _done.complete();

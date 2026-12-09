@@ -17890,11 +17890,10 @@ class _ChatScreenState extends State<ChatScreen>
     _documentPickerOpen = true;
     final drafts = <AttachmentDraft>[];
     try {
-      final result = await FilePicker.platform.pickFiles(
+      final result = await FilePicker.pickFiles(
         type: FileType.any,
-        allowMultiple: true,
       );
-      if (result == null || result.files.isEmpty || !mounted) return;
+      if (result.isEmpty || !mounted) return;
       final knownDigests = await _knownAttachmentDigests();
       var batchBytes = _pendingAttachments.fold<int>(
         0,
@@ -17904,7 +17903,7 @@ class _ChatScreenState extends State<ChatScreen>
       var rejectedForBatchLimit = false;
       var rejectedForPersistence = false;
       var images = _pendingAttachments.where((item) => item.isImage).length;
-      for (final file in result.files) {
+      for (final file in result) {
         if (!AttachmentUploader.isAllowedDocumentName(file.name)) {
           rejectedForPersistence = true;
           continue;

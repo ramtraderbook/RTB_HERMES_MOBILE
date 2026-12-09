@@ -43,7 +43,7 @@ final class MissionBotChatStore {
 
   MissionBotChatStore(
     this._prefs, {
-    FlutterSecureStorage secureStorage = const FlutterSecureStorage(),
+    FlutterSecureStorage secureStorage = defaultSecureStorage,
   }) : _secure = secureStorage;
 
   static String _scope(String value) =>

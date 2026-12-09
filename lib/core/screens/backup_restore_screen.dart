@@ -173,7 +173,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen>
   );
 
   static Future<void> _defaultShare(File file) async {
-    await Share.shareXFiles([XFile(file.path, mimeType: 'application/zip')]);
+    await SharePlus.instance.share(ShareParams(files: [XFile(file.path, mimeType: 'application/zip')]));
   }
 
   Future<void> _open() async {
@@ -323,11 +323,11 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen>
   Future<File?> _pick() async {
     final custom = widget.pickZip;
     if (custom != null) return custom();
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
     );
-    final path = result?.files.single.path;
+    final path = result?.path;
     return path == null ? null : File(path);
   }
 

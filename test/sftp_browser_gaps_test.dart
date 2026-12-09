@@ -102,7 +102,7 @@ class _FakeSftp implements SftpClient {
   }
 
   @override
-  void close() {}
+  Future<void> close() async {}
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -130,7 +130,7 @@ class _FakeClient implements SSHClient {
   }) async => Uint8List.fromList(utf8.encode('$_home\n'));
 
   @override
-  void close() => closed = true;
+  Future<void> close() async { closed = true; }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

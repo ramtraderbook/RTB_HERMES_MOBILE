@@ -71,7 +71,7 @@ Future<void> shareCharacterPng(
     final file = File('${folder.path}/${characterFileName(name)}.png');
     await file.writeAsBytes(png, flush: true);
     final xfile = XFile(file.path, mimeType: 'image/png');
-    await (share ?? (f) => Share.shareXFiles([f]))(xfile);
+    await (share ?? (f) => SharePlus.instance.share(ShareParams(files: [f])))(xfile);
   } finally {
     await _deleteQuietly(folder);
   }

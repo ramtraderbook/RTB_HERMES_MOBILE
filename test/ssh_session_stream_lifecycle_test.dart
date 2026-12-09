@@ -53,7 +53,7 @@ class _FakeClient implements SSHClient {
   }) async => shellSession;
 
   @override
-  void close() => closed = true;
+  Future<void> close() async { closed = true; }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

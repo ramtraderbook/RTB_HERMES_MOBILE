@@ -547,7 +547,7 @@ class _SftpBrowserScreenState extends State<SftpBrowserScreen> {
       return;
     }
     try {
-      await Share.shareXFiles([XFile(path, name: sftpSafeFileName(name))]);
+      await SharePlus.instance.share(ShareParams(files: [XFile(path, name: sftpSafeFileName(name))]));
       saveLog('result method=shareXFiles ok=true bytes=${t.doneBytes}');
     } on PlatformException catch (error) {
       saveLog(
@@ -610,9 +610,8 @@ class _SftpBrowserScreenState extends State<SftpBrowserScreen> {
   Future<void> _upload() async {
     final s = Strings.of(context);
     if (_readOnly) return;
-    final res = await FilePicker.platform.pickFiles(withData: false);
-    if (res == null || res.files.isEmpty) return;
-    final picked = res.files.first;
+    final picked = await FilePicker.pickFile();
+    if (picked == null) return;
     final localPath = picked.path;
     if (localPath == null || localPath.isEmpty) {
       _snack(s.sftpReadError);
@@ -623,7 +622,7 @@ class _SftpBrowserScreenState extends State<SftpBrowserScreen> {
       remotePath: _join(_path, picked.name),
       fileName: picked.name,
       localPath: localPath,
-      totalBytes: picked.size,
+      totalBytes: await picked.length() ?? 0,
     );
     // Si seguimos en la pantalla y la subida acabó bien, refresca el listado.
     if (mounted && t.status == TransferStatus.done) _list();

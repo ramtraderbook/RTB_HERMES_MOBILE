@@ -4,10 +4,12 @@
 // are covered by the herdr_agents_* tests.
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/config/feature_flags.dart';
+import 'package:hermes_android/core/design/hicons.dart';
 import 'package:hermes_android/core/screens/herdr_agents_screen.dart';
 import 'package:hermes_android/core/screens/ssh_credentials_screen.dart';
 import 'package:hermes_android/core/services/active_chat_service.dart';
@@ -30,6 +32,45 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'support/fake_herdr_server.dart';
 import 'support/in_memory_compression_restore_storage.dart';
+
+final class _PendingKeyFile extends PlatformFile {
+  _PendingKeyFile(this.read);
+  final Completer<Uint8List> read;
+  bool started = false;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+
+  @override
+  String get name => 'key';
+  @override
+  String? get path => null;
+  @override
+  Future<Uint8List> readAsBytes() {
+    started = true;
+    return read.future;
+  }
+}
+
+final class _KeyFilePicker extends FilePickerPlatform {
+  _KeyFilePicker(this.file);
+  final PlatformFile file;
+
+  @override
+  Future<PlatformFile?> pickFile({
+    String? dialogTitle,
+    String? initialDirectory,
+    FileType type = FileType.any,
+    List<String>? allowedExtensions,
+    Function(FilePickerStatus)? onFileLoading,
+    int compressionQuality = 0,
+    dynamic androidOptions,
+    dynamic darwinOptions,
+    dynamic windowsOptions,
+    dynamic linuxOptions,
+    dynamic webOptions,
+  }) async => file;
+}
 
 late Map<String, String> _secure;
 
@@ -469,6 +510,48 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     expect(find.byType(AgentsHomeScreen), findsOneWidget);
     expect(find.byKey(const ValueKey('agents-no-ssh')), findsOneWidget);
+  });
+
+  testWidgets('SSH key import stops when disposed during file read', (tester) async {
+    final pending = Completer<Uint8List>();
+    final file = _PendingKeyFile(pending);
+    final originalPicker = FilePickerPlatform.instance;
+    FilePickerPlatform.instance = _KeyFilePicker(file);
+    addTearDown(() => FilePickerPlatform.instance = originalPicker);
+    final originalDebugPrint = debugPrint;
+    final messages = <String>[];
+    debugPrint = (String? message, {int? wrapWidth}) {
+      if (message != null) messages.add(message);
+    };
+    addTearDown(() => debugPrint = originalDebugPrint);
+
+    await _open(
+      tester,
+      connections: [one],
+      withSsh: {},
+      rig: _Rig({}),
+      screen: () => SshCredentialsScreen(connection: one),
+    );
+    final import = find.byIcon(HIcons.upload_file_outlined);
+    await tester.ensureVisible(import);
+    await tester.tap(import);
+    await tester.pump();
+    expect(file.started, isTrue);
+    final keyField = tester.widget<TextField>(find.byWidgetPredicate(
+      (widget) => widget is TextField && widget.maxLines == 6,
+    ));
+    var updates = 0;
+    keyField.controller!.addListener(() => updates++);
+    Navigator.of(tester.element(find.byType(SshCredentialsScreen))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byType(SshCredentialsScreen), findsNothing);
+    pending.complete(Uint8List.fromList('secret key'.codeUnits));
+    await tester.pump();
+    debugPrint = originalDebugPrint;
+    expect(tester.takeException(), isNull);
+    expect(updates, 0);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(messages.where((message) => message.contains('[ssh-credentials]')), isEmpty);
   });
 
   // The session type is an advanced, off-by-default choice of the profile.

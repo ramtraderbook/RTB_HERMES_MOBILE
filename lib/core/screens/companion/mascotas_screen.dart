@@ -85,13 +85,12 @@ class MascotasScreen extends StatelessWidget {
   /// Selector real: abre el explorador de archivos y devuelve los bytes del ZIP
   /// elegido. Sin red: solo lee un fichero local que el usuario selecciona.
   static Future<Uint8List?> _defaultPicker() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
-      withData: true,
     );
-    if (result == null || result.files.isEmpty) return null;
-    return result.files.first.bytes;
+    if (result == null) return null;
+    return result.readAsBytes();
   }
 
   @override

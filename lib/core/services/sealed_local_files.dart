@@ -80,7 +80,7 @@ typedef SealedScope = ({
 final class SealedLocalFiles {
   SealedLocalFiles(
     this.family, {
-    FlutterSecureStorage secureStorage = const FlutterSecureStorage(),
+    FlutterSecureStorage secureStorage = defaultSecureStorage,
   }) : _secure = secureStorage;
 
   /// One directory per family.

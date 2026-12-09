@@ -64,7 +64,8 @@ import 'support/design_shots.dart' show loadDesignFonts;
 import 'support/bottom_transparency.dart' show ViewPixels;
 import 'support/real_chat_glass_probe.dart';
 
-import 'package:file_picker/file_picker.dart';
+import 'package:file_picker/file_picker.dart' show FilePickerPlatform, PlatformFile, FileType, FilePickerStatus;
+import 'support/picked_file.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -378,7 +379,12 @@ class _UnreadableCompressionFenceStorage implements CompressionRestoreStorage {
       Future<void>.error(StateError('unwritable'));
 }
 
-class _FakeFilePicker extends FilePicker {
+class FilePickerResult {
+  FilePickerResult(this.files);
+  final List<PlatformFile> files;
+}
+
+class _FakeFilePicker extends FilePickerPlatform {
   _FakeFilePicker(this.result);
 
   final FilePickerResult? result;
@@ -387,24 +393,23 @@ class _FakeFilePicker extends FilePicker {
   List<String>? requestedExtensions;
 
   @override
-  Future<FilePickerResult?> pickFiles({
+  Future<List<PlatformFile>> pickFiles({
     String? dialogTitle,
     String? initialDirectory,
     FileType type = FileType.any,
     List<String>? allowedExtensions,
     Function(FilePickerStatus)? onFileLoading,
-    @Deprecated('Kept to match FilePicker') bool allowCompression = false,
     int compressionQuality = 0,
-    bool allowMultiple = false,
-    bool withData = false,
-    bool withReadStream = false,
-    bool lockParentWindow = false,
-    bool readSequential = false,
+    dynamic androidOptions,
+    dynamic darwinOptions,
+    dynamic windowsOptions,
+    dynamic linuxOptions,
+    dynamic webOptions,
   }) async {
-    requestedAllowMultiple = allowMultiple;
+    requestedAllowMultiple = true;
     requestedType = type;
     requestedExtensions = allowedExtensions;
-    return result;
+    return result?.files ?? [];
   }
 }
 
@@ -17961,7 +17966,7 @@ void main() {
         ..writeByteSync(0)
         ..closeSync();
 
-      PlatformFile platformFile(File file) => PlatformFile(
+      PlatformFile platformFile(File file) => TestPickedFile(
         name: file.uri.pathSegments.last,
         path: file.path,
         size: file.lengthSync(),
@@ -17976,8 +17981,8 @@ void main() {
           platformFile(oversized),
         ]),
       );
-      FilePicker.platform = picker;
-      addTearDown(() => FilePicker.platform = _FakeFilePicker(null));
+      FilePickerPlatform.instance = picker;
+      addTearDown(() => FilePickerPlatform.instance = _FakeFilePicker(null));
 
       const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
       TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
@@ -18060,16 +18065,16 @@ void main() {
           'AAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=',
         ),
       );
-    FilePicker.platform = _FakeFilePicker(
+    FilePickerPlatform.instance = _FakeFilePicker(
       FilePickerResult([
-        PlatformFile(
+        TestPickedFile(
           name: '3f2a9c.jpg',
           path: photo.path,
           size: photo.lengthSync(),
         ),
       ]),
     );
-    addTearDown(() => FilePicker.platform = _FakeFilePicker(null));
+    addTearDown(() => FilePickerPlatform.instance = _FakeFilePicker(null));
     const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
     TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, (call) async => temp.path);
@@ -18124,16 +18129,16 @@ void main() {
       ..setPositionSync(10 * 1024 * 1024)
       ..writeByteSync(0);
     handle.closeSync();
-    FilePicker.platform = _FakeFilePicker(
+    FilePickerPlatform.instance = _FakeFilePicker(
       FilePickerResult([
-        PlatformFile(
+        TestPickedFile(
           name: 'grande.png',
           path: photo.path,
           size: photo.lengthSync(),
         ),
       ]),
     );
-    addTearDown(() => FilePicker.platform = _FakeFilePicker(null));
+    addTearDown(() => FilePickerPlatform.instance = _FakeFilePicker(null));
     const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
     TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, (call) async => temp.path);
@@ -18208,15 +18213,15 @@ void main() {
       ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46, 9]);
     final picker = _FakeFilePicker(
       FilePickerResult([
-        PlatformFile(
+        TestPickedFile(
           name: 'extra.pdf',
           path: extra.path,
           size: extra.lengthSync(),
         ),
       ]),
     );
-    FilePicker.platform = picker;
-    addTearDown(() => FilePicker.platform = _FakeFilePicker(null));
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = _FakeFilePicker(null));
 
     await pumpChat(tester);
     for (
@@ -18267,15 +18272,15 @@ void main() {
         ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46, 1]);
       final picker = _FakeFilePicker(
         FilePickerResult([
-          PlatformFile(
+          TestPickedFile(
             name: 'nota.pdf',
             path: extra.path,
             size: extra.lengthSync(),
           ),
         ]),
       );
-      FilePicker.platform = picker;
-      addTearDown(() => FilePicker.platform = _FakeFilePicker(null));
+      FilePickerPlatform.instance = picker;
+      addTearDown(() => FilePickerPlatform.instance = _FakeFilePicker(null));
       const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
       TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(pathProvider, (call) async => temp.path);
@@ -18567,7 +18572,7 @@ void main() {
           ..writeAsBytesSync([0x25, 0x50, 0x44, 0x46, marker]);
     final first = document('primero.pdf', 1);
     final second = document('segundo.pdf', 2);
-    PlatformFile platformFile(File file) => PlatformFile(
+    PlatformFile platformFile(File file) => TestPickedFile(
       name: file.uri.pathSegments.last,
       path: file.path,
       size: file.lengthSync(),
@@ -18575,8 +18580,8 @@ void main() {
     final picker = _FakeFilePicker(
       FilePickerResult([platformFile(first), platformFile(second)]),
     );
-    FilePicker.platform = picker;
-    addTearDown(() => FilePicker.platform = _FakeFilePicker(null));
+    FilePickerPlatform.instance = picker;
+    addTearDown(() => FilePickerPlatform.instance = _FakeFilePicker(null));
     const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
     TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(pathProvider, (call) async => temp.path);

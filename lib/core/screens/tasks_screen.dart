@@ -3169,13 +3169,14 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
 
   Future<void> _uploadTaskAttachment(String taskId) async {
     final copy = _Kanban020Copy.forContext(context);
-    final result = await FilePicker.platform.pickFiles(
-      allowMultiple: false,
-      withData: false,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final picked = result.files.single;
-    if (picked.size > kKanbanAttachmentMaxBytes) {
+    final picked = await FilePicker.pickFile();
+    if (picked == null) return;
+    final length = await picked.length();
+    if (length == null) {
+      _snack(copy.attachmentUnavailable);
+      return;
+    }
+    if (length > kKanbanAttachmentMaxBytes) {
       _snack(copy.attachmentTooLarge);
       return;
     }
