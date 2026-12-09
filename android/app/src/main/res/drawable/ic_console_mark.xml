@@ -6,7 +6,10 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="24"
-    android:viewportHeight="24">
-    <path android:fillColor="#FF0B3D2E" android:pathData="M5,6h14v3H5z M5,10.5h10v3H5z M5,15h7v3H5z" />
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#FF0B3D2E" android:fillType="evenOdd"
+        android:pathData="M33 31h22c13 0 21 7 21 18 0 8-5 14-13 17l12 12H63L47 61h7c8 0 13-4 13-12s-5-10-13-10H42v39h-9z" />
+    <path android:fillColor="#FF0B3D2E" android:pathData="M50 47 62 59 59 62 47 50z" />
+    <path android:fillColor="#FF0B3D2E" android:pathData="M50 46a3 3 0 1 0 0 6a3 3 0 1 0 0 -6z" />
 </vector>

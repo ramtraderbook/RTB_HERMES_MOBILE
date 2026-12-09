@@ -1886,7 +1886,8 @@ class HermesComposerSurface extends StatelessWidget {
     );
     final body = AnimatedContainer(
       key: const ValueKey('hermes-composer-visible-surface'),
-      duration: duration,
+      // All glass layers switch shape together; padding still animates below.
+      duration: Duration.zero,
       curve: HermesMotion.standard,
       constraints: const BoxConstraints(minHeight: HermesSpace.tap),
       padding: padding,
@@ -1919,8 +1920,8 @@ class HermesComposerSurface extends StatelessWidget {
     final finished = role == null
         ? surface
         : HermesSheen(liquid: role, shape: shape, child: surface);
-    // A veto (policy, a lock) drops the blur in one frame while the fill
-    // above eases from the veil to opaque: never a bare veil over sharp
+    // A veto (policy, a lock) drops the blur and fill in one frame:
+    // never a bare veil over sharp
     // text. A base under it turns opaque at once. It sits 1.5 dp inside
     // the outline, so at rest the opaque fill hides it entirely and the
     // fallback paints exactly as before.

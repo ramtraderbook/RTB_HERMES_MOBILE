@@ -53,6 +53,27 @@ precedence = "override"
 SPDX-FileCopyrightText = ["Copyright (c) 2026 XPeta Lab", "Copyright (c) 2026 RTB (ramtraderbook)"]
 SPDX-License-Identifier = "GPL-3.0-only"
 
+# Explicitly identify new RTB-authored work. The broad dual annotation above
+# remains for modified upstream files and overlapping REUSE path patterns.
+[[annotations]]
+path = [
+  "lib/core/branding/**",
+  "lib/core/bots/agent_live_status.dart",
+  "lib/core/models/server_health.dart",
+  "lib/core/screens/server_health_screen.dart",
+  "lib/core/services/connection_health_tracker.dart",
+  "lib/core/services/server_health_service.dart",
+  "lib/core/widgets/server_health_chip.dart",
+  "assets/branding/rtb_*",
+  "assets/legal/**",
+  "docs/PRIVACY_POLICY_RTB.md",
+  "tool/rtb/**",
+  "bridge/**",
+]
+precedence = "override"
+SPDX-FileCopyrightText = "Copyright (c) 2026 RTB (ramtraderbook)"
+SPDX-License-Identifier = "GPL-3.0-only"
+
 # This notice contains both project-authored commentary and the preserved MIT
 # attribution/text for the upstream fork.
 [[annotations]]

@@ -56,6 +56,33 @@ void main() {
     expect(radius(), HermesRadius.sheet);
   });
 
+  testWidgets('surface layers share radius during transitions and reduced motion', (tester) async {
+    Widget host(double radius, {bool reduced = false}) => MaterialApp(
+      theme: AppTheme.hermesRedDark,
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: Scaffold(body: HermesComposerSurface(radius: radius, child: const SizedBox(height: 48))),
+      ),
+    );
+    double gelRadius() => (tester.widget<HermesGelSurface>(find.byKey(const ValueKey('hermes-composer-gel'))).shape as RoundedRectangleBorder).borderRadius.resolve(TextDirection.ltr).topLeft.x;
+    double fillRadius() {
+      final surface = find.byKey(const ValueKey('hermes-composer-visible-surface'));
+      final box = tester.widget<DecoratedBox>(find.descendant(of: surface, matching: find.byType(DecoratedBox)).first);
+      return (box.decoration as BoxDecoration).borderRadius!.resolve(TextDirection.ltr).topLeft.x;
+    }
+    await tester.pumpWidget(host(40));
+    await tester.pumpWidget(host(12));
+    await tester.pump(const Duration(milliseconds: 40));
+    expect(gelRadius(), closeTo(fillRadius(), 0.001));
+    await tester.pumpAndSettle();
+    expect(gelRadius(), 12);
+    expect(fillRadius(), 12);
+    await tester.pumpWidget(host(40, reduced: true));
+    await tester.pump();
+    expect(gelRadius(), 40);
+    expect(fillRadius(), 40);
+  });
+
   testWidgets('standalone surface retains its original radius', (tester) async {
     await tester.pumpWidget(MaterialApp(theme: AppTheme.hermesRedDark, home: const Scaffold(body: HermesComposerSurface(child: SizedBox(height: 48)))));
     final shape = tester.widget<HermesGelSurface>(find.byKey(const ValueKey('hermes-composer-gel'))).shape as RoundedRectangleBorder;

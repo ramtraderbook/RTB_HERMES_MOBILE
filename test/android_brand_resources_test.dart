@@ -7,6 +7,25 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   const res = 'android/app/src/main/res';
 
+  test('REUSE identifies new RTB-authored paths explicitly', () {
+    final reuse = File('REUSE.toml').readAsStringSync();
+    final entry = reuse.split('[[annotations]]').firstWhere(
+      (entry) => entry.contains('lib/core/branding/**'),
+      orElse: () => '',
+    );
+    for (final path in [
+      'lib/core/branding/**', 'lib/core/bots/agent_live_status.dart',
+      'lib/core/models/server_health.dart', 'lib/core/screens/server_health_screen.dart',
+      'lib/core/services/connection_health_tracker.dart', 'lib/core/services/server_health_service.dart',
+      'lib/core/widgets/server_health_chip.dart', 'assets/branding/rtb_*',
+      'assets/legal/**', 'docs/PRIVACY_POLICY_RTB.md', 'tool/rtb/**', 'bridge/**',
+    ]) {
+      expect(entry, contains('"$path"'));
+    }
+    expect(entry, contains('Copyright (c) 2026 RTB (ramtraderbook)'));
+    expect(entry, isNot(contains('XPeta Lab')));
+  });
+
   test('adaptive icons declare background, foreground and monochrome', () {
     for (final name in ['ic_launcher', 'ic_launcher_round']) {
       final xml = File('$res/mipmap-anydpi-v26/$name.xml').readAsStringSync();
@@ -68,6 +87,31 @@ void main() {
         reason: 'status-bar icons must be white or transparent, got $color',
       );
     }
+  });
+
+  test('widget and large notification glyph use Neural R geometry', () {
+    final mark = File('$res/drawable/ic_console_mark.xml').readAsStringSync();
+    final svg = File('assets/branding/rtb_neural_r_mono.svg').readAsStringSync();
+    for (final path in [
+      'M33 31h22c13 0 21 7 21 18 0 8-5 14-13 17l12 12H63L47 61h7c8 0 13-4 13-12s-5-10-13-10H42v39h-9z',
+      'M50 47 62 59 59 62 47 50z',
+    ]) {
+      expect(svg, contains(path));
+      expect(mark, contains(path));
+    }
+    expect(mark, contains('android:viewportWidth="108"'));
+    for (final layout in ['lw_ask_strip', 'lw_ask', 'lw_quick_wide', 'lw_row']) {
+      expect(File('$res/layout/$layout.xml').readAsStringSync(), contains('@drawable/ic_console_mark'));
+    }
+    expect(File('$res/drawable/ic_hermes_glyph_large.xml').readAsStringSync(), contains('@drawable/ic_console_mark'));
+  });
+
+  test('legacy splash sizes the bitmap to the Flutter handoff canvas', () {
+    final xml = File('$res/drawable-v21/launch_background.xml').readAsStringSync();
+    expect(xml, contains('android:width="288dp"'));
+    expect(xml, contains('android:height="288dp"'));
+    expect(xml, contains('android:gravity="fill"'));
+    expect(xml, contains('android:src="@drawable/splash_logo"'));
   });
 
   test('splash uses the Neural R mark on navy in light and dark', () {
