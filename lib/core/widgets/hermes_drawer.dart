@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../branding/rtb_branding.dart';
 import '../bots/ui/profile/profile_hub_screen.dart';
 import '../capabilities/capabilities_screen.dart';
 import '../capabilities/las_chat.dart';
@@ -28,7 +29,7 @@ import '../services/tui_gateway_client.dart';
 import '../navigation/chat_route.dart';
 import '../navigation/instance_route_guard.dart';
 import '../design/glass_strip.dart';
-import '../design/tokens.dart' show HermesRadius;
+import '../design/tokens.dart' show HermesRadius, HermesSpace;
 import '../theme/app_theme.dart';
 import '../utils/home_recent_sessions.dart';
 import '../utils/session_timestamp.dart';
@@ -883,6 +884,11 @@ class _DrawerHeader extends StatelessWidget {
         : Strings.of(context).statusOffline;
     final canSwitch = connections.isNotEmpty;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final compactHeader = MediaQuery.sizeOf(context).height < 400 &&
+        MediaQuery.textScalerOf(context).scale(20) > 50;
+    final instanceStatus = connectionLabel == null
+        ? Strings.of(context).drawerNoActiveInstance
+        : '$connectionLabel · $statusWord';
 
     // Back closes the open instance menu only, not the drawer.
     return MenuBackGuard(
@@ -962,6 +968,7 @@ class _DrawerHeader extends StatelessWidget {
         builder: (context, controller, child) => Semantics(
           header: true,
           button: canSwitch,
+          value: compactHeader ? instanceStatus : null,
           hint: canSwitch ? Strings.of(context).drawerSwitchInstance : null,
           child: Material(
             color: Colors.transparent,
@@ -977,37 +984,41 @@ class _DrawerHeader extends StatelessWidget {
                       }
                     },
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 20, 14, 13),
+                padding: compactHeader
+                    ? const EdgeInsets.fromLTRB(20, HermesSpace.x2, 14, HermesSpace.x2)
+                    : const EdgeInsets.fromLTRB(20, 20, 14, 13),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Logo and name side by side; when the reader's text size
-                    // leaves no room for both on one line, the name goes
-                    // under the logo, whole, instead of being cut.
-                    Wrap(
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      runSpacing: 4,
+                    // Keep the whole name beside the logo, wrapping at large
+                    // text sizes instead of truncating it.
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        // The same logo as Home's title, seasons included.
-                        const SeasonalMark(
-                          size: 23,
-                          key: ValueKey('drawer-header-mark'),
+                        const ExcludeSemantics(
+                          child: SeasonalMark(
+                            size: 23,
+                            key: ValueKey('drawer-header-mark'),
+                          ),
                         ),
-                        Text(
-                          'RTB Hermes Mobile',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.3,
-                            color: colors.textPrimary,
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            rtbShortName,
+                            semanticsLabel: rtbProductName,
+                            softWrap: true,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                              color: colors.textPrimary,
+                            ),
                           ),
                         ),
                       ],
                     ),
+                    if (!compactHeader) ...[
                     const SizedBox(height: 8),
                     Row(
                       children: [
@@ -1022,9 +1033,7 @@ class _DrawerHeader extends StatelessWidget {
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(
-                            connectionLabel == null
-                                ? Strings.of(context).drawerNoActiveInstance
-                                : '$connectionLabel · $statusWord',
+                            instanceStatus,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -1044,6 +1053,7 @@ class _DrawerHeader extends StatelessWidget {
                         ],
                       ],
                     ),
+                    ],
                   ],
                 ),
               ),

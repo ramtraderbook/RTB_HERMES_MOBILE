@@ -19,6 +19,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart' as sqflite;
 
 import '../../../l10n/app_localizations.dart';
+import '../../branding/rtb_branding.dart';
 import '../../models/cron_job.dart';
 import '../../models/kanban.dart';
 import '../connection_manager.dart';
@@ -3668,7 +3669,7 @@ class BackgroundListener {
   @visibleForTesting
   static ({String title, String text, List<NotificationButton> buttons})
   networkCard(NotifL10n t, {required bool connected}) => (
-    title: connected ? t.bgConnected : 'RTB Hermes Mobile',
+    title: connected ? t.bgConnected : rtbProductName,
     text: connected ? '' : t.bgActive,
     buttons: [NotificationButton(id: 'stop', text: t.bgStop)],
   );

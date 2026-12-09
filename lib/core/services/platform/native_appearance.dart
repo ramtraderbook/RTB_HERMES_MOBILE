@@ -14,8 +14,8 @@ final class NativeAppearance {
   /// paints under the native splash. The first Flutter frame starts from
   /// the same colour so the hand-off shows no flash. A test keeps these in
   /// step with colors.xml (a brand change there must update them).
-  static const Color splashBackgroundLight = Color(0xFF26262A);
-  static const Color splashBackgroundDark = Color(0xFF26262A);
+  static const Color splashBackgroundLight = Color(0xFF0B1026);
+  static const Color splashBackgroundDark = Color(0xFF0B1026);
 
   /// The native splash background Android picks for [brightness] once
   /// [sync] has set the app's night mode.

@@ -39,7 +39,7 @@ void main() {
   }
 
   for (final themeId in ['bordeaux', 'claude-light']) {
-    testWidgets('brand logo shows the untinted Console mark on $themeId', (
+    testWidgets('brand logo shows the untinted Neural R mark on $themeId', (
       tester,
     ) async {
       final theme = AppTheme.fromId(themeId);
@@ -59,7 +59,7 @@ void main() {
       final mark = find.byKey(const Key('animated_hermes_logo_mark'));
       expect(mark, findsOneWidget);
       expect(assetName(tester.widget<Image>(mark)), kConsoleMarkAsset);
-      expect(kConsoleMarkAsset, 'assets/branding/console_mark.png');
+      expect(kConsoleMarkAsset, 'assets/branding/rtb_neural_r.png');
       // One logo everywhere: the mark is never re-tinted per theme.
       expect(
         find.ancestor(of: mark, matching: find.byType(ColorFiltered)),
@@ -78,7 +78,7 @@ void main() {
     });
   }
 
-  test('Console brand assets ship in the bundle', () {
+  test('Neural R brand assets ship in the bundle', () {
     final pubspec = File('pubspec.yaml').readAsStringSync();
     for (final asset in [kConsoleMarkAsset, kConsoleIconAsset]) {
       expect(File(asset).existsSync(), isTrue, reason: asset);

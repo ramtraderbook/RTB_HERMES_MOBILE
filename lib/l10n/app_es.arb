@@ -1,5 +1,9 @@
 {
   "@@locale": "es",
+  "rtbCopyright": "© 2026 RTB (ramtraderbook)",
+  "rtbSocialTitle": "X / Twitter",
+  "rtbLicenseTitle": "GPL-3.0-only",
+  "rtbPrivacyLoadError": "No se pudo cargar la política de privacidad.",
   "agentLiveWorking": "Trabajando",
   "agentLiveWaiting": "Te espera",
   "agentLiveFailed": "Falló",

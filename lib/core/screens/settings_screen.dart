@@ -10,6 +10,7 @@ import '../services/startup_destination.dart';
 import '../services/dock_preferences_store.dart';
 
 import '../app_header_title.dart';
+import '../branding/rtb_branding.dart';
 import 'cache_settings_screen.dart';
 import '../services/active_chat_service.dart';
 import '../services/chat_draft_store.dart';
@@ -4255,7 +4256,7 @@ class _AboutCardState extends State<_AboutCard> {
       child: _HistoryCleanupActionRow(
         actionKey: const ValueKey('about-hermes-console'),
         icon: HIcons.info_outline,
-        title: 'RTB Hermes Mobile',
+        title: rtbProductName,
         subtitle: Strings.of(
           context,
         ).setClientVersion(_version.isNotEmpty ? _version : '…'),

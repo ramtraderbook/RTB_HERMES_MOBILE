@@ -6,6 +6,12 @@ F1 must preserve Console's `LICENSE`, `NOTICE`, `LICENSES/`, `REUSE.toml`, `ASSE
 
 Console copyright © 2026 XPeta Lab. Its inherited notice preserves MIT attribution to rusty4444/hermes-android contributors, base commit 5f9baafe349f960817041a44ce8d80b87fbb9f2d. The original repository URL, https://github.com/rusty4444/hermes-android, now redirects to https://github.com/rusty4444/ares. Preserve the complete upstream notice and license texts. Mermaid is MIT, model-viewer Apache-2.0; webview_flutter BSD-3-Clause. noVNC is MPL-2.0, except pako MIT and DES LicenseRef-noVNC-DES.
 
+## Neural R branding
+
+The Neural R mark and its launcher, splash, and store derivatives are © 2026
+RTB (ramtraderbook), GPL-3.0-only. See `ASSET_PROVENANCE.md` for source and
+hashes. The inherited Console artwork and its notices remain in the repository.
+
 ## rusty4444/ares
 
 Portions adapted from [rusty4444/ares](https://github.com/rusty4444/ares),

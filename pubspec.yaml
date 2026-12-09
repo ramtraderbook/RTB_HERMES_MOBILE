@@ -138,10 +138,9 @@ flutter:
     # Diagram (Mermaid, MIT) and 3D model (model-viewer, Apache-2.0) libraries
     # of the in-app viewers, loaded from the bundle only. THIRD_PARTY_NOTICES.md.
     - assets/viewers/
-    # Identidad Console: la «C» terracota con cursor (splash/onboarding) y el
-    # icono completo (Acerca de). Fuentes editables: console_*.svg.
-    - assets/branding/console_mark.png
-    - assets/branding/console_icon.png
+    # Neural R brand mark and icon, rendered from the editable SVG.
+    - assets/branding/rtb_neural_r.png
+    - assets/branding/rtb_neural_r_icon.png
     # The native splash icon itself: the first Flutter frame paints the same
     # mark so the system splash hands off without a cut (StartupHandoff).
     - android/app/src/main/res/drawable-nodpi/splash_logo.png

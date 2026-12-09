@@ -29,7 +29,12 @@ void main() {
   setUp(() => OnboardingMotion.openingPlayed = false);
   tearDown(() => OnboardingMotion.openingPlayed = true);
 
-  test('the mark is drawn from the asset\'s own geometry', () {
+  test('Neural R artwork and legacy seasonal geometry remain available', () {
+    final neural = File('assets/branding/rtb_neural_r.svg').readAsStringSync();
+    expect(neural, contains('viewBox="0 0 108 108"'));
+    expect(neural, contains('M33 31h22'));
+    expect(neural, contains('M50 47 62 59 59 62 47 50z'));
+    // The inherited seasonal illustrations still use this legacy geometry.
     final svg = File('assets/branding/console_mark.svg').readAsStringSync();
     expect(svg, contains('viewBox="118 158 680 684"'));
     expect(svg, contains('M664.4,316.0 A275,275 0 1,0 664.4,684.0'));

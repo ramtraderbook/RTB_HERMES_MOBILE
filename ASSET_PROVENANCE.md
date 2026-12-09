@@ -22,10 +22,23 @@ repository. It makes no broader trademark claim and grants no trademark rights.
 | `assets/branding/console_icon.svg` | Editable app icon (graphite rounded square + mark) | Owner-supplied vector artwork | GPL-3.0-only | `e543e80eb6bdcb38fc19d8a74a1b709fffc37f80cfcba51494ea1b7531905e9f` |
 | `assets/branding/console_mark.png` | In-app mark (splash, onboarding) | PNG render of `console_mark.svg` | GPL-3.0-only | `34efb1edb6ac87ebb8d94fa5947d4bdee777cbf0e0edee21bead7a6fd298ac71` |
 | `assets/branding/console_icon.png` | In-app app icon (About) | Owner-supplied 512 px render of `console_icon.svg` | GPL-3.0-only | `7401045439e5fb107905b4e331eaa16def54bd8856fe7d77f44862446fde8fc4` |
-| `assets/icon/play_store_512.png` | Store/readme rendition of the icon (full-bleed square) | Owner-supplied Play Store render | GPL-3.0-only | `8af00bd7efe9c16c998e3aefd9e65010f9896a4484535acb29bdc6de99a91442` |
+| `assets/icon/play_store_512.png` (historical, replaced) | Store/readme rendition of the icon (full-bleed square) | Owner-supplied Play Store render | GPL-3.0-only | `8af00bd7efe9c16c998e3aefd9e65010f9896a4484535acb29bdc6de99a91442` |
 | `assets/branding/hermes_console_hero.svg` | Editable repository hero | Project-authored vector composition of the mark and an outlined Inter wordmark | GPL-3.0-only | `19cf1e8e28c2d04f3e57b0e292cfcd7b365cc33df90135a6bc0517169f44923c` |
 | `assets/branding/hermes_console_hero.png` | Raster repository hero | PNG render of `hermes_console_hero.svg` | GPL-3.0-only | `fbfada6ff6e3a7a21a0cf9eca106ec1f8b57f495e2cc712be2bddbd6dc02f9ae` |
 | `assets/branding/console_banner.png` | README banner (mark and wordmark on the graphite card, rounded corners) | Project-authored composition of `console_mark.svg`, the bundled Inter wordmark and the first-run glow | GPL-3.0-only | `4423bec14eeb6e3964fe310533dfabbcc19f93669225f18d57dcf55b7e5c227b` |
+
+## Neural R (RTB)
+
+The Neural R mark is derived from `design/rtb-logo-v3/01-neural-r.html`,
+© 2026 RTB (ramtraderbook), GPL-3.0-only. The raster derivatives are generated
+by `python tool/rtb/render_brand_icons.py` using Pillow.
+
+| Current file | SHA-256 |
+|---|---|
+| `assets/branding/rtb_neural_r.svg` | `bd023f7b44976bffa7f0e038abc038ccf486bccbf8b6531381a3613c528a6e69` |
+| `assets/branding/rtb_neural_r_mono.svg` | `bd023f7b44976bffa7f0e038abc038ccf486bccbf8b6531381a3613c528a6e69` |
+| `assets/branding/rtb_neural_r_adaptive_foreground.svg` | `bd023f7b44976bffa7f0e038abc038ccf486bccbf8b6531381a3613c528a6e69` |
+| `assets/icon/play_store_512.png` | `d80e0e234308f28e1593d540b8675db25a06233f346ec20101f63a770d2bcb1c` |
 
 The Android launcher, adaptive-icon, notification and splash resources are
 vector drawables transcribed from the mark's SVG geometry plus raster

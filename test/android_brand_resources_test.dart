@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Guards the Console launcher, splash and notification resources: one icon
+/// Guards the launcher, splash and notification resources: one icon
 /// for every flavor, an Android 13 themed layer, and a white status-bar icon.
 void main() {
   const res = 'android/app/src/main/res';
@@ -70,7 +70,7 @@ void main() {
     }
   });
 
-  test('splash uses the Console mark on graphite in light and dark', () {
+  test('splash uses the Neural R mark on navy in light and dark', () {
     for (final dir in ['values-v31', 'values-night-v31']) {
       final styles = File('$res/$dir/styles.xml').readAsStringSync();
       expect(styles, contains('@drawable/splash_logo'), reason: dir);
@@ -80,7 +80,7 @@ void main() {
       final colors = File('$res/$dir/colors.xml').readAsStringSync();
       expect(
         colors,
-        contains('<color name="splash_background">#26262A</color>'),
+        contains('<color name="splash_background">#0B1026</color>'),
         reason: dir,
       );
     }

@@ -89,52 +89,51 @@ class ConsoleMarkPainter extends CustomPainter {
       )
       ..scale(scale)
       ..translate(-kMarkViewBox.left, -kMarkViewBox.top);
-    final shown = _arcMetric.extractPath(0, _arcMetric.length * arc);
+    // Retain the seasonal illustration as a backdrop, with the current mark
+    // always in front. The default mark reveals left-to-right during opening.
     if (season != Season.none) {
+      final shown = _arcMetric.extractPath(0, _arcMetric.length * arc);
       paintSeasonMark(canvas, season, shown, arc, bar, ambientSeconds(ambient));
-      return;
     }
-    final fill = Paint()
-      ..color = kMarkColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = kMarkStroke;
-    if (arc > 0) canvas.drawPath(shown, fill);
-    final barRect = Rect.fromCenter(
-      center: kMarkBar.center,
-      width: kMarkBar.width,
-      height: kMarkBar.height * bar,
-    );
-    if (bar > 0) {
-      canvas.drawRect(
-        barRect,
-        Paint()..color = kMarkColor.withValues(alpha: bar.clamp(0.0, 1.0)),
-      );
-    }
+    canvas
+      ..translate(kMarkViewBox.left, kMarkViewBox.top)
+      ..scale(kMarkViewBox.width / 108, kMarkViewBox.height / 108)
+      ..clipRect(Rect.fromLTWH(0, 0, 108 * arc.clamp(0.0, 1.0), 108));
+    final mark = Path()
+      ..fillType = PathFillType.evenOdd
+      ..moveTo(33, 31)
+      ..lineTo(55, 31)
+      ..cubicTo(68, 31, 76, 38, 76, 49)
+      ..cubicTo(76, 57, 71, 63, 63, 66)
+      ..lineTo(75, 78)
+      ..lineTo(63, 78)
+      ..lineTo(47, 61)
+      ..lineTo(54, 61)
+      ..cubicTo(62, 61, 67, 57, 67, 49)
+      ..cubicTo(67, 41, 62, 39, 54, 39)
+      ..lineTo(42, 39)
+      ..lineTo(42, 78)
+      ..lineTo(33, 78)
+      ..close();
+    canvas.drawPath(mark, Paint()..color = const Color(0xFF4F46E5));
+    final detail = Path()
+      ..moveTo(50, 47)
+      ..lineTo(62, 59)
+      ..lineTo(59, 62)
+      ..lineTo(47, 50)
+      ..close();
+    final detailPaint = Paint()..color = const Color(0xFF4F46E5).withValues(alpha: bar.clamp(0.0, 1.0));
+    canvas.drawPath(detail, detailPaint);
+    canvas.drawCircle(const Offset(50, 49), 3, detailPaint);
     final g = glint;
     if (g != null && g > -0.3 && g < 1.3) {
-      final shader = ui.Gradient.linear(
-        Offset(kMarkViewBox.left + kMarkViewBox.width * (g - 0.16), 0),
-        Offset(
-          kMarkViewBox.left + kMarkViewBox.width * (g + 0.16),
-          kMarkViewBox.height * 0.3,
-        ),
-        const [
-          Color(0x00FFFFFF),
-          Color(0x00FFFFFF),
-          Color(0x8CFFFFFF),
-          Color(0x00FFFFFF),
-          Color(0x00FFFFFF),
-        ],
-        const [0, 0.3, 0.5, 0.7, 1],
+      final shine = Paint()..shader = ui.Gradient.linear(
+        Offset(108 * (g - 0.16), 0), Offset(108 * (g + 0.16), 32),
+        const [Color(0x00FFFFFF), Color(0x8CFFFFFF), Color(0x00FFFFFF)],
       );
-      final shine = Paint()..shader = shader;
-      canvas.drawPath(
-        shown,
-        shine
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = kMarkStroke,
-      );
-      if (bar > 0) canvas.drawRect(barRect, shine..style = PaintingStyle.fill);
+      canvas.drawPath(mark, shine);
+      canvas.drawPath(detail, shine);
+      canvas.drawCircle(const Offset(50, 49), 3, shine);
     }
   }
 

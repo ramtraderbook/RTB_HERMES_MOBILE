@@ -226,7 +226,7 @@ void main() {
       final scale = system * _density * factor;
       final name =
           'side menu (${size.width.toInt()}×${size.height.toInt()}), '
-          '${scale.toStringAsFixed(2)}x text: «Console» whole, beside its '
+          '${scale.toStringAsFixed(2)}x text: «RTB Hermes» whole, beside its '
           'logo when both fit';
       testWidgets(name, (tester) async {
         _setView(tester, size);
@@ -263,7 +263,7 @@ void main() {
         );
         final title = find.descendant(
           of: selector,
-          matching: find.text('Console'),
+          matching: find.text('RTB Hermes'),
         );
         final paragraph = _paragraphOf(tester, title);
         _expectInter(paragraph);
@@ -279,7 +279,7 @@ void main() {
         expect(
           paragraph.didExceedMaxLines,
           isFalse,
-          reason: '«Console» is cut (${paragraph.size.width} wide)',
+          reason: '«RTB Hermes» is cut (${paragraph.size.width} wide)',
         );
         if (!_isMaximum(system, factor)) {
           final mark = tester.getRect(
@@ -288,7 +288,7 @@ void main() {
           expect(
             rect.top < mark.center.dy && mark.center.dy < rect.bottom,
             isTrue,
-            reason: '«Console» $rect left its logo\'s line $mark',
+            reason: '«RTB Hermes» $rect left its logo\'s line $mark',
           );
         }
       });

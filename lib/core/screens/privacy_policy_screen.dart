@@ -15,7 +15,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
       FutureBuilder<String>(
         future: rootBundle.loadString('assets/legal/privacy_rtb.md'),
         builder: (context, snapshot) {
-          if (snapshot.hasError) return const Text('Unable to load privacy policy.');
+          if (snapshot.hasError) return Text(Strings.of(context).rtbPrivacyLoadError);
           if (!snapshot.hasData) return const CircularProgressIndicator();
           return CompactMarkdown(data: snapshot.data!, tone: CompactMarkdownTone.body);
         },

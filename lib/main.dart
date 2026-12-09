@@ -9,6 +9,7 @@ import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'core/branding/rtb_branding.dart';
 import 'core/design/ambient_backdrop.dart';
 import 'core/guide/guide_layer.dart';
 import 'core/widgets/artifact_viewer/code_view_prefs.dart';
@@ -3541,7 +3542,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
           builder: (context, font, _) => ValueListenableBuilder<String>(
             valueListenable: localeId,
             builder: (context, locId, _) => MaterialApp(
-              title: 'RTB Hermes Mobile',
+              title: rtbProductName,
               debugShowCheckedModeBanner: false,
               // Scroll con inercia (coasting) en toda la app: un flick sigue
               // rodando y frena solo, en vez del frenazo seco de Material.

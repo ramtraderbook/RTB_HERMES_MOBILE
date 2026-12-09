@@ -83,7 +83,7 @@ SOFTWARE.
     if (!_appLicensesRegistered) {
       LicenseRegistry.addLicense(() async* {
         final projectLicense = await rootBundle.loadString('LICENSE');
-        yield LicenseEntryWithLineBreaks(const ['RTB Hermes Mobile'], projectLicense);
+        yield LicenseEntryWithLineBreaks(const [rtbProductName], projectLicense);
         yield const LicenseEntryWithLineBreaks([
           'hermes-android (upstream)',
         ], _upstreamMitNotice);
@@ -173,7 +173,7 @@ SOFTWARE.
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'RTB Hermes Mobile',
+                      rtbProductName,
                       style: HermesType.display.copyWith(
                         color: colors.textPrimary,
                       ),
@@ -192,7 +192,7 @@ SOFTWARE.
         Padding(
           padding: const EdgeInsets.fromLTRB(4, 14, 4, 0),
           child: Text(
-            '© 2026 RTB (ramtraderbook)',
+            s.rtbCopyright,
             style: HermesType.text.copyWith(color: colors.textSecondary),
           ),
         ),
@@ -205,7 +205,7 @@ SOFTWARE.
               subtitle: s.aboutThirdParty,
               onTap: () => showLicensePage(
                 context: context,
-                applicationName: 'RTB Hermes Mobile',
+                applicationName: rtbProductName,
                 applicationVersion: 'v$_version',
               ),
             ),
@@ -252,7 +252,7 @@ SOFTWARE.
               HermesListRow(
                 key: const Key('about-x-link'),
                 icon: HIcons.language_outlined,
-                title: 'X / Twitter',
+                title: s.rtbSocialTitle,
                 subtitle: '@${widget.xHandle.replaceFirst('@', '')}',
                 onTap: () => _openLink('https://x.com/${widget.xHandle.replaceFirst('@', '')}'),
               ),
@@ -280,7 +280,7 @@ class _FullLicenseScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HermesPage(
-    title: 'GPL-3.0-only',
+    title: Strings.of(context).rtbLicenseTitle,
     children: [
       FutureBuilder<String>(
         future: rootBundle.loadString('LICENSE'),

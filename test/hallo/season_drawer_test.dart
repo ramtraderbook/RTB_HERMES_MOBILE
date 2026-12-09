@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // SPDX-FileCopyrightText: Copyright (c) 2026 XPeta Lab
 
-// The side menu wears the same Console logo as Home's title, seasons
+// The side menu wears the same brand logo as Home's title, seasons
 // included (owner, QA 9623).
 import 'dart:convert';
 
@@ -84,15 +84,21 @@ void main() {
     (DateTime(2026, 10, 31), Season.halloween),
     (DateTime(2026, 12, 25), Season.christmas),
   ]) {
-    testWidgets('side menu: the Console logo beside its title on $day', (
+    testWidgets('side menu: the logo beside its title on $day', (
       tester,
     ) async {
-      seasonClock = () => day;
-      await _openDrawer(tester);
-      expect(find.byKey(const ValueKey('drawer-header-mark')), findsOneWidget);
-      expect(_mark(tester).season, season);
-      expect(find.text('Console'), findsOneWidget);
-      expect(tester.takeException(), isNull);
+      final semantics = tester.ensureSemantics();
+      try {
+        seasonClock = () => day;
+        await _openDrawer(tester);
+        expect(find.byKey(const ValueKey('drawer-header-mark')), findsOneWidget);
+        expect(_mark(tester).season, season);
+        expect(find.text('RTB Hermes'), findsOneWidget);
+        expect(find.bySemanticsLabel(RegExp('RTB Hermes Mobile')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      } finally {
+        semantics.dispose();
+      }
     });
   }
 

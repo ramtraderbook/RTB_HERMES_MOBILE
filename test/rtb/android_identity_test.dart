@@ -47,12 +47,14 @@ void main() {
   test('themed (monochrome) launcher icon uses the RTB mark, not Console', () {
     final mono = File('android/app/src/main/res/drawable/ic_launcher_monochrome.xml')
         .readAsStringSync();
-    expect(mono, contains('M30,32h48v10H30z'));
+    expect(mono, contains('M33 31h22c13 0 21 7 21 18'));
+    expect(mono, contains('M50 47 62 59 59 62 47 50z'));
     final fg = File('android/app/src/main/res/drawable/ic_launcher_foreground.xml')
         .readAsStringSync();
-    expect(fg, contains('M30,32h48v10H30z'));
+    expect(fg, contains('M33 31h22c13 0 21 7 21 18'));
+    expect(fg, contains('M50 47 62 59 59 62 47 50z'));
     expect(File('android/app/src/main/res/values/colors.xml').readAsStringSync(),
-        contains('#0B3D2E'));
+        contains('#121A3A'));
     for (final name in ['ic_launcher.xml', 'ic_launcher_round.xml']) {
       final xml = File('android/app/src/main/res/mipmap-anydpi-v26/$name')
           .readAsStringSync();
@@ -66,7 +68,7 @@ void main() {
     expect(gradle, contains('com.rtb.hermes.mobile'));
     expect(gradle, isNot(contains('dev.xpetalab.hermesconsole')));
     expect(gradle, contains('RTB_KEY_PROPERTIES'));
-    expect(manifest, contains('android:label="RTB Hermes"'));
+    expect(manifest, contains('android:label="RTB Hermes Mobile"'));
     for (final name in ['HermesAssistantRecognitionService', 'HermesVoiceInteractionService', 'HermesVoiceInteractionSessionService']) {
       final elements = RegExp(r'<service\b[^>]*>').allMatches(manifest);
       final service = elements.map((m) => m.group(0)!).singleWhere((s) => s.contains('.$name"'));

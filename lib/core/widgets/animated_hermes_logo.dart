@@ -3,12 +3,11 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../branding/rtb_branding.dart';
 
-/// Console brand mark: terracotta «C» with a cursor bar (transparent PNG).
-const kConsoleMarkAsset = 'assets/branding/console_mark.png';
-
-/// Console app icon (graphite rounded square + mark), for identity rows.
-const kConsoleIconAsset = 'assets/branding/console_icon.png';
+/// Neural R mark and icon, rendered from the brand source artwork.
+const kConsoleMarkAsset = 'assets/branding/rtb_neural_r.png';
+const kConsoleIconAsset = 'assets/branding/rtb_neural_r_icon.png';
 
 /// Logo de marca de Console (la «C» terracota con cursor, fondo transparente).
 ///
@@ -116,9 +115,8 @@ class _AnimatedHermesLogoState extends State<AnimatedHermesLogo>
                 ]
               : null,
         ),
-        // The Console mark is the app identity, identical on every theme
-        // (same as the launcher icon): only the orbit and glow follow the
-        // theme accent; the mark itself is never re-tinted.
+        // The mark stays the same on every theme; only the orbit and glow
+        // follow the theme accent.
         child: Padding(
           padding: EdgeInsets.all(emblemSize * 0.12),
           child: Image.asset(
@@ -145,7 +143,7 @@ class _AnimatedHermesLogoState extends State<AnimatedHermesLogo>
     final lightSurface = theme.brightness == Brightness.light;
 
     return Semantics(
-      label: 'RTB Hermes Mobile',
+      label: rtbProductName,
       image: true,
       child: SizedBox(
         width: widget.size,

@@ -77,7 +77,7 @@ void main() {
     }
   });
 
-  testWidgets('Acerca de muestra el icono de Console', (tester) async {
+  testWidgets('Acerca de muestra el icono Neural R', (tester) async {
     PackageInfo.setMockInitialValues(
       appName: 'Console',
       packageName: 'dev.xpetalab.hermes',
@@ -102,6 +102,6 @@ void main() {
     final provider = icon.image;
     final asset = provider is ResizeImage ? provider.imageProvider : provider;
     expect((asset as AssetImage).assetName, kConsoleIconAsset);
-    expect(kConsoleIconAsset, 'assets/branding/console_icon.png');
+    expect(kConsoleIconAsset, 'assets/branding/rtb_neural_r_icon.png');
   });
 }

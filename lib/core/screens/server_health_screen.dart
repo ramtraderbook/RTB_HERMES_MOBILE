@@ -114,7 +114,13 @@ class _ServerHealthScreenState extends State<ServerHealthScreen>
         ListTile(title: Text(s.healthDashboard)),
         ListTile(title: Text(reachable(value?.dashboardReachable))),
         ListTile(title: Text(s.healthGateway)),
-        ListTile(title: Text(state(value?.gatewayState ?? (value?.gatewayRunning == true ? 'running' : value?.gatewayRunning == false ? 'stopped' : null)))),
+        ListTile(title: Text(value?.gatewayState != null
+            ? state(value!.gatewayState)
+            : value?.gatewayRunning == true
+                ? s.healthRunning
+                : value?.gatewayRunning == false
+                    ? s.healthStopped
+                    : s.healthUnknown)),
         for (final name in const ['telegram', 'discord'])
           ListTile(title: Text('$name: ${state(value?.platforms[name])}')),
         ListTile(title: Text(s.healthConnection)),
