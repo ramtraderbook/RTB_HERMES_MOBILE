@@ -59,10 +59,10 @@ void main() {
     HermesStylePrefs.debugUse(null);
   });
 
-  group('text inks on the body of the boxes, 42 presets', () {
+  group('text inks on the body of the boxes, 44 presets', () {
     test('every ink reads AA (4.5:1) on every surface; the main and the '
         'secondary ink reach 7:1; the tertiary 5.5:1', () {
-      expect(AppTheme.presets.length, 42);
+      expect(AppTheme.presets.length, 44);
       final floors = <String, double>{
         'textPrimary': 7,
         'textSecondary': 7,

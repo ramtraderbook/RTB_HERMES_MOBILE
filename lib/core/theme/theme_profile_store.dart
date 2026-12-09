@@ -80,13 +80,14 @@ final class ThemeProfileStore {
   static const String quarantineKey = 'quarantined_theme_v1';
   static const String legacyThemeKey = 'theme_mode';
   static const String followSystemKey = 'theme_follow_system';
+  static const String migrationKey = 'theme_profile_id_migration_v1';
 
   final SharedPreferences _prefs;
   final String Function() _newId;
 
   bool _loaded = false;
   List<ThemeProfile> _profiles = const [];
-  List<Object?> _futureDocuments = const [];
+  List<String> _futureDocuments = const [];
   String _activeProfileId = AppTheme.defaultThemeId;
   String _activeComponentProfileId = ComponentProfiles.minimal.id;
   bool _hasFutureSchema = false;
@@ -124,10 +125,15 @@ final class ThemeProfileStore {
     }
 
     final valid = <ThemeProfile>[];
-    final future = <Object?>[];
+    final future = <String>[];
+    final rawItems = rawProfiles == null
+        ? <String>[]
+        : _jsonArrayItems(rawProfiles);
+    var itemIndex = 0;
     final warnings = <ThemeProfileWarning>[];
     String? quarantine;
     var needsRewrite = false;
+    final storedIds = <String>{};
 
     if (rawProfiles != null) {
       Object? decodedList;
@@ -145,13 +151,23 @@ final class ThemeProfileStore {
       }
 
       for (final item in decodedList) {
-        if (valid.length + future.length >= maxCustomProfiles) {
+        final rawItem = itemIndex < rawItems.length
+            ? rawItems[itemIndex]
+            : jsonEncode(item);
+        itemIndex++;
+        final document = _normalizeStoredDocument(item);
+        if (document == null) {
           quarantine ??= _safeQuarantine(jsonEncode(item));
           needsRewrite = true;
           continue;
         }
-        final document = _normalizeStoredDocument(item);
-        if (document == null) {
+        final profileData = document['profile'];
+        if (profileData is Map && profileData['id'] is String) {
+          storedIds.add(profileData['id'] as String);
+        } else if (document['id'] is String) {
+          storedIds.add(document['id'] as String);
+        }
+        if (valid.length + future.length >= maxCustomProfiles) {
           quarantine ??= _safeQuarantine(jsonEncode(item));
           needsRewrite = true;
           continue;
@@ -172,7 +188,7 @@ final class ThemeProfileStore {
         } on UnsupportedThemeSchemaException {
           // Preserve a bounded, structurally safe future document byte-for-byte
           // at the JSON-value level. It is not treated as corrupt or rewritten.
-          future.add(document);
+          future.add(rawItem);
           _hasFutureSchema = true;
         } on ThemeProfileCodecException {
           quarantine ??= _safeQuarantine(rawDocument);
@@ -181,30 +197,83 @@ final class ThemeProfileStore {
       }
     }
 
+    // A marker preserves the chosen IDs and selection across interrupted writes.
+    final markerRaw = _prefs.getString(migrationKey);
+    var pendingIds = <String, String>{};
+    String? pendingActive;
+    if (markerRaw != null) {
+      try {
+        final marker = jsonDecode(markerRaw);
+        if (marker is Map && marker['ids'] is Map) {
+          pendingIds = (marker['ids'] as Map).map(
+            (key, value) => MapEntry(key.toString(), value.toString()),
+          );
+          if (marker['active'] is String) pendingActive = marker['active'];
+        }
+      } on FormatException {
+        // Ignore an invalid marker; normal migration can allocate again.
+      }
+    }
+
+    // Older versions allowed custom IDs that may now belong to the catalogue.
+    final migratedIds = <String, String>{};
+    final usedIds = {...storedIds, ...valid.map((profile) => profile.id)};
+    for (var i = 0; i < valid.length; i++) {
+      final profile = valid[i];
+      if (!ThemeProfileAdapter.isBuiltinId(profile.id)) continue;
+      var candidate = pendingIds[profile.id] ?? '${profile.id}-custom';
+      var suffix = 2;
+      if (!pendingIds.containsKey(profile.id)) {
+        while (usedIds.contains(candidate) ||
+            ThemeProfileAdapter.isBuiltinId(candidate)) {
+          candidate = '${profile.id}-custom-${suffix++}';
+        }
+      }
+      usedIds.add(candidate);
+      migratedIds[profile.id] = candidate;
+      valid[i] = profile.copyWith(id: candidate);
+      needsRewrite = true;
+    }
+
     _profiles = List.unmodifiable(valid);
     _futureDocuments = List.unmodifiable(future);
     _warnings = List.unmodifiable(warnings);
 
     final requestedActive =
         _prefs.getString(activeProfileKey) ?? _prefs.getString(legacyThemeKey);
-    _activeProfileId = _resolveActive(requestedActive);
+    _activeProfileId = _resolveActive(
+      pendingActive ?? migratedIds[requestedActive] ?? requestedActive,
+    );
+    if (migratedIds.isNotEmpty && markerRaw == null) {
+      final active = migratedIds[requestedActive] == _activeProfileId
+          ? _activeProfileId
+          : null;
+      final saved = await _prefs.setString(
+        migrationKey,
+        jsonEncode({'ids': migratedIds, 'active': active}),
+      );
+      if (!saved) throw StateError('Could not persist theme migration marker');
+    }
+    if (migratedIds.isNotEmpty) {
+      await _persistProfiles();
+    }
     if (_activeProfileId != requestedActive && requestedActive != null) {
       // Migrated once: both keys carry the survivor, so the first frame of
       // the next start reads it directly and nothing migrates again.
       await _prefs.setString(activeProfileKey, _activeProfileId);
       await _prefs.setString(legacyThemeKey, _activeProfileId);
     }
+    if (markerRaw != null || migratedIds.isNotEmpty) {
+      await _prefs.remove(migrationKey);
+    }
     _activeComponentProfileId = await _readComponentProfile();
 
     if (quarantine != null) {
       await _prefs.setString(quarantineKey, quarantine);
     }
-    if (needsRewrite && !_hasFutureSchema) {
+    if (needsRewrite && !_hasFutureSchema && migratedIds.isEmpty) {
       await _persistProfiles();
     }
-    // If any future-schema document is present, keep the original envelope
-    // byte-for-byte. Re-encoding the list from an older app could silently
-    // downgrade or discard fields it does not understand.
     _loaded = true;
     return _snapshot();
   }
@@ -506,12 +575,54 @@ final class ThemeProfileStore {
   }
 
   Future<void> _persistProfiles() async {
-    final documents = <Object?>[
-      ..._profiles.map(ThemeProfileCodec.toDocument),
+    final documents = <String>[
+      ..._profiles.map(
+        (profile) => jsonEncode(ThemeProfileCodec.toDocument(profile)),
+      ),
       ..._futureDocuments,
     ];
     await _prefs.setInt(schemaVersionKey, themeProfileSchemaVersion);
-    await _prefs.setString(customProfilesKey, jsonEncode(documents));
+    await _prefs.setString(customProfilesKey, '[${documents.join(',')}]');
+  }
+
+  // Split a validated JSON array without re-encoding its elements, preserving
+  // unknown future documents exactly as they appeared in storage.
+  static List<String> _jsonArrayItems(String raw) {
+    try {
+      if (jsonDecode(raw) is! List) return [];
+    } on FormatException {
+      return [];
+    }
+    final items = <String>[];
+    final startArray = raw.indexOf('[');
+    var start = startArray + 1;
+    var depth = 0;
+    var quoted = false;
+    var escaped = false;
+    for (var i = start; i < raw.length; i++) {
+      final char = raw[i];
+      if (quoted) {
+        if (escaped) {
+          escaped = false;
+        } else if (char == r'\') {
+          escaped = true;
+        } else if (char == '"') {
+          quoted = false;
+        }
+      } else if (char == '"') {
+        quoted = true;
+      } else if (char == '{' || char == '[') {
+        depth++;
+      } else if (char == '}' || (char == ']' && depth > 0)) {
+        depth--;
+      } else if (depth == 0 && (char == ',' || char == ']')) {
+        final item = raw.substring(start, i).trim();
+        if (item.isNotEmpty) items.add(item);
+        start = i + 1;
+        if (char == ']') break;
+      }
+    }
+    return items;
   }
 
   static Map<String, dynamic>? _normalizeStoredDocument(Object? value) {

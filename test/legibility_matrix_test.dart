@@ -1,4 +1,4 @@
-// The legibility matrix as a test: every theme the app can wear (the 42
+// The legibility matrix as a test: every theme the app can wear (the 44
 // presets and the Look & Feel derivation on its five backgrounds and ten
 // accents), every pair the widgets paint, measured with the WCAG formulas
 // (support/legibility_matrix.dart). Text reads at AA, icons and control
@@ -30,7 +30,7 @@ void main() {
   });
 
   test('the matrix covers the catalogue and the Look & Feel derivation', () {
-    expect(themes.where((t) => t.family == 'catalog'), hasLength(42));
+    expect(themes.where((t) => t.family == 'catalog'), hasLength(44));
     // 2 light backgrounds x 10 accents + 3 dark backgrounds x 10 accents.
     expect(themes.where((t) => t.family == 'look-feel'), hasLength(50));
     expect(themes.where((t) => t.dark).length, greaterThan(40));

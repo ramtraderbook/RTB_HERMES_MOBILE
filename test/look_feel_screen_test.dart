@@ -181,7 +181,7 @@ void main() {
       }
       _expectBackgroundsOf(Brightness.light);
       expect(
-        find.text('42 complete themes, each with its own style'),
+        find.text('44 complete themes, each with its own style'),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);
@@ -296,7 +296,7 @@ void main() {
     final h = await _pump(tester);
 
     expect(h.prefs.settings.derived, isFalse);
-    expect(find.text('Theme: Console'), findsOneWidget);
+    expect(find.text('Theme: RTB Índigo'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('lfl-return')));
     await tester.pump();
 
@@ -517,7 +517,7 @@ void main() {
     // What «Más temas» does when a theme is chosen (HermesAppState.setThemeId).
     await h.prefs.useList();
     await tester.pump();
-    expect(find.text('Theme: Console'), findsOneWidget);
+    expect(find.text('Theme: RTB Índigo'), findsOneWidget);
     expect(h.prefs.settings.accentId, 'rose');
 
     await tester.tap(find.byKey(const ValueKey('lfl-return')));

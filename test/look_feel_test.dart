@@ -144,7 +144,7 @@ void main() {
   });
 
   group('glass over derived themes', () {
-    // The same two checks glass_look_test makes for the 42 presets, for the
+    // The same two checks glass_look_test makes for the 44 presets, for the
     // derived palettes: nothing is lowered, and every ink reads on the
     // composite surface (4.5:1) and on the reading veil (7:1 / 4.5:1).
     test('5 backgrounds x 3 accents x 3 levels: kept and readable', () {
@@ -291,8 +291,8 @@ void main() {
       expect(dark.darkTheme, isNull);
     });
 
-    test('the catalogue is untouched: 42 presets, fromId unchanged', () {
-      expect(AppTheme.presets, hasLength(42));
+    test('the catalogue is untouched: 44 presets, fromId unchanged', () {
+      expect(AppTheme.presets, hasLength(44));
       final preset = AppTheme.presetById('dracula');
       expect(
         AppTheme.fromId('dracula').hermes.background,

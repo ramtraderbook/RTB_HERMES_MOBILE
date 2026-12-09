@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/theme/theme_profile.dart';
 import 'package:hermes_android/core/theme/theme_profile_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+// ignore: depend_on_referenced_packages
+import 'package:shared_preferences_platform_interface/shared_preferences_platform_interface.dart';
 
 import 'support/theme_profile_fixtures.dart';
 
@@ -31,8 +33,144 @@ Future<(SharedPreferences, ThemeProfileStore)> _newStore(
   );
 }
 
+class _RecordingPreferences extends InMemorySharedPreferencesStore {
+  _RecordingPreferences(super.data) : super.withData();
+
+  final snapshots = <Map<String, Object>>[];
+
+  Future<void> _record() async {
+    final values = await getAll();
+    snapshots.add(values.map((key, value) => MapEntry(key.substring(8), value)));
+  }
+
+  @override
+  Future<bool> setValue(String valueType, String key, Object value) async {
+    final result = await super.setValue(valueType, key, value);
+    await _record();
+    return result;
+  }
+
+  @override
+  Future<bool> remove(String key) async {
+    final result = await super.remove(key);
+    await _record();
+    return result;
+  }
+}
+
 void main() {
   group('ThemeProfileStore migration and restart safety', () {
+    for (final id in ['rtb_indigo', 'rtb_indigo-light']) {
+      test('reserves future document ids while migrating $id', () async {
+        final future = validThemeDocument(id: '$id-custom')
+          ..['schema_version'] = 2;
+        final futureRaw = jsonEncode(future).replaceFirst('{', '{  ');
+        final (prefs, store) = await _newStore({
+          ThemeProfileStore.customProfilesKey:
+              '[${jsonEncode(validThemeDocument(id: id))},$futureRaw]',
+          ThemeProfileStore.activeProfileKey: id,
+        });
+        final snapshot = await store.load();
+        expect(snapshot.customProfiles.single.id, '$id-custom-2');
+        expect(snapshot.activeProfileId, '$id-custom-2');
+        expect(prefs.getString(ThemeProfileStore.customProfilesKey), contains(futureRaw));
+      });
+
+      test('recovers $id after every migration write', () async {
+        final initial = <String, Object>{
+          ThemeProfileStore.customProfilesKey: jsonEncode([
+            validThemeDocument(id: id),
+          ]),
+          ThemeProfileStore.activeProfileKey: id,
+        };
+        final (_, store) = await _newStore(initial);
+        final recorder = _RecordingPreferences(
+          initial.map((key, value) => MapEntry('flutter.$key', value)),
+        );
+        SharedPreferencesStorePlatform.instance = recorder;
+        final first = await store.load();
+        expect(first.activeProfileId, '$id-custom');
+        final snapshots = [initial, ...recorder.snapshots];
+        expect(snapshots.length, greaterThan(1));
+        for (var index = 0; index < snapshots.length; index++) {
+          final (restartedPrefs, restarted) = await _newStore(snapshots[index]);
+          final recovered = await restarted.load();
+          expect(recovered.activeProfileId, '$id-custom', reason: 'write $index');
+          expect(recovered.customById('$id-custom'), isNotNull, reason: 'write $index');
+          final again = await ThemeProfileStore(restartedPrefs).load();
+          expect(again.activeProfileId, recovered.activeProfileId, reason: 'write $index');
+          expect(again.customProfiles, recovered.customProfiles, reason: 'write $index');
+        }
+      });
+
+      test('migrates colliding $id and keeps built-in selectable', () async {
+        final document = validThemeDocument(id: id);
+        final (prefs, store) = await _newStore({
+          ThemeProfileStore.customProfilesKey: jsonEncode([
+            document,
+            validThemeDocument(id: '$id-custom'),
+          ]),
+          ThemeProfileStore.activeProfileKey: id,
+        });
+        final snapshot = await store.load();
+        final migrated = snapshot.customProfiles.first;
+        expect(migrated.id, '$id-custom-2');
+        expect(snapshot.activeProfileId, migrated.id);
+        final original = document['profile'] as Map<String, dynamic>;
+        expect(migrated.name, original['name']);
+        final restarted = await ThemeProfileStore(prefs).load();
+        expect(restarted.activeProfileId, migrated.id);
+        expect(restarted.customById(migrated.id), migrated);
+        await store.activate(id);
+        final selected = await store.load();
+        expect(selected.activeProfileId, id);
+        expect(selected.customById(id), isNull);
+        await store.delete(migrated.id);
+        expect((await store.load()).customById(migrated.id), isNull);
+      });
+
+      test(
+        'migration survives restart with an untouched future document: $id',
+        () async {
+          final future = validThemeDocument(id: 'future')
+            ..['schema_version'] = 2;
+          final futureRaw = jsonEncode(future).replaceFirst('{', '{  ');
+          final (prefs, store) = await _newStore({
+            ThemeProfileStore.customProfilesKey:
+                '[${jsonEncode(validThemeDocument(id: id))},$futureRaw]',
+            ThemeProfileStore.activeProfileKey: id,
+          });
+          final first = await store.load();
+          final migratedId = first.customProfiles.single.id;
+          expect(first.activeProfileId, migratedId);
+          expect(
+            prefs.getString(ThemeProfileStore.customProfilesKey),
+            contains(futureRaw),
+          );
+          await store.activate(id);
+          final restarted = ThemeProfileStore(prefs);
+          final snapshot = await restarted.load();
+          expect(snapshot.activeProfileId, id);
+          expect(snapshot.customById(migratedId), isNotNull);
+          await restarted.delete(migratedId);
+          expect((await restarted.load()).customById(migratedId), isNull);
+          expect(
+            prefs.getString(ThemeProfileStore.customProfilesKey),
+            contains(futureRaw),
+          );
+        },
+      );
+
+      test('import reserves built-in id $id', () async {
+        final (_, store) = await _newStore({}, generatedIds: ['new-custom']);
+        final result = await store.importProfile(
+          jsonEncode(validThemeDocument(id: id)),
+        );
+        expect(result.profile.id, 'new-custom');
+        expect((await store.load()).customById(id), isNull);
+      });
+    }
+
     test(
       'migrates legacy preset selection without writing custom payload',
       () async {
@@ -89,7 +227,10 @@ void main() {
 
         expect(snapshot.customProfiles.single.id, 'low-contrast');
         expect(snapshot.activeProfileId, 'rtb_indigo');
-        expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'rtb_indigo');
+        expect(
+          prefs.getString(ThemeProfileStore.activeProfileKey),
+          'rtb_indigo',
+        );
       },
     );
 
@@ -115,7 +256,10 @@ void main() {
 
         expect(snapshot.activeProfileId, 'rtb_indigo');
         expect(snapshot.customById(profile.id), unsafeDraft);
-        expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'rtb_indigo');
+        expect(
+          prefs.getString(ThemeProfileStore.activeProfileKey),
+          'rtb_indigo',
+        );
         expect(prefs.getString(ThemeProfileStore.legacyThemeKey), 'rtb_indigo');
       },
     );
@@ -346,7 +490,10 @@ void main() {
         final snapshot = await store.load();
         expect(snapshot.activeProfileId, 'rtb_indigo');
         expect(snapshot.customProfiles, isEmpty);
-        expect(prefs.getString(ThemeProfileStore.activeProfileKey), 'rtb_indigo');
+        expect(
+          prefs.getString(ThemeProfileStore.activeProfileKey),
+          'rtb_indigo',
+        );
         expect(prefs.getString(ThemeProfileStore.legacyThemeKey), 'rtb_indigo');
       },
     );

@@ -130,7 +130,7 @@ void main() {
 
   group('Outline on every theme', () {
     test('the flag of the terminal looks is on, and nothing else moves', () {
-      expect(themes.length, 43); // 42 presets + a Theme Studio profile
+      expect(themes.length, 45); // 44 presets + a Theme Studio profile
       for (final MapEntry(key: id, value: theme) in themes.entries) {
         final out = _contour(theme);
         final a = theme.hermes;
@@ -205,7 +205,7 @@ void main() {
     });
 
     test('text reads on every surface of every theme, as the palette tests '
-        'ask (42 presets and a Studio theme)', () {
+        'ask (44 presets and a Studio theme)', () {
       final fails = <String>[];
       for (final MapEntry(key: id, value: theme) in themes.entries) {
         final c = _contour(theme).hermes;
