@@ -97,6 +97,17 @@ def main(argv=None):
         if package != PACKAGE:
             raise ValueError('APK package ID does not match com.rtb.hermes.mobile.')
         report['steps'].append('package')
+        if args.apk:
+            step = 'version'
+            pubspec = (ROOT / 'pubspec.yaml').read_text(encoding='utf-8')
+            versions = re.findall(r'^version:\s*([^\s+#]+)\+(\d+)\s*(?:#.*)?$', pubspec, re.M)
+            if len(versions) != 1:
+                raise ValueError('Pubspec must contain exactly one version name and build number.')
+            name = run_step('version-name', [sdk_tool('apkanalyzer'), 'manifest', 'version-name', str(apk)]).strip()
+            code = run_step('version-code', [sdk_tool('apkanalyzer'), 'manifest', 'version-code', str(apk)]).strip()
+            if (name, code) != versions[0]:
+                raise ValueError('APK version does not match pubspec version.')
+            report['steps'].append('version')
         step = 'signature'
         signature = run_step('signature', [sdk_tool('apksigner'), 'verify', '--verbose', '--print-certs', str(apk)])
         if not re.search(r'Verified using v[2-9] scheme .*: true', signature, re.I):

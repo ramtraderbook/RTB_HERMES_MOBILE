@@ -35,6 +35,8 @@ by `python tool/rtb/render_brand_icons.py` using Pillow.
 
 | Current file | SHA-256 |
 |---|---|
+| `assets/branding/rtb_neural_r.png` | `02732a7269e153f97f861f4df54fc8f2cd547d3dc37de2fab2c9e418a1d281b5` |
+| `assets/branding/rtb_neural_r_icon.png` | `d80e0e234308f28e1593d540b8675db25a06233f346ec20101f63a770d2bcb1c` |
 | `assets/branding/rtb_neural_r.svg` | `bd023f7b44976bffa7f0e038abc038ccf486bccbf8b6531381a3613c528a6e69` |
 | `assets/branding/rtb_neural_r_mono.svg` | `bd023f7b44976bffa7f0e038abc038ccf486bccbf8b6531381a3613c528a6e69` |
 | `assets/branding/rtb_neural_r_adaptive_foreground.svg` | `bd023f7b44976bffa7f0e038abc038ccf486bccbf8b6531381a3613c528a6e69` |

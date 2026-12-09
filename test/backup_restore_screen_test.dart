@@ -14,6 +14,7 @@ import 'package:hermes_android/core/screens/backup_restore_screen.dart';
 import 'package:hermes_android/core/services/action_follower.dart';
 import 'package:hermes_android/core/services/app_lock.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
+import 'package:hermes_android/core/theme/theme_contrast.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -76,8 +77,9 @@ void main() {
     AppLockService appLock, {
     Future<bool> Function(BuildContext, AppLockService, String)? verify,
     Future<File?> Function()? pick,
+    String themeId = 'dark',
   }) => MaterialApp(
-    theme: AppTheme.fromId('dark'),
+    theme: AppTheme.fromId(themeId),
     locale: const Locale('en'),
     localizationsDelegates: Strings.localizationsDelegates,
     supportedLocales: Strings.supportedLocales,
@@ -229,6 +231,19 @@ void main() {
     expect(refreshes, 1);
     expect(find.text('Restore finished'), findsOneWidget);
   });
+
+  for (final themeId in ['rtb_indigo', 'console']) {
+    testWidgets('$themeId restore confirmation has AA contrast', (tester) async {
+      final file = await zip();
+      await open(tester, app(await lock(enabled: true), pick: () async => file, themeId: themeId));
+      await pickZipAndWait(tester);
+      final button = tester.widget<FilledButton>(find.byKey(const ValueKey('backup-restore-confirm')));
+      final background = button.style!.backgroundColor!.resolve({})!;
+      final foreground = button.style!.foregroundColor!.resolve({})!;
+      expect(ThemeContrast.ratio(foreground, background), greaterThanOrEqualTo(4.5));
+      expect(gateway.calls, ['probe']);
+    });
+  }
 
   testWidgets('a failed import shows the server lines and the recovery hint', (
     tester,

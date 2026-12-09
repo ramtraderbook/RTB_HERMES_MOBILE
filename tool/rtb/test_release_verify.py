@@ -12,6 +12,27 @@ SPEC.loader.exec_module(module)
 
 
 class ReleaseVerifyTest(unittest.TestCase):
+    def test_existing_apk_version_matches_pubspec(self):
+        signature = 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64
+        for name, code, expected in [('2.0.0', '14037', 0), ('1.4.4', '14037', 1), ('2.0.0', '14036', 1), ('', '14037', 1)]:
+            with self.subTest(name=name, code=code), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                (root / 'pubspec.yaml').write_text('name: test\nversion: 2.0.0+14037\n')
+                apk = root / 'input.apk'
+                apk.write_bytes(b'apk')
+                calls = []
+                def run(step, args):
+                    calls.append((step, args))
+                    return {'package': module.PACKAGE, 'version-name': name, 'version-code': code, 'signature': signature}.get(step, '')
+                with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run):
+                    self.assertEqual(module.main(['version', '--apk', str(apk)]), expected)
+                report = json.loads((root / '.toolchain/evidence/release-version/report.json').read_text())
+                self.assertEqual(report['status'], 'pass' if expected == 0 else 'fail')
+                self.assertEqual(any('version-name' in args for _, args in calls), True)
+                if expected:
+                    self.assertEqual(report['failed_step'], 'version')
+                    self.assertNotIn('signature', [step for step, _ in calls])
+
     def test_failures_identify_step_and_redact_external_output(self):
         scenarios = [
             ('sign-preflight', False, None), ('build', True, None),
@@ -62,12 +83,13 @@ class ReleaseVerifyTest(unittest.TestCase):
     def test_apksigner_v2_signer_format(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / 'pubspec.yaml').write_text('version: 2.0.0+14037\n')
             apk = root / 'input.apk'
             apk.write_bytes(b'apk')
             signature = ('Verified using v2 scheme (APK Signature Scheme v2): true\n'
                          'Number of signers: 1\nV2 Signer: certificate SHA-256 digest: ' + 'b' * 64 + '\n')
             def run(step, args):
-                return {'package': 'com.rtb.hermes.mobile', 'signature': signature}.get(step, '')
+                return {'package': 'com.rtb.hermes.mobile', 'version-name': '2.0.0', 'version-code': '14037', 'signature': signature}.get(step, '')
             with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run):
                 self.assertEqual(module.main(['v2', '--apk', str(apk)]), 0)
             report = json.loads((root / '.toolchain/evidence/release-v2/report.json').read_text())
@@ -76,12 +98,17 @@ class ReleaseVerifyTest(unittest.TestCase):
     def test_destination_findings_reported_on_failure_without_other_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / 'pubspec.yaml').write_text('version: 2.0.0+14037\n')
             apk = root / 'input.apk'
             apk.write_bytes(b'apk')
             signature = 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64
             def run(args, **kwargs):
                 if 'application-id' in args:
                     return subprocess.CompletedProcess(args, 0, 'com.rtb.hermes.mobile\n', '')
+                if 'version-name' in args:
+                    return subprocess.CompletedProcess(args, 0, '2.0.0\n', '')
+                if 'version-code' in args:
+                    return subprocess.CompletedProcess(args, 0, '14037\n', '')
                 if '--print-certs' in args:
                     return subprocess.CompletedProcess(args, 0, signature, '')
                 if 'static' in args:
@@ -106,13 +133,14 @@ class ReleaseVerifyTest(unittest.TestCase):
     def test_debug_skips_are_recorded(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / 'pubspec.yaml').write_text('version: 2.0.0+14037\n')
             apk = root / 'input.apk'
             apk.write_bytes(b'apk')
             signature = 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64
             def run(step, args):
                 if step == 'destinations':
                     return module.DestinationOutput('automatic github.com\n', 'skipped: debug-only assets/flutter_assets/kernel_blob.bin\n')
-                return {'package': module.PACKAGE, 'signature': signature}.get(step, '')
+                return {'package': module.PACKAGE, 'version-name': '2.0.0', 'version-code': '14037', 'signature': signature}.get(step, '')
             with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run):
                 self.assertEqual(module.main(['debug', '--apk', str(apk)]), 0)
             report = json.loads((root / '.toolchain/evidence/release-debug/report.json').read_text())
@@ -123,13 +151,14 @@ class ReleaseVerifyTest(unittest.TestCase):
         for accept in (False, True):
             with self.subTest(accept=accept), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
+                (root / 'pubspec.yaml').write_text('version: 2.0.0+14037\n')
                 apk = root / 'input.apk'
                 apk.write_bytes(b'apk')
                 signature = 'Verified using v2 scheme (APK Signature Scheme v2): true\nSigner #1 certificate SHA-256 digest: ' + 'a' * 64
                 def run(step, args):
                     if step == 'destinations':
                         return module.DestinationOutput('', 'SKIPPED large-entry\nTRUNCATED other-entry')
-                    return {'package': module.PACKAGE, 'signature': signature}.get(step, '')
+                    return {'package': module.PACKAGE, 'version-name': '2.0.0', 'version-code': '14037', 'signature': signature}.get(step, '')
                 with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run):
                     args = ['incomplete', '--apk', str(apk)] + (['--accept-incomplete'] if accept else [])
                     self.assertEqual(module.main(args), 0 if accept else 1)
@@ -177,6 +206,7 @@ class ReleaseVerifyTest(unittest.TestCase):
     def test_apk_failure_is_fail_fast_and_redacted(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
+            (root / 'pubspec.yaml').write_text('version: 2.0.0+14037\n')
             apk = root / 'input.apk'
             apk.write_bytes(b'apk')
             calls = []
@@ -184,10 +214,10 @@ class ReleaseVerifyTest(unittest.TestCase):
                 calls.append(step)
                 if step == 'signature':
                     raise RuntimeError('secret-material')
-                return 'com.rtb.hermes.mobile'
+                return {'version-name': '2.0.0', 'version-code': '14037'}.get(step, 'com.rtb.hermes.mobile')
             with patch.object(module, 'ROOT', root), patch.object(module, 'run_step', side_effect=run):
                 self.assertEqual(module.main(['test', '--apk', str(apk)]), 1)
-            self.assertEqual(calls, ['package', 'signature'])
+            self.assertEqual(calls, ['package', 'version-name', 'version-code', 'signature'])
             for name in ('report.json', 'report.md'):
                 self.assertNotIn('secret-material', (root / '.toolchain/evidence/release-test' / name).read_text())
 

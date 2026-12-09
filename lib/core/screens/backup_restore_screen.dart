@@ -24,6 +24,7 @@ import '../services/dashboard_backup_gateway.dart';
 import '../services/restore_refresh.dart';
 import '../services/screen_security.dart';
 import '../theme/app_theme.dart';
+import '../theme/theme_contrast.dart';
 import '../widgets/hermes_app_bar.dart';
 import '../widgets/hermes_notice.dart';
 import '../widgets/hermes_ui.dart' show HermesGroup, HermesNavRow;
@@ -624,7 +625,7 @@ class _BackupRestoreScreenState extends State<BackupRestoreScreen>
         key: const ValueKey('backup-restore-confirm'),
         style: FilledButton.styleFrom(
           backgroundColor: colors.error,
-          foregroundColor: Colors.white,
+          foregroundColor: ThemeContrast.bestBlackOrWhite(colors.error),
           minimumSize: const Size.fromHeight(48),
         ),
         onPressed: () => unawaited(

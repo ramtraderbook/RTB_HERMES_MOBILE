@@ -402,7 +402,10 @@ void main() {
     return tester.getRect(find.byKey(_footKey)).height;
   }
 
-  for (final themeId in const ['classic-dark', 'classic']) {
+  for (final themeId in const [
+    'classic-dark', 'classic', 'rtb_indigo', 'rtb_indigo-light',
+  ]) {
+    if (themeId == 'classic-dark' || themeId == 'classic') {
     testWidgets('$themeId: image behind reads through B, A stays flat; '
         'geometry and focus kept', (tester) async {
       final fixture = _Fixture();
@@ -465,6 +468,7 @@ void main() {
       print('foot glass $themeId band spread $measures');
       await tester.pumpWidget(const SizedBox.shrink());
     });
+    }
 
     testWidgets('$themeId: ghost of the text behind, per piece, against '
         'its control (owner: composer <= 1.1, context <= 1.05)', (tester) async {

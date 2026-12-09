@@ -58,8 +58,8 @@
     },
     {
       "kind": "asset",
-      "license": "NOASSERTION",
-      "licenseEvidence": "none",
+      "license": "GPL-3.0-only",
+      "licenseEvidence": "ASSET_PROVENANCE.md",
       "path": "assets/branding/rtb_neural_r.png",
       "sha256": "02732a7269e153f97f861f4df54fc8f2cd547d3dc37de2fab2c9e418a1d281b5",
       "size": 11477
@@ -82,8 +82,8 @@
     },
     {
       "kind": "asset",
-      "license": "NOASSERTION",
-      "licenseEvidence": "none",
+      "license": "GPL-3.0-only",
+      "licenseEvidence": "ASSET_PROVENANCE.md",
       "path": "assets/branding/rtb_neural_r_icon.png",
       "sha256": "d80e0e234308f28e1593d540b8675db25a06233f346ec20101f63a770d2bcb1c",
       "size": 30120
@@ -601,5 +601,5 @@
       "size": 10103
     }
   ],
-  "inputFingerprint": "41230b2a23db9038520136ee8d8b1659aef601990915e17bbbcff04606caf1b9"
+  "inputFingerprint": "d3a8b8638c1269a94aeeee6c758104a5c745396ea93956514209830bacf70f18"
 }
