@@ -19,6 +19,7 @@ import '../../browser/open_web_link.dart';
 import '../../design/tokens.dart';
 import '../../screens/image_viewer_screen.dart';
 import '../../services/chat_stream_trace.dart';
+import '../../services/link_opening_prefs.dart';
 import '../../services/media_dimensions.dart' show imageDimensionsFromHeader;
 import '../../theme/app_theme.dart';
 import '../../theme/theme_contrast.dart';
@@ -349,9 +350,7 @@ bool isAllowedMarkdownLinkScheme(String? href) {
 
 /// Abre un enlace tocado dentro del markdown del chat (usuario o agente),
 /// validando el esquema con [isAllowedMarkdownLinkScheme] antes de lanzarlo.
-/// Un enlace `http`/`https` se abre dentro de la app, en el navegador
-/// integrado ([openWebLinkInApp], decisión de the owner para 1.4.0; Desktop lo
-/// abre fuera); `mailto:` sigue yendo a la app de correo.
+/// Web links follow the browser preference; mail links use the system app.
 const _nonFileRefSchemes = {
   'file', 'javascript', 'data', 'content', 'intent', 'vbscript', 'blob',
   'http', 'https', 'mailto',
@@ -393,7 +392,7 @@ Future<void> openChatMarkdownLink(BuildContext context, String? href) async {
     return;
   }
   final uri = Uri.parse(href!);
-  if (openWebLinkInApp(context, uri)) return;
+  if (!LinkOpeningPrefs.openOutside && openWebLinkInApp(context, uri)) return;
   try {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   } catch (e) {

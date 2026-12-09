@@ -231,6 +231,7 @@ void main() {
         s.notifRunsTitle,
         s.notifRoutineDetailsTitle,
         s.pekKanbanSwitchTitle,
+        s.notifStopActionTitle,
         s.notifForegroundTitle,
       ]);
       final cron = tester.widget<HermesSelectField<CronNoticeMode>>(
@@ -274,6 +275,21 @@ void main() {
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getBool('notif_background_listen'), isNot(isTrue));
       expect(prefs.getString('bg_watch_runs'), '[]');
+      expect(tester.takeException(), isNull);
+      await closeScreen(tester, activeChats);
+    });
+
+    testWidgets('the Stop action of running rows can be hidden', (tester) async {
+      installPlatform('en');
+      final activeChats = await openScreen(tester, logicalSize: const Size(900, 2400));
+      final s = Strings.of(tester.element(find.byType(NotificationSettingsScreen)));
+      HermesSwitchTile tile() => tester.widgetList<HermesSwitchTile>(find.byType(HermesSwitchTile)).singleWhere((t) => t.title == s.notifStopActionTitle);
+      expect(tile().value, isTrue);
+      tile().onChanged!(false);
+      await tester.pump();
+      await tester.pump();
+      expect((await SharedPreferences.getInstance()).getBool('notif_hide_stop_action'), isTrue);
+      expect(tile().value, isFalse);
       expect(tester.takeException(), isNull);
       await closeScreen(tester, activeChats);
     });

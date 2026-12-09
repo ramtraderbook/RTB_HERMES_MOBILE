@@ -66,7 +66,9 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../services/message_reaction_prefs.dart';
 import '../services/motion_prefs.dart';
 import '../services/pinned_prompt_prefs.dart';
+import '../services/link_opening_prefs.dart';
 import '../services/reasoning_disclosure_prefs.dart';
+import '../services/session_swipe_prefs.dart';
 import '../widgets/hermes_app_bar.dart';
 import 'backup_restore_screen.dart';
 import '../widgets/diagnostic_bundle_tile.dart';
@@ -536,6 +538,17 @@ List<Widget> settingsSectionRows(
             ),
           ),
           ListenableBuilder(
+            listenable: SessionSwipePrefs.shared,
+            builder: (context, _) => HermesToggleRow(
+              key: const ValueKey('settings-swipe-archive'),
+              icon: HIcons.archive_outlined,
+              title: Strings.of(context).slSwipeArchiveTitle,
+              subtitle: Strings.of(context).slSwipeArchiveSubtitle,
+              value: SessionSwipePrefs.shared.archivesOnSwipe,
+              onChanged: SessionSwipePrefs.shared.setArchivesOnSwipe,
+            ),
+          ),
+          ListenableBuilder(
             listenable: PinnedPromptPrefs.shared,
             builder: (context, _) => HermesToggleRow(
               key: const ValueKey('settings-pinned-prompt'),
@@ -556,6 +569,19 @@ List<Widget> settingsSectionRows(
               subtitle: Strings.of(context).fluidReasoningCollapsedDesc,
               value: ReasoningDisclosurePrefs.shared.collapsedByDefault,
               onChanged: ReasoningDisclosurePrefs.shared.setCollapsedByDefault,
+            ),
+          ),
+          // A link of a conversation stays with the conversation by default;
+          // this is the opt-in for links that need the person's own sessions.
+          ListenableBuilder(
+            listenable: LinkOpeningPrefs.shared,
+            builder: (context, _) => HermesToggleRow(
+              key: const ValueKey('settings-links-outside'),
+              icon: HIcons.open_in_browser_rounded,
+              title: Strings.of(context).linkOpenOutsideTitle,
+              subtitle: Strings.of(context).linkOpenOutsideDesc,
+              value: LinkOpeningPrefs.shared.opensOutside,
+              onChanged: LinkOpeningPrefs.shared.setOpenOutside,
             ),
           ),
           // The typing cursor is how a reply looks while it streams: a chat
