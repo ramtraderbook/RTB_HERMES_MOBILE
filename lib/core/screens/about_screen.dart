@@ -253,7 +253,7 @@ SOFTWARE.
                 key: const Key('about-x-link'),
                 icon: HIcons.language_outlined,
                 title: 'X / Twitter',
-                subtitle: widget.xHandle,
+                subtitle: '@${widget.xHandle.replaceFirst('@', '')}',
                 onTap: () => _openLink('https://x.com/${widget.xHandle.replaceFirst('@', '')}'),
               ),
           ],

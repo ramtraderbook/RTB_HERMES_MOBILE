@@ -1,2 +1,2 @@
-/// RTB's X handle, without the leading @. Empty until one is provided.
-const String rtbXHandle = '';
+/// RTB's X handle, without the leading @.
+const String rtbXHandle = 'ramTraderBook';
