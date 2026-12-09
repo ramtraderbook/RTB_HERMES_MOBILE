@@ -517,6 +517,11 @@ class SystemSttEngine implements SttEngine {
   }
 }
 
+/// Optional recorder state notifications for runtimes that detect input loss.
+abstract interface class RecorderStateSttRuntime implements WhisperSttRuntime {
+  Stream<RecordState> get stateChanges;
+}
+
 /// Frontera inyectable con grabación y Whisper para probar arranques tardíos.
 abstract class WhisperSttRuntime {
   Future<bool> hasPermission();
@@ -604,6 +609,7 @@ class _WhisperListenOperation {
   final VoiceLatencyTurn? latencyTurn;
   bool cancelled = false;
   bool started = false;
+  bool inputLost = false;
 }
 
 /// Whisper on-device (whisper.cpp). Graba a WAV 16 kHz mono y transcribe al
@@ -686,6 +692,7 @@ class WhisperSttEngine implements SttEngine {
 
   // Estado del VAD.
   StreamSubscription<Amplitude>? _ampSub;
+  StreamSubscription<RecordState>? _recordStateSub;
   Timer? _idleSilenceTimer;
   bool _heardSpeech = false;
   DateTime? _silenceSince;
@@ -864,6 +871,18 @@ class WhisperSttEngine implements SttEngine {
         return;
       }
       operation.started = true;
+      if (runtime is RecorderStateSttRuntime) {
+        _recordStateSub = runtime.stateChanges.listen((state) {
+          if (state == RecordState.pause &&
+              _isCurrent(operation) &&
+              !_stopping) {
+            operation.inputLost = true;
+            _stopping = true;
+            _onSpeechEnd?.call();
+            unawaited(stop());
+          }
+        });
+      }
       onCaptureReady?.call();
       _startedAt = DateTime.now();
       _takeStartedAt = _clock();
@@ -1093,6 +1112,7 @@ class WhisperSttEngine implements SttEngine {
     final silentTake =
         rejectSilentCapture &&
         wasStarted &&
+        !(operation?.inputLost ?? false) &&
         _isSilentTake(discardAutomaticStop);
     if (operation != null) operation.cancelled = true;
     _operation = null;
@@ -1138,6 +1158,8 @@ class WhisperSttEngine implements SttEngine {
     bool silentTake = false,
     required VoiceLatencyTurn? latencyTurn,
   }) async {
+    await _recordStateSub?.cancel();
+    _recordStateSub = null;
     await _ampSub?.cancel();
     _ampSub = null;
     onLevel?.call(0);
@@ -1244,6 +1266,8 @@ class WhisperSttEngine implements SttEngine {
     _disposeFuture = () async {
       await _stopTail;
       await _startupTail;
+      await _recordStateSub?.cancel();
+      _recordStateSub = null;
       if (wasStarted) {
         String? path;
         try {

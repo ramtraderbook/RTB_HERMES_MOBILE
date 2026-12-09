@@ -72,7 +72,7 @@ typedef HermesTranscribeRequest =
 /// Exception: with live dictation on (`stt.streaming`), the composer
 /// dictation also streams to that same server while the user speaks.
 class HermesServerSttRuntime
-    implements WhisperSttRuntime, LiveCaptureSttRuntime {
+    implements WhisperSttRuntime, LiveCaptureSttRuntime, RecorderStateSttRuntime {
   HermesServerSttRuntime({
     required this.transcribeRequest,
     AudioRecorder? recorder,
@@ -111,6 +111,9 @@ class HermesServerSttRuntime
   AudioRecorder? _lazyRecorder;
   AudioRecorder get _recorder =>
       _injectedRecorder ?? (_lazyRecorder ??= AudioRecorder());
+
+  @override
+  Stream<RecordState> get stateChanges => _recorder.onStateChanged();
 
   @override
   Future<bool> hasPermission() => _recorder.hasPermission();

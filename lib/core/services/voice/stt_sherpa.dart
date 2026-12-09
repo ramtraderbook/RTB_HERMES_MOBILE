@@ -797,6 +797,8 @@ abstract class SherpaSttRuntime {
 
   Future<Stream<Uint8List>> startStream();
 
+  Stream<RecordState> get stateChanges;
+
   Future<void> stop();
 
   Future<void> dispose();
@@ -842,6 +844,9 @@ class _PluginSherpaSttRuntime implements SherpaSttRuntime {
       _recorder.startStream(kSherpaSttRecordConfig);
 
   @override
+  Stream<RecordState> get stateChanges => _recorder.onStateChanged();
+
+  @override
   Future<void> stop() => _recorder.stop();
 
   @override
@@ -866,6 +871,7 @@ class _SherpaListenOperation {
   double peakLevel = 0;
   bool cancelled = false;
   bool started = false;
+  bool inputLost = false;
   String? workerError;
 }
 
@@ -1023,6 +1029,7 @@ class SherpaSttEngine
   StreamSubscription<SherpaSttWorkerUpdate>? _workerUpdates;
 
   StreamSubscription<Uint8List>? _audioSub;
+  StreamSubscription<RecordState>? _stateSub;
   Timer? _idleSilenceTimer;
   StreamController<SttResult>? _controller;
   void Function()? _onSpeechEnd;
@@ -1169,6 +1176,8 @@ class SherpaSttEngine
     final previousStop = _stopTail;
     final result = () async {
       await previousStop;
+      await _stateSub?.cancel();
+      _stateSub = null;
       await _audioSub?.cancel();
       _audioSub = null;
       try {
@@ -1419,6 +1428,12 @@ class SherpaSttEngine
         return;
       }
       operation.started = true;
+      _stateSub = _runtime.stateChanges.listen((state) {
+        if (state == RecordState.pause && _isCurrent(operation)) {
+          operation.inputLost = true;
+          _autoStop();
+        }
+      });
       _startedAt = DateTime.now();
       micMs = perf.elapsedMilliseconds;
       debugPrint(
@@ -1461,6 +1476,8 @@ class SherpaSttEngine
         'generation=${operation.generation} error=${error.runtimeType}',
       );
       if (_isCurrent(operation) && !controller.isClosed) {
+        await _stateSub?.cancel();
+        _stateSub = null;
         await _audioSub?.cancel();
         _audioSub = null;
         try {
@@ -1653,6 +1670,8 @@ class SherpaSttEngine
     required bool wasStarted,
     required Future<void> startupAtStop,
   }) async {
+    await _stateSub?.cancel();
+    _stateSub = null;
     await _audioSub?.cancel();
     _audioSub = null;
     try {
@@ -1719,9 +1738,14 @@ class SherpaSttEngine
         'controller_closed=${controller.isClosed}',
       );
       operation?.latencyTurn?.mark(VoiceLatencyPoint.sttFinal);
-      controller.add(
-        SttResult(operation?.committed.join(' ').trim() ?? '', true),
-      );
+      final text = operation?.committed.join(' ').trim() ?? '';
+      if (text.isEmpty && (operation?.inputLost ?? false)) {
+        controller.addError(
+          const SttCaptureFailure(SttCaptureFailureKind.micUnavailable),
+        );
+      } else {
+        controller.add(SttResult(text, true));
+      }
       await controller.close();
     } catch (_) {
       operation?.pendingAudio.clear();
@@ -1753,6 +1777,8 @@ class SherpaSttEngine
       await _stopTail;
       await _startupTail;
       await _capturedTranscriptionTail;
+      await _stateSub?.cancel();
+      _stateSub = null;
       await _audioSub?.cancel();
       _audioSub = null;
       final controller = _controller;

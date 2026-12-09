@@ -271,6 +271,8 @@ class _FakeServerSession implements ServerSttSession {
 }
 
 class _FakeSherpaRuntime implements SherpaSttRuntime {
+  @override
+  Stream<RecordState> get stateChanges => const Stream.empty();
   Future<bool> permission = Future<bool>.value(true);
   Future<bool> ready = Future<bool>.value(true);
   Future<void> preparing = Future<void>.value();

@@ -47,6 +47,10 @@ class _FakeRuntime implements SherpaSttRuntime {
   final StreamController<Uint8List> audio =
       StreamController<Uint8List>.broadcast();
 
+  final states = StreamController<RecordState>.broadcast();
+  @override
+  Stream<RecordState> get stateChanges => states.stream;
+
   int prepareCalls = 0;
   int startCalls = 0;
   int stopCalls = 0;
@@ -307,6 +311,40 @@ SherpaSttEngine _engine(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  test('disconnected microphone finalizes the recognized take', () async {
+    final runtime = _FakeRuntime();
+    final worker = _FakeWorker()..flushSegments = ['Recognized speech'];
+    final engine = _engine(runtime, worker);
+    addTearDown(engine.dispose);
+    final ready = Completer<void>();
+    final result = engine.listen(continuous: true, onCaptureReady: ready.complete).toList();
+    await ready.future;
+    runtime.states.add(RecordState.pause);
+    final results = await result.timeout(const Duration(seconds: 1));
+    expect(results.last.text, 'Recognized speech');
+    expect(results.last.isFinal, isTrue);
+    expect(runtime.states.hasListener, isFalse);
+  });
+
+  test('disconnected microphone without text reports unavailable', () async {
+    final runtime = _FakeRuntime();
+    final engine = _engine(runtime, _FakeWorker());
+    addTearDown(engine.dispose);
+    final ready = Completer<void>();
+    final result = engine.listen(continuous: true, onCaptureReady: ready.complete).toList();
+    await ready.future;
+    runtime.states.add(RecordState.pause);
+    await expectLater(
+      result.timeout(const Duration(seconds: 1)),
+      throwsA(isA<SttCaptureFailure>().having(
+        (failure) => failure.kind,
+        'kind',
+        SttCaptureFailureKind.micUnavailable,
+      )),
+    );
+    expect(runtime.states.hasListener, isFalse);
+  });
 
   test('dictado local captura habla con el preset acústico de Desktop', () {
     _expectDesktopSpeechCaptureConfig();

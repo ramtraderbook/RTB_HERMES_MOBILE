@@ -20,6 +20,7 @@ class _FakeRecorder extends Fake implements AudioRecorder {
   final List<RecordConfig> fileStarts = [];
   final List<RecordConfig> streamStarts = [];
   StreamController<Uint8List>? audio;
+  final states = StreamController<RecordState>.broadcast();
   int stops = 0;
   bool disposed = false;
 
@@ -40,6 +41,9 @@ class _FakeRecorder extends Fake implements AudioRecorder {
     audio = StreamController<Uint8List>();
     return audio!.stream;
   }
+
+  @override
+  Stream<RecordState> onStateChanged() => states.stream;
 
   @override
   Stream<Amplitude> onAmplitudeChanged(Duration interval) =>
@@ -433,6 +437,39 @@ void main() {
       lang: 'es',
     );
 
+    test('disconnected microphone finalizes file capture', () async {
+      final e = engine(runtime(liveOffered: false));
+      addTearDown(e.dispose);
+      final ready = Completer<void>();
+      final result = e.listen(continuous: true, onCaptureReady: ready.complete).toList();
+      await ready.future;
+      recorder.states.add(RecordState.pause);
+      final results = await result.timeout(const Duration(seconds: 1));
+      expect(results.single.text, 'por la grabación');
+      expect(results.single.isFinal, isTrue);
+      expect(recorder.stops, 1);
+      expect(recorder.states.hasListener, isFalse);
+      expect(uploads, hasLength(1));
+    });
+
+    test('disconnected microphone finalizes live capture', () async {
+      final e = engine(runtime());
+      addTearDown(e.dispose);
+      socket.onEos.add({'type': 'final', 'transcript': 'Live words'});
+      final ready = Completer<void>();
+      final result = e.listen(continuous: true, onCaptureReady: ready.complete).toList();
+      await ready.future;
+      recorder.chunk([1, 0]);
+      await pumpEventQueue();
+      recorder.states.add(RecordState.pause);
+      final results = await result.timeout(const Duration(seconds: 1));
+      expect(results.last.text, 'Live words');
+      expect(results.last.isFinal, isTrue);
+      expect(recorder.stops, 1);
+      expect(recorder.states.hasListener, isFalse);
+      expect(uploads, isEmpty);
+    });
+
     test('keeps recording-then-transcribing semantics for the UI', () async {
       final e = engine(runtime());
       addTearDown(e.dispose);
@@ -469,6 +506,7 @@ void main() {
       ]);
       expect(uploads, isEmpty);
       expect(wavLeft(), isFalse);
+      expect(recorder.states.hasListener, isFalse);
     });
 
     test('a failed live take ends with the recording', () async {
@@ -504,6 +542,7 @@ void main() {
       expect(socket.closes, greaterThan(0));
       expect(results, isEmpty);
       expect(uploads, isEmpty);
+      expect(recorder.states.hasListener, isFalse);
     });
   });
 }
