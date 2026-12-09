@@ -84,6 +84,8 @@ step bridge-memory-tests bash -c "cd bridge/rtb_memory_bridge && PYTHONDONTWRITE
 step bridge-policy-tests bash -c "cd bridge/rtb_orchestration_policy && PYTHONDONTWRITEBYTECODE=1 \"$HERMES_PY\" -m unittest discover -s tests -t . 2>&1 | tee /dev/stderr | grep -qE '^OK'"
 step analyze flutter analyze --fatal-infos
 step secret-history-scan python tool/rtb/secret_scan.py --allow tool/rtb/secret-scan-allow.txt
+# Scan only this worktree's evidence, never the shared toolchain's evidence.
+step secret-evidence-scan python tool/rtb/secret_scan.py --evidence .toolchain/evidence --allow tool/rtb/secret-scan-allow.txt
 skip reuse-lint "not installed in the repo toolchain"
 if [ "$QUICK" = 1 ]; then
   skip flutter-tests "--quick"

@@ -88,7 +88,7 @@ Use the signed candidate and note its version/hash and network for each result. 
 | Negative auth/ACL | PARTIAL | 401 without session on all probed admin/bridge routes; 403 for non-owner users (tests). Engram RTB itself has no auth for reads/writes on loopback (risk below, pending sign-off). |
 | Host/data separation | PARTIAL | Engram RTB 7447 and Dashboard 9120 loopback-only; historical Engram untouched. A local process on the VPS can still reach 7447 (pending sign-off). |
 | App data/backup | PASS | `allowBackup` disabled in the manifest. |
-| Secrets in repo/history | PARTIAL | The full scanner reported 0 findings on the corrected working tree (`job-119`), after an exact allowlist entry for a synthetic test header in history. The scanner also passed in the frozen gate (`job-120`); evidence logs and compiled APKs were not scanned. |
+| Secrets in repo/history | PARTIAL | The full scanner reported 0 findings on the corrected working tree (`job-119`), after an exact allowlist entry for a synthetic test header in history. The scanner also passed in the frozen gate (`job-120`). Tooling now supports evidence-log and compiled-APK scans; those scans have not been established for the release candidate. |
 | Supply chain | PASS | Locked deps from pub.dev; SBOM step in the gate. |
 | Signed update | PARTIAL | The test APK passed `apksigner` v2 verification with one 4096-bit RSA signer; Android application ID `com.rtb.hermes.mobile`. The final build and an in-place signed update are not verified. See candidate hashes below. |
 | Fault simulation | PARTIAL | F8 T2 fixtures found and fixed two real defects; the disk-full case mocks enqueue rather than a real SQLite failure. |

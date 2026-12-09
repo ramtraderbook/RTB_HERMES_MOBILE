@@ -343,6 +343,18 @@ Esto puede ser logueado por proxies, firewalls y herramientas de debug.
 
 ## Release y distribución
 
+Antes de distribuir, escanear cada APK firmado con
+`python tool/rtb/secret_scan.py --apk RUTA_AL_APK --allow tool/rtb/secret-scan-allow.txt`.
+Para evidencia local usar `python tool/rtb/secret_scan.py --evidence .toolchain/evidence --allow tool/rtb/secret-scan-allow.txt`;
+el gate también escanea la evidencia de su propio worktree. El código de salida 0
+significa que las reglas no encontraron coincidencias, 1 indica hallazgos y 2
+una exploración incompleta. Los resultados incluyen solo ámbito, ruta y regla,
+no el valor. Las excepciones son líneas exactas `evidence ruta regla` o
+`apk ruta regla` en el mismo allowlist revisado; las rutas son relativas al
+árbol de evidencia o al APK. Los archivos seleccionados de más de 128 MiB
+fallan cerrados. Es una búsqueda heurística, no garantía de ausencia de secretos:
+revisar también los formatos binarios y artefactos no cubiertos.
+
 - Las entregas de Google Play usan la upload key de XPeta Lab y Play App
   Signing. Keystore, credenciales y copias de seguridad permanecen fuera del
   repo.

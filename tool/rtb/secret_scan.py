@@ -3,13 +3,20 @@
 
 Prints only `commit path rule` for each hit — never the matched value — so the
 report can be shared. Exit 1 when anything is found, 0 when clean.
-Usage: python tool/rtb/secret_scan.py [--allow FILE]
+Usage: python tool/rtb/secret_scan.py [--allow FILE] [--evidence DIR | --apk FILE]
 The allow file lists `commit path rule` lines reviewed as false positives.
 """
 import argparse
+import os
+from pathlib import Path
 import re
 import subprocess
 import sys
+import zipfile
+
+MAX_ENTRY = 128 * 1024 * 1024
+TEXT_SUFFIXES = {'.txt', '.log', '.json', '.jsonl', '.xml', '.html', '.htm',
+                 '.properties', '.yaml', '.yml', '.csv', '.js', '.dart', '.md'}
 
 RULES = {
     'private-key': re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----'),
@@ -38,21 +45,80 @@ def scan(lines):
                     yield commit, path, name
 
 
+def artifact_hits(label, path, data):
+    # ASCII strings cover dex/native binaries and binary Android resource tables;
+    # UTF-16LE covers strings encoded by Android's binary XML/resources.
+    texts = (data.decode('utf-8', errors='replace'),
+             data.decode('utf-16le', errors='replace'))
+    for name, rx in RULES.items():
+        if any(rx.search(text) for text in texts):
+            yield label, path, name
+
+
+def scan_evidence(directory):
+    root = Path(directory)
+    if not root.is_dir() or root.is_symlink():
+        raise ValueError('evidence directory unavailable')
+    for current, dirs, files in os.walk(root, followlinks=False, onerror=lambda e: (_ for _ in ()).throw(e)):
+        for name in dirs + files:
+            if (Path(current) / name).is_symlink():
+                raise ValueError('symlink in evidence directory')
+        for name in files:
+            path = Path(current) / name
+            if path.suffix.lower() not in TEXT_SUFFIXES:
+                continue
+            with path.open('rb') as f:
+                data = f.read(MAX_ENTRY + 1)
+            if len(data) > MAX_ENTRY:
+                raise ValueError('evidence file exceeds size limit')
+            yield from artifact_hits('evidence', path.relative_to(root).as_posix(), data)
+
+
+def scan_apk(filename):
+    with zipfile.ZipFile(filename) as archive:
+        for entry in archive.infolist():
+            name = entry.filename
+            if entry.is_dir():
+                continue
+            if not (Path(name).suffix.lower() in TEXT_SUFFIXES or
+                    name == 'resources.arsc' or
+                    re.fullmatch(r'classes\d*\.dex', name) or
+                    (name.startswith('lib/') and name.endswith('.so'))):
+                continue
+            if entry.file_size > MAX_ENTRY:
+                raise ValueError('APK entry exceeds size limit')
+            with archive.open(entry) as f:
+                data = f.read(MAX_ENTRY + 1)
+            if len(data) > MAX_ENTRY:
+                raise ValueError('APK entry exceeds size limit')
+            yield from artifact_hits('apk', name, data)
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser()
-    ap.add_argument('--allow')
+    ap.add_argument('--allow', help='file of exact scope path rule exceptions')
+    modes = ap.add_mutually_exclusive_group()
+    modes.add_argument('--evidence', metavar='DIR', help='scan evidence text files recursively')
+    modes.add_argument('--apk', metavar='FILE', help='scan text and printable binary strings in an APK')
     a = ap.parse_args(argv)
     allowed = set()
     if a.allow:
         with open(a.allow, encoding='utf-8') as f:
             allowed = {l.strip() for l in f if l.strip() and not l.startswith('#')}
-    proc = subprocess.Popen(['git', 'log', '-p', '--all', '--no-color', '--unified=0'],
-                            stdout=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
-    hits = sorted({h for h in scan(proc.stdout) if ' '.join(h) not in allowed})
-    if proc.wait() != 0:
-        # An incomplete history walk is not a clean scan.
-        print('git log failed: scan incomplete', file=sys.stderr)
-        return 2
+    if a.evidence or a.apk:
+        try:
+            source = scan_evidence(a.evidence) if a.evidence else scan_apk(a.apk)
+            hits = sorted({h for h in source if ' '.join(h) not in allowed})
+        except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, EOFError):
+            print('artifact scan failed: scan incomplete', file=sys.stderr)
+            return 2
+    else:
+        proc = subprocess.Popen(['git', 'log', '-p', '--all', '--no-color', '--unified=0'],
+                                stdout=subprocess.PIPE, text=True, encoding='utf-8', errors='replace')
+        hits = sorted({h for h in scan(proc.stdout) if ' '.join(h) not in allowed})
+        if proc.wait() != 0:
+            print('git log failed: scan incomplete', file=sys.stderr)
+            return 2
     for h in hits:
         print(' '.join(h))
     print(f'{len(hits)} finding(s)', file=sys.stderr)
