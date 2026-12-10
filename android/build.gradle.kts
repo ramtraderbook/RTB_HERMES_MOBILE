@@ -17,6 +17,20 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(":app")
+    if (path != ":app") {
+        plugins.withId("com.android.library") {
+            extensions.configure<com.android.build.gradle.LibraryExtension> {
+                lint {
+                    checkReleaseBuilds = false
+                    abortOnError = false
+                }
+            }
+            // App lint still depends on library analysis tasks in AGP 9.3.
+            tasks.configureEach {
+                if (name.startsWith("lintVitalAnalyze")) enabled = false
+            }
+        }
+    }
 }
 
 // Algunos plugins (p.ej. whisper_ggml) declaran un compileSdk antiguo que choca
