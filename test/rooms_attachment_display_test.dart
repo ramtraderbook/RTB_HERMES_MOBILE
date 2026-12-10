@@ -191,7 +191,7 @@ void main() {
       await tester.pump();
       expect(find.text('done'), findsWidgets);
       expect(
-        find.text("Files in this message can't be shown in Console"),
+        find.text("Files in this message can't be shown in RTB Hermes Mobile"),
         findsOneWidget,
       );
       expect(tester.takeException(), isNull);

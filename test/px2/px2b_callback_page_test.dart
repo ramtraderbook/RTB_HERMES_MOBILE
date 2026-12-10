@@ -94,10 +94,10 @@ Future<_Reply> Function(Uri, String) _get(
   }
 };
 
-const _okEn = 'You can close this tab and go back to Console.';
-const _okEs = 'Puedes cerrar esta pestaña y volver a Console.';
-const _errEn = 'Go back to Console and try again.';
-const _errEs = 'Vuelve a Console e inténtalo de nuevo.';
+const _okEn = 'You can close this tab and go back to RTB Hermes Mobile.';
+const _okEs = 'Puedes cerrar esta pestaña y volver a RTB Hermes Mobile.';
+const _errEn = 'Go back to RTB Hermes Mobile and try again.';
+const _errEs = 'Vuelve a RTB Hermes Mobile e inténtalo de nuevo.';
 
 void _clean(_Reply r, List<String> secrets) {
   for (final s in secrets) {

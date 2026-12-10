@@ -55,7 +55,7 @@ void main() {
     final card = find.byKey(const ValueKey('settings-instance-card'));
     expect(card, findsOneWidget);
     expect(
-      find.descendant(of: card, matching: find.text('HERMES CONSOLE')),
+      find.descendant(of: card, matching: find.text('RTB Hermes Mobile')),
       findsOneWidget,
     );
     expect(

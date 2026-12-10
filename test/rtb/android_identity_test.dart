@@ -40,7 +40,8 @@ void main() {
   test('home-screen widget glyph uses the RTB mark, not the Console mark', () {
     final glyph = File('android/app/src/main/res/drawable/ic_console_mark.xml')
         .readAsStringSync();
-    expect(glyph, contains('M5,6h14v3H5z'));
+    expect(glyph, contains('M33 31h22c13 0 21 7 21 18'));
+    expect(glyph, contains('M50 47 62 59 59 62 47 50z'));
     expect(glyph, isNot(contains('Console mark')));
   });
 

@@ -170,7 +170,7 @@ void main() {
       // Sin instancias guardadas y sin red: aparece el onboarding vacío.
       // One plain sentence and one button: no ports, no jargon.
       expect(
-        find.text('Conecta Console con tu Hermes para empezar.'),
+        find.text('Conecta RTB Hermes Mobile con tu Hermes para empezar.'),
         findsOneWidget,
       );
       expect(find.text('Conectar'), findsOneWidget);

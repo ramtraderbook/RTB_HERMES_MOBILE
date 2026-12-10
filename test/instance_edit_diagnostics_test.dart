@@ -523,7 +523,7 @@ void main() {
 
     final copied = report.toCopyText(lookupStrings(const Locale('en')));
 
-    expect(copied, contains('hermes console diagnostics'));
+    expect(copied, contains('RTB Hermes Mobile diagnostics'));
     expect(copied, contains('sessions: invalid auth'));
     expect(copied, contains('Check the configured credentials.'));
     expect(copied, contains('[suggestions]'));

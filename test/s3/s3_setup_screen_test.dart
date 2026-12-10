@@ -140,14 +140,14 @@ void main() {
         (
           'en',
           'Your Hermes is starting…',
-          'Waiting up to 3 minutes. You can keep using Console.',
+          'Waiting up to 3 minutes. You can keep using RTB Hermes Mobile.',
           'If this continues, check the status in the Nous Portal.',
           'http://127.0.0.1:19119',
         ),
         (
           'es',
           'Tu Hermes está arrancando…',
-          'Esperando hasta 3 minutos. Puedes seguir usando Console.',
+          'Esperando hasta 3 minutos. Puedes seguir usando RTB Hermes Mobile.',
           'Si sigue así, mira el estado en el Portal de Nous.',
           'http://127.0.0.1:19119',
         ),

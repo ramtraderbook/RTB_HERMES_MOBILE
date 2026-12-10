@@ -171,7 +171,7 @@ void main() {
     expect(handle, isNotNull);
     final said = HermesNotice.feedOf(navigatorKey.currentContext!)!.current!;
     expect(said.line, 'Ya no necesitas el bridge');
-    expect(said.detail, 'Console habla ahora directamente con Hermes.');
+    expect(said.detail, 'RTB Hermes Mobile habla ahora directamente con Hermes.');
     expect(said.action!.label, 'Ver cómo quitarlo');
     expect(said.dismissLabel, 'Ahora no');
     expect(find.text('home'), findsOneWidget);
@@ -295,7 +295,7 @@ void main() {
     expect(
       find.text(
         'Pega estas tres líneas en la Terminal de ese ordenador. Te pedirá un '
-        'usuario y una contraseña nuevos; después úsalos aquí, en Console.',
+        'usuario y una contraseña nuevos; después úsalos aquí, en RTB Hermes Mobile.',
       ),
       findsOneWidget,
     );

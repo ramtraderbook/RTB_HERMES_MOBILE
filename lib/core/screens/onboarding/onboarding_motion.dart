@@ -130,6 +130,7 @@ class ConsoleMarkPainter extends CustomPainter {
       final shine = Paint()..shader = ui.Gradient.linear(
         Offset(108 * (g - 0.16), 0), Offset(108 * (g + 0.16), 32),
         const [Color(0x00FFFFFF), Color(0x8CFFFFFF), Color(0x00FFFFFF)],
+        const [0, 0.5, 1],
       );
       canvas.drawPath(mark, shine);
       canvas.drawPath(detail, shine);

@@ -148,10 +148,10 @@ void main() {
     final manager = await pump(tester);
     await launch(tester, manager);
     expect(notice, findsOneWidget);
-    expect(said()!.line, 'Console ha cambiado');
+    expect(said()!.line, 'RTB Hermes Mobile ha cambiado');
     expect(
       said()!.detail,
-      'Console ahora usa el Dashboard de Hermes. Te guiamos en un paso: '
+      'RTB Hermes Mobile ahora usa el Dashboard de Hermes. Te guiamos en un paso: '
       'pega una línea en tu ordenador y escanea el código. Tus chats se '
       'quedan.',
     );

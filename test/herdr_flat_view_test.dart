@@ -506,7 +506,7 @@ void main() {
         await openAgent(tester, rig, 'w4:p1');
         expect(
           tester.widget<Text>(_key('hda-detail-subtitle')).data,
-          contains('↳ launched from Console'),
+          contains('↳ launched from RTB Hermes Mobile'),
         );
         await openAgent(tester, rig, 'w5:p1');
         expect(

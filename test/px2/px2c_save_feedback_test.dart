@@ -85,7 +85,7 @@ class _Front {
 const _signedOut =
     'No se pudo comprobar el acceso al Dashboard. Entra de nuevo para guardar.';
 const _missingSimple =
-    'Falta entrar en el Dashboard. Sin eso Console no puede abrir el chat ni tus conversaciones.';
+    'Falta entrar en el Dashboard. Sin eso RTB Hermes Mobile no puede abrir el chat ni tus conversaciones.';
 const _missingToday =
     'Falta entrar en el Dashboard para usar el chat, las tareas, los perfiles y la memoria.';
 

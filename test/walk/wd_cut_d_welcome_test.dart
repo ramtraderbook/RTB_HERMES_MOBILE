@@ -35,9 +35,9 @@ Future<Strings> _welcome(
 void main() {
   const expected = {
     'es':
-        'Elige cómo llega Console a tu Hermes. Escribir la dirección del Dashboard es el camino más directo.',
+        'Elige cómo llega RTB Hermes Mobile a tu Hermes. Escribir la dirección del Dashboard es el camino más directo.',
     'en':
-        'Choose how Console reaches your Hermes. Typing the Dashboard address is the most direct way.',
+        'Choose how RTB Hermes Mobile reaches your Hermes. Typing the Dashboard address is the most direct way.',
   };
   for (final language in ['es', 'en']) {
     for (final simpleConnect in [true, false]) {
