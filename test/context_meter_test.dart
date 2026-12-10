@@ -60,7 +60,69 @@ void main() {
     }
   });
 
-  testWidgets('320dp composer at 1.3 scale keeps meter away from text', (tester) async {
+  testWidgets('resting meter adds no height and stays non-interactive', (tester) async {
+    final metrics = ValueNotifier(const SessionContextMetrics(percent: 90));
+    final controller = TextEditingController();
+    final focus = FocusNode();
+    var taps = 0;
+    addTearDown(metrics.dispose);
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    Widget host(bool meter) => MaterialApp(
+      localizationsDelegates: Strings.localizationsDelegates,
+      supportedLocales: Strings.supportedLocales,
+      home: Scaffold(body: Align(alignment: Alignment.bottomCenter, child: ConsoleComposer(
+        controller: controller, focusNode: focus, onSend: (_, _) {},
+        footerInside: true, footer: const SizedBox(height: 48),
+        contextMeter: meter ? SessionContextMeter(metrics: metrics, onPressed: () => taps++) : null,
+      ))),
+    );
+    await tester.pumpWidget(host(false));
+    final height = tester.getSize(find.byKey(const ValueKey('chat-composer-host'))).height;
+    await tester.pumpWidget(host(true));
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.byKey(const ValueKey('chat-composer-host'))).height, height);
+    expect(find.byKey(const ValueKey('composer-context-meter-line')), findsOneWidget);
+    expect(find.byKey(const ValueKey('composer-context-meter')).hitTestable(), findsNothing);
+    focus.requestFocus();
+    await tester.pumpAndSettle();
+    final chip = find.byKey(const ValueKey('composer-context-meter'));
+    expect(chip.hitTestable(), findsOneWidget);
+    expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+    expect(find.text('90%'), findsOneWidget);
+    expect(find.byKey(const ValueKey('composer-context-meter-line')), findsNothing);
+    await tester.tap(chip);
+    expect(taps, 1);
+  });
+
+  testWidgets('focused footer meter fits at 3.3x text', (tester) async {
+    final metrics = ValueNotifier(const SessionContextMetrics(percent: 90));
+    final controller = TextEditingController();
+    final focus = FocusNode();
+    addTearDown(metrics.dispose);
+    addTearDown(controller.dispose);
+    addTearDown(focus.dispose);
+    await tester.binding.setSurfaceSize(const Size(320, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: Strings.localizationsDelegates,
+      supportedLocales: Strings.supportedLocales,
+      home: MediaQuery(
+        data: const MediaQueryData(size: Size(320, 800), textScaler: TextScaler.linear(3.3)),
+        child: Scaffold(body: ConsoleComposer(
+          controller: controller, focusNode: focus, onSend: (_, _) {},
+          footerInside: true, footer: const SizedBox(height: 48),
+          contextMeter: SessionContextMeter(metrics: metrics, onPressed: () {}),
+        )),
+      ),
+    ));
+    focus.requestFocus();
+    await tester.pumpAndSettle();
+    expect(find.text('90%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('320dp composer at 1.3 scale keeps the footer meter away from text', (tester) async {
     final metrics = ValueNotifier(const SessionContextMetrics(percent: 90));
     final controller = TextEditingController(text: 'A message');
     final focus = FocusNode();
@@ -81,12 +143,13 @@ void main() {
           focusNode: focus,
           onSend: (_, _) {},
           contextMeter: SessionContextMeter(metrics: metrics, onPressed: () {}),
+          footer: const SizedBox(height: 48),
         )),
       ),
     ));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(tester.getRect(find.byKey(const ValueKey('composer-context-meter'))).bottom,
-        lessThanOrEqualTo(tester.getRect(find.byType(EditableText)).top));
+    expect(tester.getRect(find.byKey(const ValueKey('composer-context-meter'))).top,
+        greaterThanOrEqualTo(tester.getRect(find.byType(EditableText)).bottom));
     expect(find.text('90%'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

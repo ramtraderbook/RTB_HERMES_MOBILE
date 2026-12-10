@@ -22,6 +22,7 @@ import '../../theme/hermes_tokens.dart' show HermesMotion, HermesType;
 import '../attachment_card.dart';
 import '../attachment_source_sheet.dart';
 import '../hermes_premium_ui.dart';
+import '../session_context_usage.dart';
 import 'composer_clipboard_menu.dart';
 import 'composer_pasted_image.dart';
 import '../../feedback/haptics.dart';
@@ -541,6 +542,12 @@ class ConsoleComposer extends StatelessWidget {
                 builder: (context, _) =>
                     stackedNow() ? SizedBox(width: gap) : piece,
               );
+        Widget footerWithMeter(Widget footer) => contextMeter == null
+            ? footer
+            : Row(children: [
+                Expanded(child: footer),
+                SizedBox(width: 104, child: contextMeter),
+              ]);
         Widget addButton() => AttachmentSourceMenuButton(
           key: const ValueKey('composer-add'),
           semanticLabel: Strings.of(context).chaAttachTooltip,
@@ -757,7 +764,7 @@ class ConsoleComposer extends StatelessWidget {
                                                   ignoring: locked,
                                                   child: ExcludeSemantics(
                                                     excluding: locked,
-                                                    child: footer,
+                                                    child: footerWithMeter(footer),
                                                   ),
                                                 ),
                                               ),
@@ -797,16 +804,12 @@ class ConsoleComposer extends StatelessWidget {
                                               ignoring: locked,
                                               child: ExcludeSemantics(
                                                 excluding: locked,
-                                                child: footer,
+                                                child: footerWithMeter(footer),
                                               ),
                                             ),
                                           )
-                                        : IgnorePointer(
-                                            ignoring: locked,
-                                            child: ExcludeSemantics(
-                                              excluding: locked,
-                                              child: footer,
-                                            ),
+                                        : const SizedBox(
+                                            width: double.infinity,
                                           ),
                                   ),
                                 ),
@@ -859,25 +862,7 @@ class ConsoleComposer extends StatelessWidget {
                         padding: compactIme
                             ? const EdgeInsets.symmetric(horizontal: 4)
                             : EdgeInsets.zero,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (contextMeter != null)
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-                                child: contextMeter!,
-                              ),
-                            child!,
-                            if (footer != null && !footerInside)
-                              IgnorePointer(
-                                ignoring: locked,
-                                child: ExcludeSemantics(
-                                  excluding: locked,
-                                  child: footer,
-                                ),
-                              ),
-                          ],
-                        ),
+                        child: child!,
                       );
                       final hint =
                           voiceDock == null || compactIme || footer != null
@@ -889,6 +874,19 @@ class ConsoleComposer extends StatelessWidget {
                         clipBehavior: Clip.none,
                         children: [
                           surface,
+                          if (contextMeter is SessionContextMeter &&
+                              (!focusNode.hasFocus || recording) && footerInside)
+                            Positioned(
+                              top: 1,
+                              left: 36,
+                              right: 36,
+                              height: 3,
+                              child: IgnorePointer(
+                                child: SessionContextMeterLine(
+                                  metrics: (contextMeter as SessionContextMeter).metrics,
+                                ),
+                              ),
+                            ),
                           if (hint != null)
                             Positioned(
                               left: 0,
@@ -910,6 +908,11 @@ class ConsoleComposer extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (footer != null && !footerInside)
+                  IgnorePointer(
+                    ignoring: locked,
+                    child: ExcludeSemantics(excluding: locked, child: footerWithMeter(footer)),
+                  ),
               ],
             ),
           ),

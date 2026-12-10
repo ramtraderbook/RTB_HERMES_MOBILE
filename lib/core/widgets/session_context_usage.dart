@@ -321,6 +321,42 @@ class SessionContextTrigger extends StatelessWidget {
   }
 }
 
+Color _meterLevelColor(int? percent, HermesThemeColors colors) =>
+    percent == null ? colors.divider : percent > 90 ? colors.error : percent > 75 ? colors.warning : colors.accentText;
+
+/// A non-interactive, zero-layout-height indication on the resting composer.
+class SessionContextMeterLine extends StatelessWidget {
+  const SessionContextMeterLine({required this.metrics, super.key});
+
+  final ValueListenable<SessionContextMetrics> metrics;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<SessionContextMetrics>(
+    valueListenable: metrics,
+    builder: (context, value, _) {
+      final colors = Theme.of(context).hermes;
+      final percent = value.percent;
+      final color = _meterLevelColor(percent, colors);
+      final strings = Strings.of(context);
+      return Semantics(
+        label: strings.chaContextUsageTitle,
+        value: percent == null ? strings.chaContextWindowUnavailable : strings.chaContextUsagePercent(percent),
+        child: Stack(key: const ValueKey('composer-context-meter-line'), fit: StackFit.expand, children: [
+          ColoredBox(color: colors.divider),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FractionallySizedBox(
+              widthFactor: ((percent ?? 0) / 100).clamp(0.0, 1.0),
+              heightFactor: 1,
+              child: ColoredBox(color: color),
+            ),
+          ),
+        ]),
+      );
+    },
+  );
+}
+
 /// Compact composer meter backed by the same live metrics as the detail sheet.
 class SessionContextMeter extends StatelessWidget {
   const SessionContextMeter({required this.metrics, required this.onPressed, super.key});
@@ -335,7 +371,7 @@ class SessionContextMeter extends StatelessWidget {
       final strings = Strings.of(context);
       final colors = Theme.of(context).hermes;
       final percent = value.percent;
-      final color = percent == null ? colors.divider : percent > 90 ? colors.error : percent > 75 ? colors.warning : colors.accentText;
+      final color = _meterLevelColor(percent, colors);
       final labelBackground = colors.surfaceVariant;
       final labelColor = labelBackground.computeLuminance() > 0.179 ? Colors.black : Colors.white;
       return Semantics(
@@ -370,9 +406,9 @@ class SessionContextMeter extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Row(children: [
-                  Expanded(child: Text(strings.chaContextUsageTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: labelColor, backgroundColor: labelBackground, fontSize: 11))),
+                  Expanded(child: FittedBox(alignment: AlignmentDirectional.centerStart, fit: BoxFit.scaleDown, child: Text(strings.chaContextUsageTitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: labelColor, backgroundColor: labelBackground, fontSize: 11)))),
                   const SizedBox(width: 8),
-                  Text(percent == null ? '—' : '$percent%', style: TextStyle(color: labelColor, backgroundColor: labelBackground, fontSize: 11)),
+                  Flexible(child: FittedBox(fit: BoxFit.scaleDown, child: Text(percent == null ? '—' : '$percent%', style: TextStyle(color: labelColor, backgroundColor: labelBackground, fontSize: 11)))),
                 ]),
               ),
             ])))),

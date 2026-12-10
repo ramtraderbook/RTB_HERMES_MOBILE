@@ -118,7 +118,7 @@ void main() {
     await gesture.up();
   });
 
-  testWidgets('one surface contains field and actions at 320dp and 2x text', (tester) async {
+  testWidgets('footer stays below the input surface at 320dp and 2x text', (tester) async {
     await tester.binding.setSurfaceSize(const Size(320, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
     final controller = TextEditingController();
@@ -140,9 +140,13 @@ void main() {
       ),
     ));
     final surface = find.byKey(const ValueKey('hermes-composer-visible-surface'));
-    for (final key in ['composer-add', 'mic', 'send', 'model-chip', 'context-meter']) {
+    for (final key in ['composer-add', 'mic', 'send']) {
       expect(find.descendant(of: surface, matching: find.byKey(ValueKey(key))), findsOneWidget);
     }
+    final footer = find.byKey(const ValueKey('model-chip'));
+    expect(find.descendant(of: surface, matching: footer), findsNothing);
+    expect(find.descendant(of: surface, matching: find.byKey(const ValueKey('context-meter'))), findsNothing);
+    expect(tester.getTopLeft(footer).dy, greaterThanOrEqualTo(tester.getBottomLeft(surface).dy));
     expect(find.descendant(of: surface, matching: find.byType(TextField)), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

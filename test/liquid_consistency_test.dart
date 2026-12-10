@@ -249,7 +249,7 @@ void main() {
         expect(composerGel.shape, isA<RoundedRectangleBorder>());
         expect(
           (composerGel.shape as RoundedRectangleBorder).borderRadius,
-          BorderRadius.circular(HermesRadius.pane),
+          BorderRadius.circular(HermesRadius.tag),
         );
         expect(composerGel.tone, HermesGelTone.glass);
         final pillGel = tester.widget<HermesGelSurface>(
