@@ -882,8 +882,11 @@ class ConsoleComposer extends StatelessWidget {
                               right: 36,
                               height: 3,
                               child: IgnorePointer(
-                                child: SessionContextMeterLine(
-                                  metrics: (contextMeter as SessionContextMeter).metrics,
+                                child: ExcludeSemantics(
+                                  excluding: recording,
+                                  child: SessionContextMeterLine(
+                                    metrics: (contextMeter as SessionContextMeter).metrics,
+                                  ),
                                 ),
                               ),
                             ),
