@@ -353,7 +353,11 @@ no el valor. Las excepciones son líneas exactas `evidence ruta regla` o
 `apk ruta regla` en el mismo allowlist revisado; las rutas son relativas al
 árbol de evidencia o al APK. Los archivos seleccionados de más de 128 MiB
 fallan cerrados. Es una búsqueda heurística, no garantía de ausencia de secretos:
-revisar también los formatos binarios y artefactos no cubiertos.
+revisar también los formatos binarios y artefactos no cubiertos. En APK y
+ evidencia, la regla `private-key` exige una cabecera PEM seguida de al menos
+ 64 caracteres base64 (admite espacios y saltos de línea) o una línea END del
+ mismo tipo; una cabecera aislada no es un hallazgo. El análisis del historial
+ de código sigue detectando cabeceras aisladas.
 
 - Las entregas de Google Play usan la upload key de XPeta Lab y Play App
   Signing. Keystore, credenciales y copias de seguridad permanecen fuera del

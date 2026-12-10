@@ -31,6 +31,13 @@ RULES = {
 }
 
 
+# Artifact strings can contain a header as UI text; require key-shaped content.
+ARTIFACT_PRIVATE_KEY = re.compile(
+    r'-----BEGIN ([A-Z ]*PRIVATE KEY)-----[ \t\r\n]*'
+    r'(?:(?:[A-Za-z0-9+/][ \t\r\n]*){64}|'
+    r'(?:[A-Za-z0-9+/=][ \t\r\n]*)*-----END \1-----)')
+
+
 def scan(lines):
     commit = path = None
     for raw in lines:
@@ -51,6 +58,8 @@ def artifact_hits(label, path, data):
     texts = (data.decode('utf-8', errors='replace'),
              data.decode('utf-16le', errors='replace'))
     for name, rx in RULES.items():
+        if name == 'private-key':
+            rx = ARTIFACT_PRIVATE_KEY
         if any(rx.search(text) for text in texts):
             yield label, path, name
 
