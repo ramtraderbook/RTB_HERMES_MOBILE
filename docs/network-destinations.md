@@ -28,6 +28,7 @@ but is served from app assets, not the network.
 - petdex.dev | External gallery link: lib/core/companion/companion_links.dart.
 - assets.petdex.dev | Optional Petdex downloads, disabled in RTB: lib/core/companion/data/petdex_remote_service.dart.
 - hermes.xpetalab.dev | External About links: lib/core/screens/about_screen.dart.
+- x.com | About social link opened externally on tap: lib/core/screens/about_screen.dart:263.
 - hermes-agent.nousresearch.com | External documentation link: lib/core/widgets/dashboard_password_help.dart.
 - api.elevenlabs.io | Optional cloud TTS: lib/core/services/voice/tts_engine.dart.
 - portal.nousresearch.com | Optional onboarding link: lib/core/screens/onboarding/manual_connect_page.dart.
@@ -72,6 +73,11 @@ stderr. Debug detection uses the kernel blob presence only; the manifest's
 debuggable flag is not inspected. A debuggable APK without a kernel blob is
 scanned without these exclusions. This debug inventory excludes those artifacts
 and is not equivalent to scanning a release APK.
+Release examples classified inert include the provider, MCP, vault, connection,
+Mattermost and Matrix form hints; the policy records their source locations.
+These hints are not automatically requested. A user can still explicitly enter
+an address shown in a hint.
+
 A literal is not proof of a connection: examples, package names, namespaces and
 third-party strings can cause findings. Conversely this heuristic cannot prove
 absence of dynamically constructed, encoded, compressed, or IP-only endpoints.

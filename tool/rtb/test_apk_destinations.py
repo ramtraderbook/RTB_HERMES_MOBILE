@@ -113,6 +113,25 @@ class DestinationsTest(unittest.TestCase):
             self.assertTrue(entry['justification'].strip())
             self.assertTrue(entry['source path'].strip())
 
+    def test_release_example_hosts_and_social_link(self):
+        expected = {
+            'api.provider.example': 'inert', 'matrix.org': 'inert',
+            'mattermost.example.com': 'inert', 'mcp.example': 'inert',
+            'meu-servidor.com': 'inert', 'mi-servidor.com': 'inert',
+            'my-server.com': 'inert', 'shop.example.com': 'inert',
+            'vt100.net': 'inert', 'www.nw.com': 'inert',
+            'x.com': 'user-initiated',
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            apk = Path(tmp) / 'candidate.apk'
+            with zipfile.ZipFile(apk, 'w') as archive:
+                archive.writestr('classes.dex', ' '.join('https://' + host for host in expected))
+            result = self.run_tool('static', apk)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(result.stdout, ''.join(
+                f'{expected[host]} {host}\n' for host in sorted(expected)))
+            self.assertEqual(result.stderr, '')
+
     def test_local_and_overridden_viewer_defaults(self):
         with tempfile.TemporaryDirectory() as tmp:
             apk = Path(tmp) / 'candidate.apk'
