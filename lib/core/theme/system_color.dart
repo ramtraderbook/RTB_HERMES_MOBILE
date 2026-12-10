@@ -8,10 +8,11 @@ import '../widgets/hermes_ui.dart';
 
 /// The optional system palette is local to this device; no network is used.
 class SystemColorPrefs extends ChangeNotifier {
-  SystemColorPrefs(this._prefs, {this.palette});
+  SystemColorPrefs(this._prefs, {this.palette, this.onThemeChanged});
   static const key = 'system_dynamic_color';
   static const _channel = MethodChannel('hermes/system_color');
   final SharedPreferences _prefs;
+  final VoidCallback? onThemeChanged;
   ColorScheme? palette;
   bool _disposed = false;
 
@@ -19,6 +20,15 @@ class SystemColorPrefs extends ChangeNotifier {
   bool get supported => palette != null;
 
   Future<void> refresh() async {
+    if (!enabled) return;
+    await _readPalette();
+  }
+
+  /// Discover support when the settings screen is opened, without rebuilding
+  /// the app theme while system colors are disabled.
+  Future<void> discover() => _readPalette();
+
+  Future<void> _readPalette() async {
     ColorScheme? next;
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
@@ -34,14 +44,20 @@ class SystemColorPrefs extends ChangeNotifier {
     }
     if (_disposed) return;
     palette = next;
-    notifyListeners();
+    if (enabled) {
+      notifyListeners();
+      onThemeChanged?.call();
+    }
   }
 
   Future<void> setEnabled(bool value) async {
     if (!supported && value) return;
     if (enabled == value) return;
     await _prefs.setBool(key, value);
-    if (!_disposed) notifyListeners();
+    if (!_disposed) {
+      notifyListeners();
+      onThemeChanged?.call();
+    }
   }
 
   ThemeData apply(ThemeData theme) {
@@ -84,19 +100,43 @@ class SystemColorPrefs extends ChangeNotifier {
   }
 }
 
-class SystemColorSetting extends StatelessWidget {
+class SystemColorSetting extends StatefulWidget {
   const SystemColorSetting({super.key, required this.prefs, required this.label, required this.unsupported});
   final SystemColorPrefs prefs;
   final String label;
   final String unsupported;
+
+  @override
+  State<SystemColorSetting> createState() => _SystemColorSettingState();
+}
+
+class _SystemColorSettingState extends State<SystemColorSetting> {
+  @override
+  void initState() {
+    super.initState();
+    _discover();
+  }
+
+  @override
+  void didUpdateWidget(SystemColorSetting oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.prefs != widget.prefs) _discover();
+  }
+
+  Future<void> _discover() async {
+    final prefs = widget.prefs;
+    await prefs.discover();
+    if (mounted && widget.prefs == prefs) setState(() {});
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: prefs,
+    listenable: widget.prefs,
     builder: (context, _) => HermesSwitchTile(
-      value: prefs.enabled && prefs.supported,
-      onChanged: prefs.supported ? (value) => prefs.setEnabled(value) : null,
-      title: label,
-      subtitle: prefs.supported ? null : unsupported,
+      value: widget.prefs.enabled && widget.prefs.supported,
+      onChanged: widget.prefs.supported ? (value) => widget.prefs.setEnabled(value) : null,
+      title: widget.label,
+      subtitle: widget.prefs.supported ? null : widget.unsupported,
     ),
   );
 }

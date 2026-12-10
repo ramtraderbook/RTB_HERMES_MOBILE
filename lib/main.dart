@@ -1660,8 +1660,13 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
     themeId = ValueNotifier(initialThemes.activeProfileId);
     lookFeel = LookFeelPrefs(widget.connManager.prefs)
       ..addListener(_onLookFeelChanged);
-    systemColor = SystemColorPrefs(widget.connManager.prefs);
-    unawaited(systemColor.refresh());
+    systemColor = SystemColorPrefs(
+      widget.connManager.prefs,
+      onThemeChanged: () {
+        if (mounted) setState(() {});
+      },
+    );
+    if (systemColor.enabled) unawaited(systemColor.refresh());
     unawaited(_syncNativeAppearance(initialThemes));
     if (widget.initialThemeProfiles == null) {
       unawaited(refreshThemeProfiles(force: true));
@@ -1974,7 +1979,7 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
     _turnKeepAlive?.lifecycleChanged(state);
     // Battery saver can change while the app is in the background.
     if (state == AppLifecycleState.resumed) {
-      unawaited(systemColor.refresh());
+      if (systemColor.enabled) unawaited(systemColor.refresh());
       unawaited(FrostedBackdropPolicy.refresh());
       // Widgets placed or resized meanwhile get their pictures now.
       _redrawLauncherWidgets();
@@ -3510,7 +3515,6 @@ class HermesAppState extends State<HermesApp> with WidgetsBindingObserver {
       GlassLookPrefs.shared,
       HermesStylePrefs.shared,
       lookFeel,
-      systemColor,
     ]),
     builder: (context, _) => _buildApp(context),
   );

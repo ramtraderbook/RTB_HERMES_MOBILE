@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/core/theme/system_color.dart';
@@ -8,6 +10,26 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final palette = ColorScheme.fromSeed(seedColor: Colors.teal, brightness: Brightness.dark);
+
+  test('disabled startup refresh does not query the platform or rebuild the theme', () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    var calls = 0;
+    const channel = MethodChannel('hermes/system_color');
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls++;
+      return 0xff009688;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    SharedPreferences.setMockInitialValues({});
+    final prefs = SystemColorPrefs(await SharedPreferences.getInstance());
+    addTearDown(prefs.dispose);
+    var rebuilds = 0;
+    prefs.addListener(() => rebuilds++);
+    await prefs.refresh();
+    expect(calls, 0);
+    expect(rebuilds, 0);
+  });
 
   test('default off leaves the original theme identical', () async {
     SharedPreferences.setMockInitialValues({});
@@ -57,6 +79,39 @@ void main() {
     expect(AppTheme.defaultThemeId, 'rtb_indigo');
     await prefs.setEnabled(false);
     expect(identical(prefs.apply(original), original), isTrue);
+  });
+
+  testWidgets('opening settings discovers support without notifying the app until opt-in', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    const channel = MethodChannel('hermes/system_color');
+    var calls = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, (call) async {
+      calls++;
+      return 0xff009688;
+    });
+    addTearDown(() => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(channel, null));
+    SharedPreferences.setMockInitialValues({});
+    var themeChanges = 0;
+    final prefs = SystemColorPrefs(await SharedPreferences.getInstance(), onThemeChanged: () => themeChanges++);
+    addTearDown(prefs.dispose);
+    var notifications = 0;
+    prefs.addListener(() => notifications++);
+    await tester.pumpWidget(MaterialApp(home: Scaffold(body: SystemColorSetting(
+      prefs: prefs, label: 'Use system colors', unsupported: 'Requires Android 12 or later',
+    ))));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(notifications, 0);
+    expect(themeChanges, 0);
+    expect(tester.widget<HermesSwitchTile>(find.byType(HermesSwitchTile)).onChanged, isNotNull);
+    await prefs.setEnabled(true);
+    await tester.pump();
+    expect(prefs.enabled, isTrue);
+    expect(notifications, 1);
+    expect(themeChanges, 1);
+    expect(prefs.apply(AppTheme.hermesRedDark).hermes.accent, prefs.palette!.primary);
+    debugDefaultTargetPlatformOverride = null;
   });
 
   testWidgets('unsupported option is disabled and explains why', (tester) async {

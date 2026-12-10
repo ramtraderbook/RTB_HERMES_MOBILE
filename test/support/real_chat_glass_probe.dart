@@ -11,10 +11,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/core/theme/theme_contrast.dart';
 import 'package:hermes_android/core/widgets/hermes_premium_ui.dart';
+import 'package:hermes_android/core/widgets/session_context_usage.dart';
 
-class _EmptyGaugeClipper extends CustomClipper<Rect> {
+class _EmptyGaugeClipper extends CustomClipper<RRect> {
   @override
-  Rect getClip(Size size) => Rect.zero;
+  RRect getClip(Size size) => RRect.zero;
 
   @override
   bool shouldReclip(_EmptyGaugeClipper oldClipper) => false;
@@ -142,6 +143,7 @@ class RealChatGlassProbe {
         foreground: Paint()..color = Colors.transparent,
         shadows: const [],
         decorationColor: Colors.transparent,
+        backgroundColor: Colors.transparent,
       ),
       recognizer: span.recognizer,
       locale: span.locale,
@@ -227,16 +229,21 @@ class RealChatGlassProbe {
     }
     // The meter's track, fill and label backgrounds are foreground, not
     // transcript leakage.
-    final gauges = find.descendant(
+    final meters = find.descendant(
       of: target,
-      matching: find.byKey(const ValueKey('composer-context-meter-gauge')),
+      matching: find.byType(SessionContextMeter),
+    );
+    final gauges = find.descendant(
+      of: meters,
+      matching: find.byType(ClipRRect),
     );
     if (name.endsWith('-no-foot-ink')) {
+      expect(meters, findsOneWidget);
       expect(gauges, findsOneWidget);
     }
-    final gaugeClips = <RenderClipRect, CustomClipper<Rect>?>{
+    final gaugeClips = <RenderClipRRect, CustomClipper<RRect>?>{
       for (final element in gauges.evaluate())
-        if (element.renderObject case final RenderClipRect render)
+        if (element.renderObject case final RenderClipRRect render)
           render: render.clipper,
     };
     if (name.endsWith('-no-foot-ink')) {

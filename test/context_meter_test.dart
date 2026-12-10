@@ -6,6 +6,18 @@ import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
 void main() {
+  testWidgets('meter gauge does not add a rectangular clipping wrapper', (tester) async {
+    final metrics = ValueNotifier(const SessionContextMetrics(percent: 45));
+    addTearDown(metrics.dispose);
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: Strings.localizationsDelegates,
+      supportedLocales: Strings.supportedLocales,
+      home: Scaffold(body: SessionContextMeter(metrics: metrics, onPressed: () {})),
+    ));
+    expect(find.descendant(of: find.byType(SessionContextMeter), matching: find.byType(ClipRect)), findsNothing);
+    expect(find.text('45%'), findsOneWidget);
+  });
+
   testWidgets('meter thresholds, unknown, semantics and tap', (tester) async {
     final metrics = ValueNotifier<SessionContextMetrics>(SessionContextMetrics.unknown);
     var taps = 0;
