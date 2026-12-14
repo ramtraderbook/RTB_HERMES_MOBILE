@@ -84,6 +84,13 @@ class CanonicalAuthorityServer {
   /// storage error (`RuntimeStoreError('storage_unavailable')`).
   int failResumes = 0;
 
+  /// The next [attachResumeRequiredRefusals] attach calls answer as the
+  /// authority does for a connection without a live `session.resume`
+  /// subscription (`permission_denied`, `field=subscription`,
+  /// `detail=resume required`), dropping the subscription to model a lost
+  /// one (relay reconnect / server-side detach).
+  int attachResumeRequiredRefusals = 0;
+
   /// Delays the HTTP transcript read (`/sessions/<id>/messages`).
   Completer<void>? messagesGate;
   int _admissionCounter = 0;
@@ -292,15 +299,27 @@ class CanonicalAuthorityServer {
   }
 
   // ---- request handling ------------------------------------------------
-  Map<String, dynamic> _error(Object? id, int code, String reason) => {
+  Map<String, dynamic> _error(
+    Object? id,
+    int code,
+    String reason, {
+    Map<String, dynamic> extraData = const <String, dynamic>{},
+  }) => {
     'jsonrpc': '2.0',
     'id': id,
     'error': {
       'code': code,
       'message': reason,
-      'data': {'reason': reason},
+      'data': {'reason': reason, ...extraData},
     },
   };
+
+  Map<String, dynamic> _subscriptionRequired(Object? id) => _error(
+    id,
+    4001,
+    'permission_denied',
+    extraData: const {'field': 'subscription', 'detail': 'resume required'},
+  );
 
   static const _resumeKeys = {
     'profile',
@@ -370,6 +389,19 @@ class CanonicalAuthorityServer {
           });
         case 'prompt.submit':
           return ok({'status': 'streaming'});
+        case 'image.attach_bytes':
+          return ok({
+            'attached': true,
+            'path': '/legacy/images/${params['filename'] ?? 'upload.png'}',
+            'mime': 'image/png',
+          });
+        case 'file.attach':
+          return ok({
+            'attached': true,
+            'name': params['name'],
+            'path': '/legacy/attachments/${params['name']}',
+            'ref_text': '@file:legacy/attachments/${params['name']}',
+          });
         case 'client.capabilities':
           return ok({'server_requests': <Object>[]});
         default:
@@ -402,7 +434,7 @@ class CanonicalAuthorityServer {
           return _error(id, 4001, 'invalid_params');
         }
         if (!subscribed || params['session_id'] != 's') {
-          return _error(id, 4001, 'permission_denied');
+          return _subscriptionRequired(id);
         }
         final attached = params['attachments'];
         if (attached != null &&
@@ -578,6 +610,7 @@ class CanonicalAuthorityServer {
         if (!params.keys.every(
               const {
                 'session_id',
+                'profile',
                 'content_base64',
                 'data',
                 'filename',
@@ -587,8 +620,13 @@ class CanonicalAuthorityServer {
             params.values.any((v) => v is! String)) {
           return _error(id, 4001, 'invalid_params');
         }
+        if (attachResumeRequiredRefusals > 0) {
+          attachResumeRequiredRefusals -= 1;
+          subscribed = false;
+          return _subscriptionRequired(id);
+        }
         if (!subscribed || params['session_id'] != 's') {
-          return _error(id, 4001, 'permission_denied');
+          return _subscriptionRequired(id);
         }
         final name = (params['filename'] as String?) ?? 'upload.png';
         return ok({
@@ -604,13 +642,19 @@ class CanonicalAuthorityServer {
       case 'file.attach':
         // `session_ancillary.attach_file`.
         if (!params.keys.every(
-              const {'session_id', 'path', 'data_url', 'name'}.contains,
+              const {'session_id', 'profile', 'path', 'data_url', 'name'}
+                  .contains,
             ) ||
             params.values.any((v) => v is! String)) {
           return _error(id, 4001, 'invalid_params');
         }
+        if (attachResumeRequiredRefusals > 0) {
+          attachResumeRequiredRefusals -= 1;
+          subscribed = false;
+          return _subscriptionRequired(id);
+        }
         if (!subscribed || params['session_id'] != 's') {
-          return _error(id, 4001, 'permission_denied');
+          return _subscriptionRequired(id);
         }
         return ok({
           'attached': true,

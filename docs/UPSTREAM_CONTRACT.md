@@ -67,6 +67,23 @@ method-not-found per connection, falling back to the existing recent job results
 on older or legacy servers. Read state belongs to the server. Inbox sessions are
 read-only in mobile; no prompt is submitted or continuation attempted.
 
+Hermes 1.0 gateway session authority keeps one `subscriptions` map per
+connection (`gateway/session_controls.py::AuthorityConnection`). `session.resume`
+with `{session_id, source: desktop, profile?, omit_messages?}` is what attaches
+(subscribes) the session on that socket; `session.create` ends by resuming the
+new session too. The map is lost when the socket closes or the session is
+detached, so a reconnected client must resume again before any session-scoped
+mutation. Attachment staging (`image.attach_bytes`, `gateway/session_images.py`)
+refuses an unsubscribed session with JSON-RPC `4001 permission_denied` and
+`error.data` `{reason: permission_denied, field: subscription, detail: resume
+required}` (`gateway/session_contract.py::SUBSCRIPTION_REQUIRED`); `file.attach`
+(used for non-image files, including pasted-text `.txt` attachments) is guarded
+the same way. `TuiGatewayClient.attachImageBytes`/`attachFileBytes` therefore
+ensure the session is resumed on the current socket generation (with its
+profile) before attaching, and on that refusal resume once and retry the attach
+once; the prompt is never duplicated. Non-authority (legacy) servers keep their
+existing attach path unchanged.
+
 Cron trigger replies may be a direct job object (Hermes 1.0) or an older
 `{ok: true, message: ...}` acknowledgement. For the latter the app retains the
 previous job until it is refreshed. Hermes 1.0 retires the in-tree MCP

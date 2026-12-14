@@ -2088,6 +2088,21 @@ class TuiGatewayClient
   final Map<String, CanonicalSessionLedger> _canonicalLedgers =
       <String, CanonicalSessionLedger>{};
 
+  /// Profile each canonical durable session belongs to. It outlives the
+  /// connection so a re-subscribe after a redial (or on an attach refusal)
+  /// names the same authority profile without the caller repeating it.
+  final Map<String, String> _canonicalSessionProfiles = <String, String>{};
+
+  /// Socket generation where `session.resume`/`session.create` last proved a
+  /// live subscription for the canonical session. The authority keeps
+  /// `subscriptions` per connection (`gateway_session_controls.py`), so a new
+  /// socket generation needs its own resume before attach calls.
+  final Map<String, int> _canonicalSubscriptionGeneration = <String, int>{};
+
+  /// One in-flight subscription resume per current socket/session/profile.
+  final Map<String, Future<void>> _canonicalSubscriptionFlights =
+      <String, Future<void>>{};
+
   @visibleForTesting
   CanonicalSessionLedger? canonicalLedgerForTesting(String sessionId) =>
       _canonicalLedgers[sessionId];
@@ -4157,6 +4172,104 @@ class TuiGatewayClient
     return _sessionAuthority.isCanonical;
   }
 
+  String _canonicalProfileForSession(String sessionId) {
+    final ledger = _canonicalLedgers[sessionId];
+    if (ledger != null) return ledger.profile;
+    return _canonicalSessionProfiles[sessionId] ?? '';
+  }
+
+  /// The authority keeps `subscriptions` per connection
+  /// (`gateway_session_controls.AuthorityConnection`): attach calls
+  /// (`image.attach_bytes`, `file.attach`) refuse with `permission_denied`
+  /// (`field=subscription`, `detail=resume required`) until this socket ran
+  /// `session.resume` for the durable session. Ensure that subscription
+  /// exists, awaited, before any attach; a redial starts a new generation.
+  Future<void> _ensureCanonicalSubscription(
+    String method,
+    String sessionId, {
+    bool force = false,
+  }) async {
+    final id = sessionId.trim();
+    if (id.isEmpty || id != sessionId) {
+      throw TuiGatewayRpcError(method, 'Invalid durable session identity');
+    }
+    await _connectForRequest(method);
+    if (!_sessionAuthority.isCanonical) {
+      throw TuiGatewayRpcError(
+        method,
+        'Hermes session authority is unavailable',
+        failureKind: TuiGatewayRpcFailureKind.connectionLost,
+      );
+    }
+    final profile = _canonicalProfileForSession(id);
+    final ledger = _canonicalLedgers[id];
+    final proven =
+        _canonicalSubscriptionGeneration[id] == _socketGeneration &&
+        ledger != null &&
+        ledger.isReady &&
+        ledger.profile == profile &&
+        ledger.subscriptionId.isNotEmpty;
+    if (!force && proven) return;
+    final key = '$_socketGeneration:$id:$profile';
+    final inFlight = _canonicalSubscriptionFlights[key];
+    if (inFlight != null) {
+      await inFlight;
+      if (!force ||
+          (_canonicalSubscriptionGeneration[id] == _socketGeneration &&
+              _canonicalLedgers[id]?.isReady == true)) {
+        return;
+      }
+    }
+    late final Future<void> flight;
+    flight = () async {
+      await _resumeCanonicalSnapshot(id, profile: profile, omitMessages: true);
+    }();
+    _canonicalSubscriptionFlights[key] = flight;
+    try {
+      await flight;
+    } finally {
+      if (identical(_canonicalSubscriptionFlights[key], flight)) {
+        _canonicalSubscriptionFlights.remove(key);
+      }
+    }
+  }
+
+  bool _isCanonicalResumeRequired(TuiGatewayRpcError error, String method) {
+    if (error.method != method || error.code != 4001) return false;
+    if (error.reason != 'permission_denied') return false;
+    final field = error.data['field'];
+    final detail = error.data['detail'];
+    if (field != null && field != 'subscription') return false;
+    if (detail != null && detail != 'resume required') return false;
+    return true;
+  }
+
+  Future<Map<String, dynamic>> _attachCanonicalWithResubscribe(
+    String method,
+    String sessionId,
+    Map<String, dynamic> Function(String profile) buildParams,
+  ) async {
+    final id = sessionId.trim();
+    await _ensureCanonicalSubscription(method, sessionId);
+    try {
+      return await _requestConnected(
+        method,
+        buildParams(_canonicalProfileForSession(id)),
+      );
+    } on TuiGatewayRpcError catch (error) {
+      if (!_isCanonicalResumeRequired(error, method)) rethrow;
+      // The authority lost the subscription without this socket noticing
+      // (relay reconnect / server-side detach): resume once and retry the
+      // attach once. The prompt itself is never retried here.
+      _canonicalSubscriptionGeneration.remove(id);
+      await _ensureCanonicalSubscription(method, sessionId, force: true);
+      return await _requestConnected(
+        method,
+        buildParams(_canonicalProfileForSession(id)),
+      );
+    }
+  }
+
   /// The prompts the authority still holds open for [runtime], read from a
   /// fresh attach (its snapshot is one atomic cut), never from a guess.
   Future<List<Map<String, dynamic>>> _canonicalOpenRequests(
@@ -4327,6 +4440,8 @@ class TuiGatewayClient
       profile: wireProfile,
     );
     _canonicalLedgers[snapshot.sessionId] = ledger;
+    _canonicalSessionProfiles[snapshot.sessionId] = wireProfile;
+    _canonicalSubscriptionGeneration[snapshot.sessionId] = generation;
     ledger.beginHydration();
     final held = ledger.completeHydration(snapshot);
     final typed = _parseSessionSnapshot(
@@ -4518,6 +4633,8 @@ class TuiGatewayClient
       rememberLegacyRuntime: false,
     );
     _dispatchHeldCanonicalFrames(held, generation, channel!);
+    _canonicalSessionProfiles[id] = profile.trim();
+    _canonicalSubscriptionGeneration[id] = generation;
     if (deferDispatch) _adoptionTokens[typed] = ledger.adoptionToken;
     return typed;
   }
@@ -10907,16 +11024,30 @@ class TuiGatewayClient
         _sessionAuthority.isCanonical ||
         (_sessionAuthority == SessionAuthorityCapability.unknown &&
             await _canonicalNow());
-    final params = <String, dynamic>{
-      'session_id': runtimeSessionId,
-      'filename': filename,
-      'content_base64': contentBase64,
-    };
     // The authority only STAGES the upload: the image reaches the model when
     // the next `prompt.submit` names it in `attachments`.
-    final result = canonical
-        ? await _requestConnected('image.attach_bytes', params)
-        : await _requestExclusiveSessionMutation('image.attach_bytes', params);
+    final Map<String, dynamic> result;
+    if (canonical) {
+      result = await _attachCanonicalWithResubscribe(
+        'image.attach_bytes',
+        runtimeSessionId,
+        (profile) => <String, dynamic>{
+          'session_id': runtimeSessionId,
+          'filename': filename,
+          'content_base64': contentBase64,
+          if (profile.isNotEmpty) 'profile': profile,
+        },
+      );
+    } else {
+      result = await _requestExclusiveSessionMutation(
+        'image.attach_bytes',
+        <String, dynamic>{
+          'session_id': runtimeSessionId,
+          'filename': filename,
+          'content_base64': contentBase64,
+        },
+      );
+    }
     if (result['attached'] != true) {
       throw const TuiGatewayRpcError(
         'image.attach_bytes',
@@ -10956,20 +11087,35 @@ class TuiGatewayClient
     required String mimeType,
     required String contentBase64,
   }) async {
-    final params = <String, dynamic>{
-      'session_id': runtimeSessionId,
-      'path': filename,
-      'name': filename,
-      'data_url': 'data:$mimeType;base64,$contentBase64',
-    };
     final canonical =
         _sessionAuthority.isCanonical ||
         (_sessionAuthority == SessionAuthorityCapability.unknown &&
             await _canonicalNow());
     // The reply carries the `@file:` reference the prompt text embeds.
-    final result = canonical
-        ? await _requestConnected('file.attach', params)
-        : await _requestExclusiveSessionMutation('file.attach', params);
+    final Map<String, dynamic> result;
+    if (canonical) {
+      result = await _attachCanonicalWithResubscribe(
+        'file.attach',
+        runtimeSessionId,
+        (profile) => <String, dynamic>{
+          'session_id': runtimeSessionId,
+          'path': filename,
+          'name': filename,
+          'data_url': 'data:$mimeType;base64,$contentBase64',
+          if (profile.isNotEmpty) 'profile': profile,
+        },
+      );
+    } else {
+      result = await _requestExclusiveSessionMutation(
+        'file.attach',
+        <String, dynamic>{
+          'session_id': runtimeSessionId,
+          'path': filename,
+          'name': filename,
+          'data_url': 'data:$mimeType;base64,$contentBase64',
+        },
+      );
+    }
     if (result['attached'] != true || result['ref_text'] == null) {
       throw const TuiGatewayRpcError(
         'file.attach',

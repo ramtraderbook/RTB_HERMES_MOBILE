@@ -758,4 +758,130 @@ void main() {
       expect(server.submittedAttachments, hasLength(1));
     }),
   );
+
+
+  test(
+    'attach on a fresh session resumes first, then attaches and submits once',
+    () => withClient((server, client, events, errors) async {
+      await client.connectForeground();
+      expect(server.framesOf('session.resume'), isEmpty);
+      final image = await client.attachImageBytes(
+        's',
+        filename: 'fresh.png',
+        contentBase64: 'AAAA',
+      );
+      expect(image.path, '/home/ana/cache/images/fresh.png');
+      final file = await client.attachFileBytes(
+        's',
+        filename: 'pasted_content_fresh.txt',
+        mimeType: 'text/plain',
+        contentBase64: 'aG9sYQ==',
+      );
+      expect(file.refText, '@file:attachments/note.txt');
+      await client.submitPromptIdempotent('s', 'look', 'turn-fresh');
+      expect(server.framesOf('session.resume'), hasLength(1));
+      expect(server.framesOf('image.attach_bytes'), hasLength(1));
+      expect(server.framesOf('file.attach'), hasLength(1));
+      expect(server.framesOf('prompt.submit'), hasLength(1));
+      final resumeIndex = server.frames.indexWhere(
+        (f) => f['method'] == 'session.resume',
+      );
+      final attachIndex = server.frames.indexWhere(
+        (f) => f['method'] == 'image.attach_bytes',
+      );
+      expect(attachIndex, greaterThan(resumeIndex));
+      expect(server.submittedAttachments.single, [
+        {'path': '/home/ana/cache/images/fresh.png', 'mime': 'image/png'},
+      ]);
+      expect(
+        server.history.where((row) => row['role'] == 'user'),
+        hasLength(1),
+      );
+    }),
+  );
+
+  test(
+    'resume-required refusal retries the attach once after a resume, never the prompt',
+    () => withClient((server, client, events, errors) async {
+      await client.resumeExisting('s');
+      server.attachResumeRequiredRefusals = 1;
+      final image = await client.attachImageBytes(
+        's',
+        filename: 'retry.png',
+        contentBase64: 'AAAA',
+      );
+      expect(image.path, '/home/ana/cache/images/retry.png');
+      await client.submitPromptIdempotent('s', 'look', 'turn-retry');
+      expect(server.framesOf('session.resume'), hasLength(2));
+      expect(server.framesOf('image.attach_bytes'), hasLength(2));
+      expect(server.framesOf('prompt.submit'), hasLength(1));
+      expect(server.submittedAttachments.single, [
+        {'path': '/home/ana/cache/images/retry.png', 'mime': 'image/png'},
+      ]);
+      expect(
+        server.history.where((row) => row['role'] == 'user'),
+        hasLength(1),
+      );
+    }),
+  );
+
+  test(
+    'reconnect then attach resumes the session again on the new socket',
+    () => withClient((server, client, events, errors) async {
+      await client.resumeExisting('s');
+      expect(server.framesOf('session.resume'), hasLength(1));
+      await server.sockets.last.close();
+      await _tick();
+      await client.connectForeground();
+      final image = await client.attachImageBytes(
+        's',
+        filename: 'after-reconnect.png',
+        contentBase64: 'AAAA',
+      );
+      expect(image.path, '/home/ana/cache/images/after-reconnect.png');
+      expect(server.framesOf('session.resume'), hasLength(2));
+      expect(server.framesOf('image.attach_bytes'), hasLength(1));
+      final resumes = server.frames
+          .asMap()
+          .entries
+          .where((e) => e.value['method'] == 'session.resume')
+          .map((e) => e.key)
+          .toList();
+      final attachIndex = server.frames.indexWhere(
+        (f) => f['method'] == 'image.attach_bytes',
+      );
+      expect(attachIndex, greaterThan(resumes.last));
+    }),
+  );
+
+  test(
+    'legacy (non-authority) attach path sends no resume and keeps its wire',
+    () => withClient((server, client, events, errors) async {
+      server.legacyBackend = true;
+      await client.connectForeground();
+      final image = await client.attachImageBytes(
+        'runtime-legacy',
+        filename: 'legacy.png',
+        contentBase64: 'AAAA',
+      );
+      expect(image.path, '/legacy/images/legacy.png');
+      final file = await client.attachFileBytes(
+        'runtime-legacy',
+        filename: 'legacy.txt',
+        mimeType: 'text/plain',
+        contentBase64: 'aG9sYQ==',
+      );
+      expect(file.refText, '@file:legacy/attachments/legacy.txt');
+      expect(server.framesOf('session.resume'), isEmpty);
+      expect(server.framesOf('image.attach_bytes'), hasLength(1));
+      expect(server.framesOf('file.attach'), hasLength(1));
+      final attach =
+          server.framesOf('image.attach_bytes').single['params'] as Map;
+      expect(attach, {
+        'session_id': 'runtime-legacy',
+        'filename': 'legacy.png',
+        'content_base64': 'AAAA',
+      });
+    }, advertise: 'absent'),
+  );
 }

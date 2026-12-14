@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:hermes_android/core/models/attachment_draft.dart';
 import 'package:hermes_android/core/models/prepared_turn.dart';
 import 'package:hermes_android/core/services/active_chat_service.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
@@ -24,6 +25,7 @@ import 'package:hermes_android/core/services/turn_outbox_store.dart';
 import 'support/canonical_authority_server.dart';
 import 'support/in_memory_compression_restore_storage.dart';
 import 'support/memory_sealed_files.dart';
+import 'support/remove_test_dir.dart';
 import 'support/test_api_client.dart';
 
 class _RealHttp extends HttpOverrides {}
@@ -2666,5 +2668,71 @@ void main() {
         );
       }),
     );
+  });
+
+  group('gateway attachments under the session authority', () {
+    for (final kind in ['image', 'pasted_text']) {
+      test(
+        'resume-required refusal on $kind resumes and retries the attach once, prompt sent once',
+        () => withServer(true, (server) async {
+          final temp = await Directory.systemTemp.createTemp(
+            'hermes-gateway-attach-',
+          );
+          addTearDown(() => removeTestDir(temp));
+          final isImage = kind == 'image';
+          final name = isImage
+              ? 'foto.png'
+              : 'pasted_content_2026-12-14_16-27-00-000_abcdef.txt';
+          final bytes = isImage
+              ? const <int>[0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+              : utf8.encode('texto pegado largo');
+          final file = File('${temp.path}/$name');
+          await file.writeAsBytes(bytes);
+          final attachment = AttachmentDraft(
+            localId: 'attachment-$kind',
+            type: isImage ? AttachmentType.image : AttachmentType.document,
+            name: name,
+            mimeType: isImage ? 'image/png' : 'text/plain',
+            sizeBytes: bytes.length,
+            localPath: file.path,
+          );
+          final rig = await _rig(server);
+          addTearDown(rig.dispose);
+          server.attachResumeRequiredRefusals = 1;
+          final accepted = await rig.chat.send(
+            fullText: 'mensaje con adjunto',
+            model: 'm',
+            history: const [],
+            nativeAttachments: [attachment],
+          );
+          expect(accepted, isTrue);
+          final attachMethod = isImage
+              ? 'image.attach_bytes'
+              : 'file.attach';
+          expect(server.framesOf(attachMethod), hasLength(2));
+          expect(server.framesOf('session.resume'), hasLength(2));
+          expect(server.framesOf('prompt.submit'), hasLength(1));
+          expect(
+            server.history.where((row) => row['role'] == 'user'),
+            hasLength(1),
+          );
+          final submit =
+              server.framesOf('prompt.submit').single['params'] as Map;
+          if (isImage) {
+            expect(server.submittedAttachments.single, [
+              {
+                'path': '/home/ana/cache/images/$name',
+                'mime': 'image/png',
+              },
+            ]);
+          } else {
+            expect(
+              '${submit['text']}',
+              contains('@file:attachments/note.txt'),
+            );
+          }
+        }),
+      );
+    }
   });
 }
