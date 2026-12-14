@@ -18,6 +18,7 @@
 
 **Releases**
 
+- [Release notes 2.0.1](RELEASE_2.0.1_NOTES.md)
 - [Release notes 2.0.0](RELEASE_2.0.0_NOTES.md)
 - [Changelog](../CHANGELOG.md)
 - [Release notes 1.4.0](release/1.4.0/GITHUB_RELEASE_NOTES.md) (earlier: [1.3.1](release/1.3.1/GITHUB_RELEASE_NOTES.md),
