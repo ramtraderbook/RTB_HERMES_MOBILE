@@ -3659,16 +3659,19 @@ class ActiveTurnDelivery {
     String localId, {
     required String remoteSessionId,
     required AttachmentRemoteTransport transport,
+    bool restage = false,
   }) => _serializeMutation(() async {
     if (_discarded) return null;
     final index = _attachmentIndex(localId);
     if (index < 0) return null;
     final current = _current.attachments[index];
     if (current.uploadState == AttachmentUploadState.removed) return null;
-    final rebound = current.resetForRemoteOwner(
-      remoteSessionId: remoteSessionId,
-      transport: transport,
-    );
+    final rebound = restage && current.isAttachedTo(remoteSessionId, transport: transport)
+        ? current.copyWith(uploadState: AttachmentUploadState.pending, remoteRef: null, remoteSessionId: null, remoteTransport: null, errorKind: null)
+        : current.resetForRemoteOwner(
+            remoteSessionId: remoteSessionId,
+            transport: transport,
+          );
     if (rebound.isAttachedTo(remoteSessionId, transport: transport)) {
       return rebound;
     }
@@ -22672,6 +22675,10 @@ class ActiveChat with WidgetsBindingObserver {
       final annotatedText = desktopText ?? fullText;
       final mentionAnnotation = botMentionNote(annotatedText);
       var promptText = stripBotMentionNote(annotatedText);
+      final basePromptText = promptText;
+      Future<bool> Function()? refreshCanonicalAttachments;
+      bool Function()? canonicalAttachmentsMissing;
+      String Function()? canonicalPromptText;
       final attachedImagePaths = <String>[];
       final legacyFileRefs = <String>[];
       final delivery = _activeTurnDelivery;
@@ -22695,11 +22702,17 @@ class ActiveChat with WidgetsBindingObserver {
             code: -32601,
           );
         }
+        final canonicalAttachments = gateway is TuiGatewayClient && gateway.usesCanonicalSessions;
+        bool needsRestaging(AttachmentDraft attachment) =>
+            gateway is TuiGatewayClient &&
+            canonicalAttachments &&
+            attachment.isAttachedTo(attachmentRuntimeId, transport: AttachmentRemoteTransport.desktop) &&
+            !gateway.hasCanonicalStagedAttachment(attachmentRuntimeId, attachment.remoteRef);
         for (final attachment in attachmentsForRuntime) {
           final alreadyAttached = attachment.isAttachedTo(
             attachmentRuntimeId,
             transport: AttachmentRemoteTransport.desktop,
-          );
+          ) && !needsRestaging(attachment);
           if (!alreadyAttached &&
               (attachment.localPath.isEmpty ||
                   !await File(attachment.localPath).exists())) {
@@ -22713,16 +22726,41 @@ class ActiveChat with WidgetsBindingObserver {
         )) {
           return false;
         }
+        // Before dispatch there is no remote turn for snapshot recovery to settle.
+        if (canonicalAttachments) {
+          _attachmentStagingEpoch = turnEpoch;
+        }
         // Desde este punto ya puede existir una mutación remota aunque todavía
         // no se haya llamado prompt.submit. Nunca degradamos a otro transporte.
         submissionAttempted = true;
-        for (final initialAttachment in attachmentsForRuntime) {
+        final transientRefs = <AttachmentDraft, String>{};
+        var stagingPasses = 0;
+        bool missingCanonicalReferences() {
+          if (gateway is! TuiGatewayClient || !canonicalAttachments) return false;
+          if (delivery != null) {
+            return delivery.current.activeAttachments.any((item) =>
+                !gateway.hasCanonicalStagedAttachment(attachmentRuntimeId,
+                    item.localId.isEmpty ? transientRefs[item] : item.remoteRef));
+          }
+          return attachmentsForRuntime.any((item) =>
+              !gateway.hasCanonicalStagedAttachment(attachmentRuntimeId, transientRefs[item]));
+        }
+        Future<bool> stageAttachments() async {
+        do {
+        stagingPasses++;
+        final passAttachments = delivery?.current.activeAttachments ?? attachmentsForRuntime;
+        for (final initialAttachment in passAttachments) {
+          if ((delivery == null || initialAttachment.localId.isEmpty) && gateway is TuiGatewayClient && canonicalAttachments &&
+              gateway.hasCanonicalStagedAttachment(attachmentRuntimeId, transientRefs[initialAttachment])) {
+            continue;
+          }
           var attachment = initialAttachment;
           if (delivery != null && attachment.localId.isNotEmpty) {
             final staged = await delivery.beginAttachmentUpload(
               attachment.localId,
               remoteSessionId: attachmentRuntimeId,
               transport: AttachmentRemoteTransport.desktop,
+              restage: needsRestaging(attachment),
             );
             if (staged == null) {
               if (delivery.persistenceFailed) {
@@ -22788,6 +22826,7 @@ class ActiveChat with WidgetsBindingObserver {
               );
             }
             if (delivery == null || attachment.localId.isEmpty) {
+              transientRefs[initialAttachment] = remoteRef;
               if (attachment.isImage) {
                 attachedImagePaths.add(remoteRef);
               } else if (!AttachmentUploader.isMedia(attachment)) {
@@ -22839,6 +22878,25 @@ class ActiveChat with WidgetsBindingObserver {
           }
         }
         await delivery?.waitForAttachmentMutations();
+        if (stagingPasses >= 3 && missingCanonicalReferences()) {
+          throw const TuiGatewayRpcError('attachment', 'Connection changed while staging attachments');
+        }
+        } while (missingCanonicalReferences());
+        return true;
+        }
+        if (!await stageAttachments()) return false;
+        if (canonicalAttachments) {
+          refreshCanonicalAttachments = stageAttachments;
+          canonicalAttachmentsMissing = missingCanonicalReferences;
+          canonicalPromptText = () {
+            final items = delivery?.current.activeAttachments ?? attachmentsForRuntime;
+            final refs = items.where((item) => !item.isImage && !AttachmentUploader.isMedia(item))
+                .map((item) => item.localId.isEmpty || delivery == null ? transientRefs[item] : item.remoteRef)
+                .whereType<String>().toList(growable: false);
+            final text = refs.isEmpty ? basePromptText : '$basePromptText\n\n${refs.join('\n')}'.trim();
+            return appendBotMentionNote(text, mentionAnnotation);
+          };
+        }
         if (delivery != null) {
           final expectedIds = attachmentsForRuntime
               .map((item) => item.localId)
@@ -22880,7 +22938,8 @@ class ActiveChat with WidgetsBindingObserver {
           }
         }
       }
-      promptText = appendBotMentionNote(promptText, mentionAnnotation);
+      promptText = canonicalPromptText?.call() ??
+          appendBotMentionNote(promptText, mentionAnnotation);
       if (delivery != null) {
         if (!await delivery.recordSubmittedText(promptText)) {
           if (!_withdrawUnstoredQueuedTurn(turnEpoch, delivery)) {
@@ -23110,7 +23169,22 @@ class ActiveChat with WidgetsBindingObserver {
             ? gateway as HermesDesktopClientSurfacePromptGateway
             : null;
         Future<void> submitPrompt(String targetRuntimeId) async {
+          if (refreshCanonicalAttachments != null && canonicalAttachmentsMissing != null) {
+            while (canonicalAttachmentsMissing()) {
+              if (!await refreshCanonicalAttachments()) {
+                throw const TuiGatewayRpcError('attachment', 'Unable to restage attachments');
+              }
+              final refreshedText = canonicalPromptText!();
+              if (refreshedText != promptText) {
+                promptText = refreshedText;
+                if (delivery != null && !await delivery.recordSubmittedText(promptText)) {
+                  throw const TuiGatewayRpcError('attachment', 'Unable to persist attachment references');
+                }
+              }
+            }
+          }
           ensurePromptAdmission();
+          if (_attachmentStagingEpoch == turnEpoch) _attachmentStagingEpoch = null;
           onPromptDispatchStarted();
           captureRuntimeAttempt(targetRuntimeId);
           if (voicePlaybackInterrupted &&
@@ -23478,6 +23552,8 @@ class ActiveChat with WidgetsBindingObserver {
         );
         return false;
       }
+    } finally {
+      if (_attachmentStagingEpoch == turnEpoch) _attachmentStagingEpoch = null;
     }
   }
 
@@ -24522,6 +24598,8 @@ class ActiveChat with WidgetsBindingObserver {
       error.failureKind == TuiGatewayRpcFailureKind.connectionLost &&
       error.data['session_id'] != null;
 
+  int? _attachmentStagingEpoch;
+
   void _scheduleDesktopTurnRecovery(
     HermesDesktopGateway gateway,
     int turnEpoch,
@@ -24529,6 +24607,7 @@ class ActiveChat with WidgetsBindingObserver {
     String meterReason = 'other',
   }) {
     if (!_canRecoverTurn(turnEpoch) ||
+        _attachmentStagingEpoch == turnEpoch ||
         _recoveringDesktopTurnEpoch == turnEpoch) {
       return;
     }

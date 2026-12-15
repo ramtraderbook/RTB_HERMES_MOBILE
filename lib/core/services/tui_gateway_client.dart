@@ -2664,6 +2664,8 @@ class TuiGatewayClient
     _connectionChangeEvents = false;
     _sessionAuthority = SessionAuthorityCapability.unknown;
     _canonicalLedgers.clear();
+    _canonicalStagedImages.clear();
+    _canonicalStagedFileRefs.clear();
     final gatewayReady = Completer<void>();
     // Socket callbacks may fail readiness before channel.ready settles. Attach a
     // handler immediately so the original upgrade error remains the connect
@@ -4206,11 +4208,18 @@ class TuiGatewayClient
 
   int _canonicalSubmissionCounter = 0;
 
-  /// Images staged by `image.attach_bytes` that no admitted submit named yet,
-  /// per session. They are references to files on the server, so they outlive
-  /// a redial; the submit that carries them consumes them.
+  /// Unconsumed references staged on the current connection, per session.
   final Map<String, List<Map<String, String>>> _canonicalStagedImages = {};
+  final Map<String, Set<String>> _canonicalStagedFileRefs = {};
   static const int _maxStagedCanonicalImages = 32;
+
+  /// Persisted attachment state alone cannot prove staging on this socket.
+  bool hasCanonicalStagedAttachment(String sessionId, String? ref) {
+    if (!isConnected || ref == null || ref.isEmpty) return false;
+    final session = sessionId.trim();
+    return (_canonicalStagedImages[session]?.any((item) => item['path'] == ref) ?? false) ||
+        (_canonicalStagedFileRefs[session]?.contains(ref) ?? false);
+  }
 
   String _newCanonicalSubmissionId() {
     _canonicalSubmissionCounter += 1;
@@ -4931,6 +4940,9 @@ class TuiGatewayClient
     if (generation == _socketGeneration &&
         identical(_canonicalLedgers[session], ledger)) {
       ledger.noteReceipt(receipt, queued: queued);
+    }
+    if (receipt.status != 'unknown' && generation == _socketGeneration) {
+      _canonicalStagedFileRefs.remove(session.trim());
     }
     if (stagedImages.isNotEmpty && receipt.status != 'unknown') {
       // Admitted: the authority holds the references now. An `unknown` receipt
@@ -11266,6 +11278,10 @@ class TuiGatewayClient
         'file.attach',
         'Hermes did not attach the file',
       );
+    }
+    if (canonical) {
+      _canonicalStagedFileRefs.putIfAbsent(runtimeSessionId.trim(), () => <String>{})
+          .add(result['ref_text'].toString());
     }
     return DesktopAttachmentResult(
       path: result['path']?.toString(),

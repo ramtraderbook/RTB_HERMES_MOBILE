@@ -92,6 +92,9 @@ class CanonicalAuthorityServer {
   int attachResumeRequiredRefusals = 0;
   int? mediaErrorCode;
 
+  /// Distinguish references staged on different socket connections.
+  bool connectionScopedAttachmentPaths = false;
+
   /// Delays the HTTP transcript read (`/sessions/<id>/messages`).
   Completer<void>? messagesGate;
   int _admissionCounter = 0;
@@ -624,7 +627,7 @@ class CanonicalAuthorityServer {
         if (mediaErrorCode != null) return _error(id, mediaErrorCode!, 'media_error');
         final name = params['filename'] as String;
         final video = name.endsWith('.mp4');
-        return ok({'attached': true, 'kind': video ? 'video' : 'audio', 'path': '/media/$name', 'name': name, 'mime': video ? 'video/mp4' : 'audio/mpeg'});
+        return ok({'attached': true, 'kind': video ? 'video' : 'audio', 'path': connectionScopedAttachmentPaths ? '/media/${sockets.length}/$name' : '/media/$name', 'name': name, 'mime': video ? 'video/mp4' : 'audio/mpeg'});
       case 'image.attach_bytes':
         // `session_images.attach_bytes`: strings only, a subscribed session.
         if (!params.keys.every(
@@ -651,7 +654,7 @@ class CanonicalAuthorityServer {
         final name = (params['filename'] as String?) ?? 'upload.png';
         return ok({
           'attached': true,
-          'path': '/home/ana/cache/images/$name',
+          'path': connectionScopedAttachmentPaths ? '/home/ana/cache/images/${sockets.length}/$name' : '/home/ana/cache/images/$name',
           'mime': 'image/png',
           'name': name,
           'count': 1,
