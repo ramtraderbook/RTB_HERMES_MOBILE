@@ -66,25 +66,26 @@ class ModelProvider {
     this.usage,
   });
 
-  ModelProvider copyWith({List<String>? models}) => ModelProvider(
-    slug: slug,
-    name: name,
-    isCurrent: isCurrent,
-    authenticated: authenticated,
-    freeTier: freeTier,
-    authType: authType,
-    oauthProviderId: oauthProviderId,
-    keyEnv: keyEnv,
-    warning: warning,
-    models: models ?? this.models,
-    unavailableModels: unavailableModels,
-    baseUrl: baseUrl,
-    capabilities: capabilities,
-    aliases: aliases,
-    isUserDefined: isUserDefined,
-    source: source,
-    usage: usage,
-  );
+  ModelProvider copyWith({List<String>? models, ProviderUsage? usage}) =>
+      ModelProvider(
+        slug: slug,
+        name: name,
+        isCurrent: isCurrent,
+        authenticated: authenticated,
+        freeTier: freeTier,
+        authType: authType,
+        oauthProviderId: oauthProviderId,
+        keyEnv: keyEnv,
+        warning: warning,
+        models: models ?? this.models,
+        unavailableModels: unavailableModels,
+        baseUrl: baseUrl,
+        capabilities: capabilities,
+        aliases: aliases,
+        isUserDefined: isUserDefined,
+        source: source,
+        usage: usage ?? this.usage,
+      );
 
   factory ModelProvider.fromJson(Map<String, dynamic> json) => ModelProvider(
     slug: _string(json['slug'] ?? json['id'] ?? json['provider']),
@@ -235,6 +236,67 @@ class ModelCapabilities {
         fast: json['fast'] is bool ? json['fast'] as bool : null,
         ultrafast: json['ultrafast'] is bool ? json['ultrafast'] as bool : null,
       );
+}
+
+/// Merges the usage rows of an on-demand `model.options` `picker_usage` read
+/// into the open sheet's existing providers. A row matches by slug, id/
+/// provider or published alias; catalog rows keep their models and metadata,
+/// and an unmatched row never adds a provider. Order is the catalog's.
+List<ModelProvider> mergeProviderUsageRows(
+  List<ModelProvider> providers,
+  List<ModelProvider> usageRows,
+) {
+  if (providers.isEmpty || usageRows.isEmpty) return providers;
+
+  Set<String> keysOf(ModelProvider provider) {
+    final keys = <String>{};
+    void add(String value) {
+      final trimmed = value.trim().toLowerCase();
+      if (trimmed.isEmpty) return;
+      keys.add(trimmed);
+      if (trimmed.startsWith('custom:') && trimmed.length > 7) {
+        keys.add(trimmed.substring(7));
+      }
+    }
+
+    add(provider.slug);
+    add(provider.oauthProviderId);
+    add(provider.name);
+    for (final alias in provider.aliases) {
+      add(alias);
+    }
+    return keys;
+  }
+
+  final rowKeys = <String, ProviderUsage>{};
+  for (final row in usageRows) {
+    final usage = row.usage;
+    if (usage == null) continue;
+    final picked = usage.markPickerSourced();
+    for (final key in keysOf(row)) {
+      rowKeys[key] = picked;
+    }
+  }
+  if (rowKeys.isEmpty) return providers;
+
+  return [
+    for (final provider in providers)
+      if (_firstUsageFor(rowKeys, keysOf(provider)) case final usage?)
+        provider.copyWith(usage: usage)
+      else
+        provider,
+  ];
+}
+
+ProviderUsage? _firstUsageFor(
+  Map<String, ProviderUsage> usageByKey,
+  Set<String> keys,
+) {
+  for (final key in keys) {
+    final usage = usageByKey[key];
+    if (usage != null) return usage;
+  }
+  return null;
 }
 
 /// Projects the already-loaded Hermes catalog for a model picker search.

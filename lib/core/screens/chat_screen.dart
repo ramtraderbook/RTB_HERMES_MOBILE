@@ -1695,6 +1695,11 @@ class ChatScreen extends StatefulWidget {
   @visibleForTesting
   final Map<ModelPickerSource, ModelPickerFallback>? modelPickerFallbacks;
 
+  /// Replaces the one-shot Hermes 1.0.4 `picker_usage` read of the open
+  /// model sheet in widget tests.
+  @visibleForTesting
+  final Future<List<ModelProvider>> Function()? modelPickerUsageLoader;
+
   const ChatScreen({
     required this.connection,
     required this.session,
@@ -1719,6 +1724,7 @@ class ChatScreen extends StatefulWidget {
     this.userServerMediaFetcher,
     this.generatedMediaFetcher,
     this.modelPickerFallbacks,
+    this.modelPickerUsageLoader,
     super.key,
   });
 
@@ -6408,6 +6414,10 @@ class _ChatScreenState extends State<ChatScreen>
   /// revalidates it in the background (stale-while-revalidate).
   (ModelActiveInfo, List<ModelProvider>)? _modelOptionsPainted;
 
+  /// Hermes 1.0.4 on-demand usage rows for the open model sheet. Cleared on
+  /// close; never mutates the cached catalog.
+  List<ModelProvider> _pickerUsageRows = const [];
+
   ModelPickerCache get _modelPickerCache => _chatService.modelPickerCache;
   String get _modelPickerKey =>
       ModelPickerCache.key(widget.connection.id, _chat.sessionProfile);
@@ -7389,6 +7399,50 @@ class _ChatScreenState extends State<ChatScreen>
       }
     }
     return queued;
+  }
+
+  /// One on-demand `picker_usage` read while the sheet is open; errors (an
+  /// older server, method not found) leave the sheet exactly as it was.
+  Future<void> _loadPickerUsage({
+    required bool Function() isCurrent,
+    required String profile,
+  }) async {
+    try {
+      final List<ModelProvider> rows;
+      final loader = widget.modelPickerUsageLoader;
+      if (loader != null) {
+        rows = await loader();
+      } else {
+        final warm = SharedGatewayPool.instance.acquireIfConnected(
+          widget.connection,
+        );
+        if (warm != null) {
+          try {
+            rows = await warm.client.pickerUsage(
+              profile: profile,
+              connectedOnly: true,
+            );
+          } finally {
+            warm.release();
+          }
+        } else {
+          final client = DashboardClient.lazy(widget.connection);
+          try {
+            rows = await client.getModelOptions(
+              profile: profile,
+              pickerUsage: true,
+            );
+          } finally {
+            client.close();
+          }
+        }
+      }
+      if (!mounted || !isCurrent()) return;
+      _pickerUsageRows = List<ModelProvider>.unmodifiable(rows);
+      _modelSheetTick.value++;
+    } catch (_) {
+      // Older server / no endpoint / read error: keep today's sheet.
+    }
   }
 
   Future<(ModelActiveInfo, List<ModelProvider>)> _loadModelOptions({
@@ -18801,6 +18855,7 @@ class _ChatScreenState extends State<ChatScreen>
     final generation = ++_modelPickerGeneration;
     _modelOptionsFuture = null;
     _modelOptionsPainted = null;
+    _pickerUsageRows = const [];
     unawaited(
       _loadModelUsage().then((_) {
         if (mounted) _modelSheetTick.value++;
@@ -18876,6 +18931,9 @@ class _ChatScreenState extends State<ChatScreen>
         }
       }).catchError((_) {});
     unawaited(_accountLimits.refresh());
+    unawaited(
+      _loadPickerUsage(isCurrent: isCurrent, profile: profileOwner),
+    );
     final strings = Strings.of(context);
     // A picked model the server accepted but has not echoed in
     // `session.info` yet is the one this session runs: the subtitle follows
@@ -18920,7 +18978,10 @@ class _ChatScreenState extends State<ChatScreen>
                 final loading =
                     data == null &&
                     snap.connectionState == ConnectionState.waiting;
-                final providers = data?.$2 ?? const <ModelProvider>[];
+                final providers = mergeProviderUsageRows(
+                  data?.$2 ?? const <ModelProvider>[],
+                  _pickerUsageRows,
+                );
                 Widget note(String text) => Padding(
                   padding: const EdgeInsets.symmetric(vertical: HermesSpace.x3),
                   child: Text(
@@ -19121,6 +19182,7 @@ class _ChatScreenState extends State<ChatScreen>
       _modelPickerCache.cancelPending(pickerKey);
       _modelOptionsFuture = null;
       _modelOptionsPainted = null;
+      _pickerUsageRows = const [];
     });
   }
 

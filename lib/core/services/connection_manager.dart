@@ -3994,16 +3994,21 @@ class DashboardClient {
   }
 
   /// GET /api/model/options — requiere auth Dashboard.
+  ///
+  /// Hermes 1.0.4 `picker_usage=true` asks only for the on-demand usage rows
+  /// of the open model picker and builds no catalog.
   Future<List<ModelProvider>> getModelOptions({
     String? profile,
     bool explicitOnly = false,
     bool refresh = false,
+    bool pickerUsage = false,
   }) async {
     final params = <String>[
       if (explicitOnly) 'explicit_only=1',
       // Busts the server's per-provider model cache, like Desktop's
       // "Refresh Models" (`/api/model/options?refresh=1`).
       if (refresh) 'refresh=1',
+      if (pickerUsage) 'picker_usage=true',
       if (profile != null && profile.isNotEmpty && profile != 'default')
         'profile=${Uri.encodeQueryComponent(profile)}',
     ];

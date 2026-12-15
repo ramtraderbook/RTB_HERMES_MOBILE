@@ -103,6 +103,22 @@ Console parses both with `CronRunOutcome` (`cron_runs_client.dart`) and shows
 (`cronRichSpec`). Without those fields (older servers) both surfaces keep
 their previous copy and the runs payload shape is tolerated as-is.
 
+Hermes 1.0.4 per-provider usage in the model picker: `model.options` accepts
+`picker_usage: true` (REST twin `GET /api/model/options?picker_usage=true`),
+which returns only the on-demand providers' usage rows and builds no catalog.
+Console reads it once when the model sheet opens (gateway socket when warm,
+otherwise REST; no polling, dropped when the sheet closes) and merges the
+rows into the sheet's existing providers by slug, id/provider or alias; an
+older server's error or missing field leaves the sheet unchanged. The additive
+`usage` fields `on_demand`, `unavailable`, `model_shares` (`{model_id, percent}`),
+`display_mode` (`low_only` | `persistent`), `precision`, `warn_used_percent`,
+`danger_used_percent`, `show_unavailable` and `summary_label` are parsed by
+`ProviderUsage`/`ModelProvider` (`provider_usage.dart`, `model_provider.dart`).
+The sheet renders a compact bar/percent next to each provider with the label,
+threshold colours, low-only hiding and unavailable policy, a share hint on
+model rows when `model_shares` exists, and a spoken label for every indicator.
+Legacy usage rows without those display fields keep today's sheet.
+
 Hermes 1.0 gateway session authority keeps one `subscriptions` map per
 connection (`gateway/session_controls.py::AuthorityConnection`). `session.resume`
 with `{session_id, source: desktop, profile?, omit_messages?}` is what attaches

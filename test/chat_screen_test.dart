@@ -3685,6 +3685,7 @@ void main() {
     Future<void> Function(String path, File destination)? generatedMediaFetcher,
     String? newChatWorkspace,
     Map<ModelPickerSource, ModelPickerFallback>? modelPickerFallbacks,
+    Future<List<ModelProvider>> Function()? modelPickerUsageLoader,
     DashboardClient Function(SavedConnection)? providerReauthClientFactory,
     DashboardClient? transcriptDashboard,
     TuiGatewayClient Function(SavedConnection connection)?
@@ -3848,6 +3849,7 @@ void main() {
           generatedMediaFetcher: generatedMediaFetcher,
           newChatWorkspace: newChatWorkspace,
           modelPickerFallbacks: modelPickerFallbacks,
+          modelPickerUsageLoader: modelPickerUsageLoader,
           providerReauthClientFactory: providerReauthClientFactory,
         ),
       ),
@@ -55806,6 +55808,67 @@ void main() {
       }, createHttpClient: _RealHttpOverrides().createHttpClient);
     },
     timeout: const Timeout(Duration(minutes: 8)),
+  );
+
+  testWidgets(
+    'Hermes 1.0.4: the open model sheet asks picker_usage once and merges it',
+    (tester) async {
+      var reads = 0;
+      final gateway = _SessionlessCatalogGateway();
+      await pumpChat(
+        tester,
+        desktopGateway: gateway,
+        connection: _remoteConn('conn-picker-usage'),
+        attachDesktopRuntimeOnLoad: false,
+        modelPickerFallbacks: {
+          for (final source in [
+            ModelPickerSource.officialGateway,
+            ModelPickerSource.dashboard,
+            ModelPickerSource.gateway,
+          ])
+            source: () async => null,
+        },
+        modelPickerUsageLoader: () async {
+          reads += 1;
+          return [
+            ModelProvider.fromJson({
+              'slug': 'provider-a',
+              'usage': {
+                'windows': [
+                  {'label': 'Weekly', 'used_percent': 42.5},
+                ],
+                'on_demand': true,
+                'display_mode': 'persistent',
+                'precision': 1,
+                'summary_label': 'Weekly',
+              },
+            }),
+          ];
+        },
+      );
+      await tester.pump(const Duration(seconds: 1));
+      await _tapStatusPillModel(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(reads, 1);
+      await openAllModels(tester);
+      expect(
+        find.byKey(const ValueKey('model-provider-usage-provider-a')),
+        findsOneWidget,
+      );
+      // No repeated polling while the sheet stays open.
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pump(const Duration(seconds: 5));
+      expect(reads, 1);
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await _tapStatusPillModel(tester);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(reads, 2, reason: 'a fresh open asks once again');
+      expect(tester.takeException(), isNull);
+    },
   );
 }
 

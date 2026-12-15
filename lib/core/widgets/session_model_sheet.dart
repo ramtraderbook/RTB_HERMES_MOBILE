@@ -12,7 +12,8 @@ import '../models/model_favorites.dart';
 import '../models/model_identity.dart';
 import '../models/model_provider.dart';
 import '../models/provider_usage.dart';
-import '../design/tokens.dart' show HermesChrome, HermesSpace, HermesType;
+import '../design/tokens.dart'
+    show HermesChrome, HermesRadius, HermesSpace, HermesType;
 import '../theme/app_theme.dart';
 import '../theme/hermes_tokens.dart' show HermesIcon, HermesMotion;
 import 'hermes_reasoning_pill.dart';
@@ -84,8 +85,10 @@ ModelProviderStatus modelProviderStatus(
   if (usage.accounts.isNotEmpty && limited == usage.accounts.length) {
     return ModelProviderStatus.down;
   }
-  if (fullest >= 100) return ModelProviderStatus.down;
-  if (limited > 0 || fullest >= 80) return ModelProviderStatus.near;
+  final warn = usage.warnUsedPercent ?? 80;
+  final danger = usage.dangerUsedPercent ?? 100;
+  if (fullest >= danger) return ModelProviderStatus.down;
+  if (limited > 0 || fullest >= warn) return ModelProviderStatus.near;
   return ModelProviderStatus.ready;
 }
 
@@ -177,6 +180,7 @@ class _Pill extends StatelessWidget {
     this.dim = false,
     this.faded = false,
     this.semanticsLabel,
+    this.explicitChildSemantics = false,
     this.toggled,
     super.key,
   });
@@ -193,6 +197,10 @@ class _Pill extends StatelessWidget {
   /// Still tappable, only paler (a provider with nothing to pick).
   final bool faded;
   final String? semanticsLabel;
+
+  /// Keep child semantics nodes (for a usage indicator read on its own)
+  /// instead of collapsing the pill's whole content into [semanticsLabel].
+  final bool explicitChildSemantics;
 
   /// Set for a switch-like pill (announced as on / off).
   final bool? toggled;
@@ -224,7 +232,9 @@ class _Pill extends StatelessWidget {
       enabled: onTap != null && !dim,
       onTap: semanticsLabel != null && !dim ? onTap : null,
       label: semanticsLabel,
-      excludeSemantics: semanticsLabel != null,
+      explicitChildNodes: semanticsLabel != null && explicitChildSemantics,
+      excludeSemantics:
+          semanticsLabel != null && !explicitChildSemantics,
       child: dim || faded
           ? Opacity(opacity: dim ? _kDimmed : 0.6, child: body)
           : body,
@@ -716,6 +726,7 @@ class _SessionModelSheetBodyState extends State<SessionModelSheetBody>
                 names[current.$1.slug] ?? current.$1.slug,
                 widget.cardInfo(current.$1.slug, current.$2),
                 withAccount: true,
+                modelId: current.$2,
               ),
         onTap: () => _showPage(all: true),
       ),
@@ -1326,6 +1337,27 @@ String? _accountLabel(ModelProvider provider) {
   return labels.length == 1 ? labels.first : null;
 }
 
+String _formatUsagePercent(double value, int? precision) {
+  final digits = (precision ?? 0).clamp(0, 3);
+  return digits == 0
+      ? value.round().toString()
+      : value.toStringAsFixed(digits);
+}
+
+/// Compact «N% of usage» hint of one model when Hermes sent `model_shares`.
+String? _modelShareHint(
+  Strings strings,
+  ModelProvider provider,
+  String modelId,
+) {
+  final usage = provider.usage;
+  final share = usage?.shareFor(modelId);
+  if (usage == null || share == null) return null;
+  return strings.mdlPillUsageShare(
+    _formatUsagePercent(share, usage.precision),
+  );
+}
+
 /// «Provider · account» (or the tag) under a model's name.
 String _rowDetail(
   Strings strings,
@@ -1333,9 +1365,11 @@ String _rowDetail(
   String providerName,
   SessionModelCardInfo info, {
   bool withAccount = false,
+  String? modelId,
 }) => [
   providerName,
   if (withAccount) ?_accountLabel(provider),
+  if (modelId != null) ?_modelShareHint(strings, provider, modelId),
   ?_modelTag(strings, provider, info),
 ].join(' · ');
 
@@ -1598,6 +1632,7 @@ class _ProviderPill extends StatelessWidget {
       ModelProviderStatus.near => strings.sp1215LimitNear,
       ModelProviderStatus.down => usable ? null : strings.chaModelUnavailable,
     };
+    final showUsage = provider.usage?.visibleInPicker ?? false;
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 240),
       child: _Pill(
@@ -1613,6 +1648,7 @@ class _ProviderPill extends StatelessWidget {
           bottom: HermesSpace.x1,
         ),
         semanticsLabel: statusText == null ? name : '$name. $statusText',
+        explicitChildSemantics: showUsage,
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -1649,11 +1685,109 @@ class _ProviderPill extends StatelessWidget {
                 ),
               ),
             ),
+            if (showUsage) ...[
+              const SizedBox(width: HermesSpace.x2),
+              _ProviderUsageIndicator(provider: provider),
+            ],
             const SizedBox(width: HermesSpace.x2),
             DecoratedBox(
               key: ValueKey('model-provider-dot-${provider.slug}'),
               decoration: BoxDecoration(shape: BoxShape.circle, color: dot),
               child: const SizedBox.square(dimension: _kStatusDot),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Compact per-provider usage bar and percent, with a spoken label that
+/// always names the value (never colour alone).
+class _ProviderUsageIndicator extends StatelessWidget {
+  const _ProviderUsageIndicator({required this.provider});
+
+  final ModelProvider provider;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).hermes;
+    final strings = Strings.of(context);
+    final usage = provider.usage;
+    if (usage == null || !usage.visibleInPicker) return const SizedBox.shrink();
+    final summary = usage.summaryLabel;
+    String withSummary(String value) => summary == null
+        ? value
+        : strings.mdlPillUsageSummary(summary, value);
+
+    if (usage.unavailable == true) {
+      final text = strings.mdlPillUsageUnavailable;
+      return Semantics(
+        key: ValueKey('model-provider-usage-${provider.slug}'),
+        container: true,
+        label: withSummary(text),
+        excludeSemantics: true,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: HermesSpace.x8 * 3),
+          child: Text(
+            text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: HermesType.captionSize,
+              color: colors.textSecondary,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final percent = usage.usedPercent ?? 0;
+    final warn = usage.warnUsedPercent ?? 80;
+    final danger = usage.dangerUsedPercent ?? 100;
+    final color = percent >= danger
+        ? colors.error
+        : percent >= warn
+        ? colors.warning
+        : colors.success;
+    final formatted = _formatUsagePercent(percent, usage.precision);
+    final shown = strings.mdlPillUsagePercent(formatted);
+    final spoken = strings.mdlPillUsageUsed(formatted);
+    return Semantics(
+      key: ValueKey('model-provider-usage-${provider.slug}'),
+      container: true,
+      label: withSummary(spoken),
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: HermesSpace.x8 * 3),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              withSummary(shown),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: HermesType.captionSize,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: HermesSpace.x1),
+            SizedBox(
+              width: HermesSpace.x8,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(HermesRadius.tag),
+                child: LinearProgressIndicator(
+                  key: ValueKey('model-provider-usage-bar-${provider.slug}'),
+                  value: (percent / 100).clamp(0.0, 1.0),
+                  minHeight: HermesSpace.x1,
+                  color: color,
+                  backgroundColor: colors.surface,
+                ),
+              ),
             ),
           ],
         ),
@@ -1727,6 +1861,7 @@ class _ModelPill extends StatelessWidget {
     final detail = [
       if (showProvider) providerName,
       if (showId) modelId,
+      ?_modelShareHint(strings, provider, modelId),
       ?_modelTag(strings, provider, info),
     ].join(' · ');
     final large = MediaQuery.textScalerOf(context).scale(10) > 13;
@@ -1852,7 +1987,13 @@ class _FavoritePill extends StatelessWidget {
     final pick = onPick;
     final enabled = pick != null && info.usable && !active;
     void select() => pick?.call(provider, modelId);
-    final detail = _rowDetail(strings, provider, providerName, info);
+    final detail = _rowDetail(
+      strings,
+      provider,
+      providerName,
+      info,
+      modelId: modelId,
+    );
     return Material(
       color: _pillFill(colors, on: active),
       shape: StadiumBorder(

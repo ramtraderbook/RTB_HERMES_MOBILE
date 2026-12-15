@@ -837,6 +837,17 @@ abstract class HermesDesktopGlobalModelCatalogGateway {
   });
 }
 
+/// Hermes 1.0.4 on-demand usage rows for the open model picker
+/// (`model.options` with `picker_usage: true`; builds no catalog). Kept
+/// separate so legacy fakes stay valid and an old server degrades silently.
+abstract class HermesDesktopPickerUsageGateway {
+  Future<List<ModelProvider>> pickerUsage({
+    String runtimeSessionId = '',
+    String profile = '',
+    bool connectedOnly = false,
+  });
+}
+
 abstract class HermesDesktopFreeTierGateway {
   Future<FreeTierStatus> freeTierStatus({String profile = ''});
 
@@ -1713,6 +1724,7 @@ class TuiGatewayClient
         HermesDesktopSessionActivityGateway,
         HermesDesktopModelCatalogGateway,
         HermesDesktopGlobalModelCatalogGateway,
+        HermesDesktopPickerUsageGateway,
         HermesDesktopFreeTierGateway,
         HermesDesktopContextUsageGateway,
         HermesDesktopAccountUsageGateway,
@@ -7944,6 +7956,57 @@ class TuiGatewayClient
       _noteRestartRecovered();
     }
     return catalog;
+  }
+
+  /// Hermes 1.0.4: the usage rows the open picker shows on demand. Sends
+  /// `model.options` with `picker_usage: true` (no catalog is built) and
+  /// returns the provider rows so the caller merges their `usage` into the
+  /// sheet's existing providers. Errors (older server, method not found)
+  /// propagate to the caller, which ignores them and leaves the sheet as is.
+  @override
+  Future<List<ModelProvider>> pickerUsage({
+    String runtimeSessionId = '',
+    String profile = '',
+    bool connectedOnly = false,
+  }) async {
+    const method = 'model.options';
+    final owner = profile.trim();
+    final runtime = runtimeSessionId.trim();
+    final result = await _requestOptionalCapability(
+      DesktopGatewayCapability.modelOptions,
+      method,
+      {
+        if (runtime.isNotEmpty) 'session_id': runtime,
+        if (owner.isNotEmpty && owner != 'default')
+          ..._petParams(owner, method: method),
+        'explicit_only': true,
+        'include_unconfigured': false,
+        'picker_usage': true,
+      },
+      connectedOnly: connectedOnly,
+      timeout: const Duration(seconds: 30),
+    );
+    final raw = result['providers'];
+    if (raw is List) {
+      return [
+        for (final row in raw)
+          if (row is Map) ModelProvider.fromJson(row.cast<String, dynamic>()),
+      ];
+    }
+    if (raw is Map) {
+      return [
+        for (final entry in raw.entries)
+          if (entry.value is Map)
+            ModelProvider.fromJson({
+              'slug': entry.key.toString(),
+              ...(entry.value as Map).cast<String, dynamic>(),
+            }),
+      ];
+    }
+    throw const TuiGatewayRpcError(
+      method,
+      'Hermes returned an invalid picker usage payload',
+    );
   }
 
   Map<String, dynamic> _freeTierParams(String profile) => {
