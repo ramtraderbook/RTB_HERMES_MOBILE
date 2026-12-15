@@ -22,6 +22,11 @@ SavedConnection _conn(String id) => SavedConnection(
   kind: InstanceKind.vps,
 );
 
+/// The locally kept replies the chat currently shows.
+List<Map<String, dynamic>> _localReplies(ActiveChat chat) => chat.messages
+    .where((m) => m['role'] == 'assistant' && m['content'] == 'Respuesta local')
+    .toList();
+
 Future<void> _waitFor(bool Function() condition) async {
   final deadline = DateTime.now().add(const Duration(seconds: 3));
   while (!condition() && DateTime.now().isBefore(deadline)) {
@@ -177,12 +182,9 @@ void main() {
       );
       addTearDown(reloaded.dispose);
       await reloaded.loadMessages(profile: 'default');
-      final restored = reloaded.messages
-          .where(
-            (m) =>
-                m['role'] == 'assistant' && m['content'] == 'Respuesta local',
-          )
-          .toList();
+      // The sidecar read is real I/O and never holds the load's completion.
+      await _waitFor(() => _localReplies(reloaded).length >= 2);
+      final restored = _localReplies(reloaded);
       expect(restored, hasLength(2));
       expect(restored.every((m) => m['unsaved'] == true), isTrue);
     },
@@ -295,6 +297,7 @@ void main() {
       );
       addTearDown(reloaded.dispose);
       await reloaded.loadMessages(profile: 'default');
+      await _waitFor(() => _localReplies(reloaded).isNotEmpty);
 
       expect(
         reloaded.messages
@@ -334,6 +337,7 @@ void main() {
       );
       addTearDown(emptyReload.dispose);
       await emptyReload.loadMessages(profile: 'default');
+      await _waitFor(() => _localReplies(emptyReload).isNotEmpty);
 
       expect(
         emptyReload.messages

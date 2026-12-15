@@ -12383,7 +12383,16 @@ class ActiveChat with WidgetsBindingObserver {
         if (!_disposed &&
             !isStreaming &&
             _messageLoadEpoch == epochBefore + 1) {
-          await _restoreStoredUnsavedReplies(profile);
+          // The local sidecar read is real I/O: it must never hold the load's
+          // completion (nor its post-load cleanup below) behind secure
+          // storage, so callers awaiting the load only wait for the server
+          // read. The epoch guard makes a later load win over this restore.
+          unawaited(
+            _restoreStoredUnsavedReplies(
+              profile,
+              expectedLoadEpoch: epochBefore + 1,
+            ),
+          );
         }
       } finally {
         // dp-A: a load can publish without an event of its own.
@@ -12398,7 +12407,10 @@ class ActiveChat with WidgetsBindingObserver {
         : load();
   }
 
-  Future<void> _restoreStoredUnsavedReplies(String profile) async {
+  Future<void> _restoreStoredUnsavedReplies(
+    String profile, {
+    int? expectedLoadEpoch,
+  }) async {
     final List<Map<String, dynamic>> stored;
     try {
       stored = await LocalTranscriptStore.loadUnsavedReplies(
@@ -12417,6 +12429,12 @@ class ActiveChat with WidgetsBindingObserver {
       return;
     }
     if (_disposed || stored.isEmpty) return;
+    // A later load replaced this projection, or a live turn owns the visible
+    // transcript: this sidecar read is stale and the next load restores it.
+    if (expectedLoadEpoch != null && _messageLoadEpoch != expectedLoadEpoch) {
+      return;
+    }
+    if (isStreaming) return;
     final pairs = _extractUnsavedReplyPairs(stored);
     if (pairs.isEmpty) return;
     final merged = _mergeUnsavedReplyPairs(_messages, pairs);

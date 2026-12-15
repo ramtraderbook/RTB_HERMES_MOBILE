@@ -85,6 +85,12 @@ final _knownEventDrift = <String, String>{
     '$kind.expire': 'transport-adapted `request.cancel`',
     '$kind.expired': 'legacy expiry spelling of pre-v7 gateways',
   },
+  'model_catalog.changed':
+      'published by the newer upstream contract (Hermes 1.0.4, '
+      'tui_gateway/contracts/events.py `event("model_catalog.changed", '
+      'ChangeSignalPayload)`: a global change signal broadcast when a '
+      'profile\'s cached model catalog manifest is replaced, so an open model '
+      'picker re-reads model.options); this snapshot predates it',
   'mcp.setup':
       'blocking-prompt family of older gateways '
       '(global_activity_aggregate._blockingPromptFamily); no longer sent',
