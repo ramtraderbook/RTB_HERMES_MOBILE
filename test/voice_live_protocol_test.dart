@@ -174,7 +174,7 @@ void main() {
       expect(parseVoiceLiveStatus(null), isNull);
     });
 
-    test('mode is gpt-live only on an exact match', () {
+    test('unsupported modes are not treated as chained', () {
       Map<String, dynamic> body(Object? mode) => {
         'ok': true,
         'mode': mode,
@@ -186,11 +186,11 @@ void main() {
       );
       expect(
         parseVoiceLiveStatus(body('GPT-Live'))!.mode,
-        VoiceLiveMode.chained,
+        VoiceLiveMode.unsupported,
       );
       expect(
         parseVoiceLiveStatus(body('gpt-live '))!.mode,
-        VoiceLiveMode.chained,
+        VoiceLiveMode.unsupported,
       );
       expect(
         parseVoiceLiveStatus(body('chained'))!.mode,

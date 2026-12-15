@@ -7847,6 +7847,7 @@
   "pj1215StickyPromptLabel": "Prompt de esta respuesta; toca para ir a él",
   "voiceGptLiveTitle": "GPT-Live",
   "voiceGptLiveFallbackNoticeNoReason": "GPT-Live no disponible. Uso la voz por turnos.",
+  "voiceUnsupportedLiveMode": "Este modo de voz en vivo no está disponible en la app; elegí otro en Ajustes › Voz",
   "voiceGptLiveEnded": "Sesión de voz en vivo terminada",
   "voiceGptLiveEndedWithReason": "Sesión de voz en vivo terminada: {reason}",
   "@voiceGptLiveEndedWithReason": {

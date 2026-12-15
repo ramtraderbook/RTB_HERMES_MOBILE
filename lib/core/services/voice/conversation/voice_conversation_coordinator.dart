@@ -22,15 +22,12 @@ typedef VoiceProfileWatch = ({Listenable changes, String Function() current});
 ///
 /// It picks the engine once per entry, following the server like Desktop
 /// does: GPT-Live only when the profile's `voice.voice_chat_mode` is
-/// `gpt-live` and the server can start it, the chained local engine in every
-/// other case (with one notice when GPT-Live was chosen but cannot start).
+/// `gpt-live` and the server can start it, or the chained local engine for
+/// supported fallback cases. Unsupported modes are refused with a notice.
 ///
-/// The choice never waits for the network when the mode of that connection
-/// and profile is already known: the last answer of the status route decides
-/// at once and is refreshed in the background for the next conversation.
-/// Only a connection and profile never seen before pay one short probe, and
-/// start the chained engine if it does not answer in time. The engine then
-/// runs until [exit]; a mode change meanwhile applies to the next entry.
+/// Each entry waits briefly for the current status. A failed or slow read
+/// uses the last known mode, or chained when there is no previous answer.
+/// The engine then runs until [exit]; later changes apply to the next entry.
 /// Everything else is forwarded to the engine that is running.
 class VoiceConversationCoordinator extends ChangeNotifier
     implements VoiceConversationEngine {
@@ -47,9 +44,7 @@ class VoiceConversationCoordinator extends ChangeNotifier
     _attach(_chained);
   }
 
-  static const Duration _statusTimeout = Duration(seconds: 5);
-
-  /// Longest wait for a connection and profile whose mode is still unknown.
+  /// Longest wait for fresh status before using the last known mode.
   @visibleForTesting
   static const Duration unknownModeProbe = Duration(milliseconds: 1500);
 
@@ -71,6 +66,7 @@ class VoiceConversationCoordinator extends ChangeNotifier
   LiveVoiceConversationEngine? _live;
   VoiceConversationEngine? _current;
   ActiveChat? _probeChat;
+  ActiveChat? _unsupportedChat;
   String _probeProfile = '';
   bool _probing = false;
   bool _disposed = false;
@@ -153,31 +149,34 @@ class VoiceConversationCoordinator extends ChangeNotifier
       if (_disposed || _privacyBlocked || audioLeaseRequired) return;
     }
     final epoch = ++_epoch;
+    _unsupportedChat = null;
     _fallbackNotice = null;
     final identity = VoiceChatModeStore.identity(chat.connection.id, profile);
     _modeIdentity = identity;
     var mode = _modes.read(identity);
-    if (mode == null) {
-      // Never seen: one short probe. No answer in time means the normal
-      // conversation, which every server can run.
-      _probing = true;
-      _probeChat = chat;
-      _probeProfile = profile;
+    _probing = true;
+    _probeChat = chat;
+    _probeProfile = profile;
+    _watchLive(chat);
+    notifyListeners();
+    final answered = await _refreshMode(
+      chat,
+      profile,
+      identity,
+      unknownModeProbe,
+      preserveMissing: mode != null,
+    );
+    if (epoch != _epoch || _disposed) return;
+    _probing = false;
+    _probeChat = null;
+    if (answered) mode = _modes.read(identity);
+    if (mode?.mode == VoiceLiveMode.unsupported) {
+      if (!_chatVisible(chat)) return;
+      _unsupportedChat = chat;
       _watchLive(chat);
+      _fallbackNotice = lookupStrings(Locale(_languageCode())).voiceUnsupportedLiveMode;
       notifyListeners();
-      final answered = await _refreshMode(
-        chat,
-        profile,
-        identity,
-        unknownModeProbe,
-      );
-      if (epoch != _epoch || _disposed) return;
-      _probing = false;
-      _probeChat = null;
-      if (answered) mode = _modes.read(identity);
-    } else {
-      // Known: decide now, and learn of a change for the next conversation.
-      unawaited(_refreshMode(chat, profile, identity, _statusTimeout));
+      return;
     }
     VoiceConversationEngine engine = _chained;
     if (mode != null && mode.mode == VoiceLiveMode.gptLive) {
@@ -231,8 +230,9 @@ class VoiceConversationCoordinator extends ChangeNotifier
     ActiveChat chat,
     String profile,
     String identity,
-    Duration timeout,
-  ) async {
+    Duration timeout, {
+    required bool preserveMissing,
+  }) async {
     VoiceLiveApi? api;
     try {
       api = _apiFactory(chat);
@@ -240,6 +240,7 @@ class VoiceConversationCoordinator extends ChangeNotifier
         api,
         profile: profile,
       ).timeout(timeout);
+      if (status == null && preserveMissing) return false;
       _modes.remember(identity, status);
       return true;
     } catch (_) {
@@ -263,6 +264,7 @@ class VoiceConversationCoordinator extends ChangeNotifier
     _epoch++;
     _probing = false;
     _probeChat = null;
+    _unsupportedChat = null;
     _unwatchLive();
     final current = _current;
     _current = null;
@@ -353,7 +355,7 @@ class VoiceConversationCoordinator extends ChangeNotifier
   // ---- state of the running engine ----
 
   @override
-  bool get active => _probing || _engine.active;
+  bool get active => _probing || _unsupportedChat != null || _engine.active;
 
   @override
   VoicePhase get phase => _privacyBlocked
@@ -363,7 +365,11 @@ class VoiceConversationCoordinator extends ChangeNotifier
       : _engine.phase;
 
   @override
-  String? get note => _privacyBlocked ? null : _engine.note ?? _fallbackNotice;
+  String? get note => _privacyBlocked
+      ? null
+      : _unsupportedChat != null
+      ? _fallbackNotice
+      : _engine.note ?? _fallbackNotice;
 
   @override
   VoiceCare? get care => _privacyBlocked ? null : _engine.care;
@@ -386,10 +392,11 @@ class VoiceConversationCoordinator extends ChangeNotifier
       _privacyBlocked ? '' : _engine.publicCommentary;
 
   @override
-  ActiveChat? get ownerChat => _engine.ownerChat;
+  ActiveChat? get ownerChat => _unsupportedChat ?? _engine.ownerChat;
 
   @override
-  bool ownsChat(ActiveChat chat) => _engine.ownsChat(chat);
+  bool ownsChat(ActiveChat chat) =>
+      identical(_unsupportedChat, chat) || _engine.ownsChat(chat);
 
   @override
   String get partialTranscript =>
@@ -496,6 +503,7 @@ class VoiceConversationCoordinator extends ChangeNotifier
     _epoch++;
     _probing = false;
     _probeChat = null;
+    _unsupportedChat = null;
     _relay();
   }
 

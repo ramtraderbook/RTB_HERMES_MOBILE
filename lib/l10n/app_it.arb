@@ -4148,6 +4148,7 @@
   "pj1215StickyPromptLabel": "Prompt di questa risposta; tocca per raggiungerlo",
   "voiceGptLiveTitle": "GPT-Live",
   "voiceGptLiveFallbackNoticeNoReason": "GPT-Live non disponibile. Uso la voce a turni.",
+  "voiceUnsupportedLiveMode": "Questa modalità vocale live non è disponibile nell'app. Scegline un'altra in Impostazioni › Voce.",
   "voiceGptLiveEnded": "Sessione vocale dal vivo terminata",
   "voiceGptLiveEndedWithReason": "Sessione vocale dal vivo terminata: {reason}",
   "voiceGptLiveReasonConnectionLost": "connessione persa",

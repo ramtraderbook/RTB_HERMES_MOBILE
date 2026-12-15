@@ -69,6 +69,14 @@ final class VoiceChatModeStore {
         mode: VoiceLiveMode.gptLive,
         available: false,
       ),
+      'unsupported' => const VoiceChatMode(
+        mode: VoiceLiveMode.unsupported,
+        available: true,
+      ),
+      'unsupported:unavailable' => const VoiceChatMode(
+        mode: VoiceLiveMode.unsupported,
+        available: false,
+      ),
       'chained' => const VoiceChatMode(
         mode: VoiceLiveMode.chained,
         available: true,
@@ -84,7 +92,11 @@ final class VoiceChatModeStore {
   /// Records an answer of the status route. A `null` [status] is a server
   /// without the feature: it can only run the chained conversation.
   void remember(String identity, VoiceLiveStatus? status) {
-    final mode = status?.mode == VoiceLiveMode.gptLive ? 'gpt-live' : 'chained';
+    final mode = switch (status?.mode) {
+      VoiceLiveMode.gptLive => 'gpt-live',
+      VoiceLiveMode.unsupported => 'unsupported',
+      _ => 'chained',
+    };
     final value = status?.available == true ? mode : '$mode:unavailable';
     _memory[identity] = value;
     _prefs?.setString('$_prefix$identity', value);
@@ -118,9 +130,11 @@ final class VoiceChatModeStore {
           final reason = decoded['reason'];
           final voice = decoded['voice'];
           return VoiceLiveStatus(
-            mode: decoded['mode'] == 'gpt-live'
-                ? VoiceLiveMode.gptLive
-                : VoiceLiveMode.chained,
+            mode: switch (decoded['mode']) {
+              'gpt-live' => VoiceLiveMode.gptLive,
+              'unsupported' => VoiceLiveMode.unsupported,
+              _ => VoiceLiveMode.chained,
+            },
             available: decoded['available'] == true,
             reason: reason is String ? reason : null,
             voice: voice is String ? voice : null,

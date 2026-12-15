@@ -4148,6 +4148,7 @@
   "pj1215StickyPromptLabel": "この回答のプロンプト。タップして移動",
   "voiceGptLiveTitle": "GPT-Live",
   "voiceGptLiveFallbackNoticeNoReason": "GPT-Liveを利用できません。ターンごとの音声を使用します。",
+  "voiceUnsupportedLiveMode": "このライブ音声モードはアプリで利用できません。設定 › 音声で別のモードを選んでください。",
   "voiceGptLiveEnded": "ライブ音声セッションが終了しました",
   "voiceGptLiveEndedWithReason": "ライブ音声セッションが終了しました: {reason}",
   "voiceGptLiveReasonConnectionLost": "接続が切れました",

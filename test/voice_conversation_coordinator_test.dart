@@ -53,7 +53,7 @@ class _Rig {
         if (apiFails) throw StateError('no transport');
         return api;
       },
-      languageCode: () => 'en',
+      languageCode: () => language,
       visibleSession: visible,
       profileWatch: (_) => (changes: profileChanges, current: () => profile),
       appVisible: () => appVisible,
@@ -62,6 +62,7 @@ class _Rig {
 
   /// The app is on screen (in front, or in front without focus).
   bool appVisible = true;
+  String language = 'en';
 
   final chained = FakeVoiceEngine('chained');
   final live = FakeVoiceEngine('live');
@@ -240,8 +241,65 @@ void main() {
   );
 
   group('engine choice', () {
+    test('unsupported live mode never starts an engine, including on re-entry', () async {
+      rig.api.status = parseVoiceLiveStatus({
+        'ok': true, 'mode': 'gemini-live', 'available': true,
+      });
+      await rig.enter();
+      expect(rig.chained.calls, isEmpty);
+      expect(rig.live.calls, isEmpty);
+      expect(rig.coordinator.active, isTrue);
+      expect(rig.coordinator.ownsChat(rig.chat), isTrue);
+      expect(rig.coordinator.note, 'This live voice mode is not available in the app; choose another in Settings › Voice.');
+      await rig.enter();
+      expect(rig.chained.calls, isEmpty);
+      expect(rig.live.calls, isEmpty);
+      await rig.coordinator.exit();
+      expect(rig.coordinator.active, isFalse);
+    });
+
+    test('unsupported cached mode shows the Spanish message without starting', () async {
+      rig.language = 'es';
+      rig.known(VoiceLiveMode.unsupported, available: false);
+      await rig.enter();
+      expect(rig.chained.calls, isEmpty);
+      expect(rig.live.calls, isEmpty);
+      expect(rig.coordinator.ownsChat(rig.chat), isTrue);
+      expect(rig.coordinator.note, 'Este modo de voz en vivo no está disponible en la app; elegí otro en Ajustes › Voz');
+    });
+
     String identity(String profile) =>
         VoiceChatModeStore.identity('coord-conn', profile);
+
+    test('cached chained waits for fresh unsupported status and refuses entry', () async {
+      rig.known(VoiceLiveMode.chained);
+      rig.api.status = parseVoiceLiveStatus({'ok': true, 'mode': 'gemini-live', 'available': true});
+      await rig.enter();
+      expect(rig.chained.calls, isEmpty);
+      expect(rig.live.calls, isEmpty);
+      expect(rig.coordinator.note, contains('not available'));
+    });
+
+    test('cached chained starts only after status timeout', () {
+      fakeAsync((async) {
+        rig.known(VoiceLiveMode.chained);
+        rig.api.statusGate = Completer<VoiceLiveStatus?>();
+        unawaited(rig.enter());
+        async.flushMicrotasks();
+        expect(rig.chained.calls, isEmpty);
+        async.elapse(VoiceConversationCoordinator.unknownModeProbe);
+        expect(rig.chained.calls, ['enter']);
+      });
+    });
+
+    test('cached GPT-Live survives a missing status route', () async {
+      rig.known(VoiceLiveMode.gptLive);
+      rig.api.status = null;
+      await rig.enter();
+      expect(rig.live.calls, ['enter']);
+      expect(rig.chained.calls, isEmpty);
+      expect(rig.modes.read(identity('ops'))!.mode, VoiceLiveMode.gptLive);
+    });
 
     for (final (mode, available, live) in const [
       (VoiceLiveMode.gptLive, true, true),
@@ -302,33 +360,23 @@ void main() {
     });
 
     test(
-      'a known mode decides at once and is refreshed in the background',
+      'a known mode waits for fresh GPT-Live status before choosing',
       () async {
         rig.known(VoiceLiveMode.chained);
-        // The server has since been switched to GPT-Live, and answers slowly.
         final gate = Completer<VoiceLiveStatus?>();
         rig.api.statusGate = gate;
-        await rig.enter();
-        expect(rig.chained.calls, ['enter'], reason: 'no wait for the status');
-        expect(rig.coordinator.phase, isNot(VoicePhase.thinking));
-        expect(rig.api.statusCalls, 1);
+        final entry = rig.enter();
+        expect(rig.chained.calls, isEmpty);
+        expect(rig.coordinator.phase, VoicePhase.thinking);
         expect(rig.api.statusProfiles, ['ops']);
         gate.complete(
           const VoiceLiveStatus(mode: VoiceLiveMode.gptLive, available: true),
         );
-        await Future<void>.delayed(Duration.zero);
-        expect(rig.api.closeCalls, 1, reason: 'the refresh client is released');
+        await entry;
+        expect(rig.api.closeCalls, 1);
         expect(rig.modes.read(identity('ops'))!.startsLive, isTrue);
-        // The running conversation keeps its engine; the next one follows.
-        expect(rig.live.calls, isEmpty);
-        await rig.coordinator.exit();
-        rig.api.statusGate = null;
-        rig.api.status = const VoiceLiveStatus(
-          mode: VoiceLiveMode.gptLive,
-          available: true,
-        );
-        await rig.enter();
         expect(rig.live.calls, ['enter']);
+        expect(rig.chained.calls, isEmpty);
       },
     );
 

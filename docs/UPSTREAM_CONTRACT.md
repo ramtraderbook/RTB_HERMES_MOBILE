@@ -68,6 +68,17 @@ ws-ticket, and keeps scraping for older servers that still publish the token.
   `connection_manager.dart` (look for `apiGet`/`apiPost`) and in the typed
   clients of `lib/core/services/`.
 
+Hermes 1.0.4 voice settings use the non-secret `GET /api/config` and
+`GET /api/config/schema` fields. Published options take precedence over the
+legacy static lists; DeepInfra TTS and Gemini STT are offered when advertised.
+Changes are explicit profile-scoped `PUT /api/config` patches. The app does not
+select providers on load or add provider credentials for these options. Voice-live status modes
+other than chained and GPT-Live are unsupported; when reported, the app does
+not start a chained conversation in their place. Each entry waits up to 1.5
+seconds for fresh status; a failed, missing or timed-out response uses the last
+known mode. Without a cached mode, an older server without the status route
+retains the existing chained behavior.
+
 Hermes 1.0 routine inbox uses `inbox.list` (`profile`, optional `limit` 1–200;
 result `items` and `unread_count`) and `inbox.read` (`profile`, `session_id`,
 `read: true`; result `session_id`, `unread`). Items contain job and session

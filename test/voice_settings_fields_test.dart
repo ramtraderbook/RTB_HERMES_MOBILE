@@ -28,9 +28,10 @@ const _base = 'https://hermes-demo.local:9119';
 /// A Hermes Dashboard that keeps one voice config: it answers the reads and
 /// applies the patches the screen writes, like the real one.
 class _Server {
-  _Server({required this.config, this.live, this.voice = true});
+  _Server({required this.config, this.live, this.voice = true, this.schema = const {'fields': {}}});
 
   Map<String, dynamic> config;
+  final Map<String, dynamic> schema;
 
   /// Body of the voice-live status, or `null` for a server without GPT-Live.
   final Map<String, dynamic>? live;
@@ -84,7 +85,7 @@ class _Server {
     if (request.method == 'GET' && path == '/api/config') {
       return _json(config);
     }
-    if (path == '/api/config/schema') return _json(const {'fields': {}});
+    if (path == '/api/config/schema') return _json(schema);
     if (request.method == 'PUT' && path == '/api/config') {
       writes.add(request);
       if (writeFails) return _json(const {}, 500);
@@ -352,6 +353,53 @@ void main() {
       final remembered = ServerVoiceFieldsStore(prefs).read(_base)!;
       expect(remembered.text('tts.openai.voice'), 'marin');
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('advertised providers', () {
+    const schema = {
+      'fields': {
+        'tts.provider': {'options': ['openai', 'deepinfra']},
+        'stt.provider': {'options': ['local', 'gemini']},
+        'stt.gemini.model': {'options': ['gemini-model']},
+        'stt.gemini.mode': {'options': ['verbatim', 'smart']},
+      },
+    };
+
+    testWidgets('opening does not change settings; DeepInfra selection writes once', (tester) async {
+      final server = _Server(config: openAiVoice(), schema: schema);
+      final (voice, prefs) = await open(tester, server, serverVoice: true);
+      expect(server.writes, isEmpty);
+      expect((server.config['tts'] as Map)['provider'], 'openai');
+      expect((server.config['stt'] as Map)['provider'], 'local');
+      expect((server.config['voice'] as Map)['voice_chat_mode'], 'chained');
+      expect(voice.settings.sttEngine, SttEngineKind.system);
+      expect(prefs.getString('native_voice_mode_v1::$_base'), 'server');
+      await openPage(tester, 'reply_voice');
+      await tapKey(tester, 'voice_field_tts.provider');
+      await tapKey(tester, 'voice_option_deepinfra');
+      expect(server.writes, hasLength(1));
+      expect(server.lastPatch(), {'tts': {'provider': 'deepinfra'}});
+      expect((server.config['stt'] as Map)['provider'], 'local');
+      expect((server.config['voice'] as Map)['voice_chat_mode'], 'chained');
+    });
+
+    testWidgets('Gemini selection writes once and shows its fields', (tester) async {
+      final server = _Server(config: openAiVoice(), schema: schema);
+      final (voice, _) = await open(tester, server, stored: {
+        'voice_stt_engine': SttEngineKind.hermesServer.id,
+        'native_voice_consent::$_base': 'accepted',
+      });
+      expect(server.writes, isEmpty);
+      expect(voice.settings.sttEngine, SttEngineKind.hermesServer);
+      await openPage(tester, 'dictation');
+      await tapKey(tester, 'voice_field_stt.provider');
+      await tapKey(tester, 'voice_option_gemini');
+      expect(server.writes, hasLength(1));
+      expect(server.lastPatch(), {'stt': {'provider': 'gemini'}});
+      expect(find.byKey(const ValueKey('voice_field_stt.gemini.model')), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice_field_stt.gemini.mode')), findsOneWidget);
+      expect((server.config['voice'] as Map)['voice_chat_mode'], 'chained');
     });
   });
 

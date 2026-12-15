@@ -4148,6 +4148,7 @@
   "pj1215StickyPromptLabel": "Prompt dieser Antwort; zum Öffnen tippen",
   "voiceGptLiveTitle": "GPT-Live",
   "voiceGptLiveFallbackNoticeNoReason": "GPT-Live nicht verfügbar. Die schrittweise Sprachfunktion wird verwendet.",
+  "voiceUnsupportedLiveMode": "Dieser Live-Sprachmodus ist in der App nicht verfügbar. Wähle einen anderen unter Einstellungen › Sprache.",
   "voiceGptLiveEnded": "Live-Sprachsitzung beendet",
   "voiceGptLiveEndedWithReason": "Live-Sprachsitzung beendet: {reason}",
   "voiceGptLiveReasonConnectionLost": "Verbindung verloren",

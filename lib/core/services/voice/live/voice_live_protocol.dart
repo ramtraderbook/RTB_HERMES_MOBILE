@@ -2,9 +2,9 @@
 // (`voice-live.ts`, `use-voice-live-conversation.ts`). No I/O, no clocks.
 
 /// Voice mode reported by `GET /api/audio/voice-live/status`: the profile's
-/// `voice.voice_chat_mode`. It decides the engine, as in Desktop: a GPT-Live
-/// session starts only for `gptLive` on a server that reports it available.
-enum VoiceLiveMode { chained, gptLive }
+/// `voice.voice_chat_mode`. GPT-Live starts only when available; unknown
+/// live modes are represented separately so they cannot become chained.
+enum VoiceLiveMode { chained, gptLive, unsupported }
 
 /// Parsed, non-secret status of the server's GPT-Live capability.
 final class VoiceLiveStatus {
@@ -33,13 +33,15 @@ bool _truthy(Object? value) {
 String? _optionalString(Object? value) => value?.toString();
 
 /// Desktop `fetchVoiceLiveStatus` parser: `null` unless the body is an object
-/// with `ok == true`; `mode` is gpt-live only on an exact match.
+/// with `ok == true`; unknown mode values are unsupported.
 VoiceLiveStatus? parseVoiceLiveStatus(Object? body) {
   if (body is! Map || body['ok'] != true) return null;
   return VoiceLiveStatus(
-    mode: body['mode'] == 'gpt-live'
-        ? VoiceLiveMode.gptLive
-        : VoiceLiveMode.chained,
+    mode: switch (body['mode']) {
+      'gpt-live' => VoiceLiveMode.gptLive,
+      'chained' || null => VoiceLiveMode.chained,
+      _ => VoiceLiveMode.unsupported,
+    },
     available: _truthy(body['available']),
     reason: _optionalString(body['reason']),
     model: _optionalString(body['model']),

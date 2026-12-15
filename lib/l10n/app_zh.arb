@@ -4148,6 +4148,7 @@
   "pj1215StickyPromptLabel": "本条回复的提示词；点击跳转",
   "voiceGptLiveTitle": "GPT-Live",
   "voiceGptLiveFallbackNoticeNoReason": "GPT-Live 不可用。已改用轮流对话式语音。",
+  "voiceUnsupportedLiveMode": "此实时语音模式在应用中不可用。请在设置 › 语音中选择其他模式。",
   "voiceGptLiveEnded": "实时语音会话已结束",
   "voiceGptLiveEndedWithReason": "实时语音会话已结束：{reason}",
   "voiceGptLiveReasonConnectionLost": "连接已断开",

@@ -6448,6 +6448,7 @@
   "pj1215StickyPromptLabel": "Prompt of this reply; tap to jump to it",
   "voiceGptLiveTitle": "GPT-Live",
   "voiceGptLiveFallbackNoticeNoReason": "GPT-Live unavailable. Using turn-based voice.",
+  "voiceUnsupportedLiveMode": "This live voice mode is not available in the app; choose another in Settings › Voice.",
   "voiceGptLiveEnded": "Live voice session ended",
   "voiceGptLiveEndedWithReason": "Live voice session ended: {reason}",
   "@voiceGptLiveEndedWithReason": {

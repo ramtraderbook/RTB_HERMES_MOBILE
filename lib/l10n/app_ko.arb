@@ -4148,6 +4148,7 @@
   "pj1215StickyPromptLabel": "이 답변의 프롬프트; 탭하여 이동",
   "voiceGptLiveTitle": "GPT-Live",
   "voiceGptLiveFallbackNoticeNoReason": "GPT-Live를 사용할 수 없습니다. 턴별 음성을 사용합니다.",
+  "voiceUnsupportedLiveMode": "이 실시간 음성 모드는 앱에서 사용할 수 없습니다. 설정 › 음성에서 다른 모드를 선택하세요.",
   "voiceGptLiveEnded": "실시간 음성 세션 종료됨",
   "voiceGptLiveEndedWithReason": "실시간 음성 세션 종료됨: {reason}",
   "voiceGptLiveReasonConnectionLost": "연결이 끊겼습니다",

@@ -27,7 +27,12 @@ Pick an audio or video file in the composer for a compatible Hermes server to pr
 Voice conversations happen inside the chat, with pause and end in the composer,
 and dictation fills the message box. Speech can run on the phone, with an
 on-device recogniser that is loaded ahead of time, or on your Hermes server.
-GPT-Live is available when your server supports it.
+GPT-Live is available when your server supports it. Voice settings offer the
+server-advertised speech and transcription providers, including DeepInfra TTS
+and Gemini STT when advertised. The app never selects a provider automatically.
+When an unsupported live conversation mode is reported, the app shows a notice
+instead of starting it. Each conversation checks for fresh status briefly;
+if it cannot be read, the last known mode is used.
 
 ## Home
 
