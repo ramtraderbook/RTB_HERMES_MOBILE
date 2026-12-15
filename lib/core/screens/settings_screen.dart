@@ -15,6 +15,8 @@ import 'cache_settings_screen.dart';
 import '../services/active_chat_service.dart';
 import '../services/chat_draft_store.dart';
 import '../services/connection_manager.dart';
+import '../services/webapp_link_migration.dart';
+import '../widgets/webapp_link_banner.dart';
 import '../utils/transport_privacy.dart';
 import '../services/active_profile_scope.dart';
 import '../widgets/profile_scope.dart';
@@ -492,6 +494,12 @@ List<Widget> settingsSectionRows(
       section: SettingsSection.connection,
       child: _ConnectionCard(connection: conn, connManager: connManager),
     ),
+    WebappLinkBanner(
+      key: ValueKey('settings-webapp-link-${conn.id}'),
+      connection: conn,
+      migration: _settingsWebappMigration(context, connManager),
+      settings: true,
+    ),
   ],
   SettingsSection.appearance => [
     if (header) _SectionHeader(Strings.of(context).setSecAppearance),
@@ -826,6 +834,15 @@ List<Widget> settingsSectionRows(
     const SizedBox(height: 24),
   ],
 };
+
+WebappLinkMigration _settingsWebappMigration(BuildContext context, ConnectionManager manager) {
+  final chats = context.findAncestorStateOfType<HermesAppState>()?.activeChats;
+  return productionWebappLinkMigration(
+    manager,
+    reconnect: (id) async => chats?.releaseForConnectionMigration(id),
+    hasRetainedChats: (id) => chats?.hasRetainedChatsForConnection(id) ?? false,
+  );
+}
 
 /// The gap between two cards (or groups) of one section. Every sibling pair
 /// in Settings is this far apart; before, the groups of the data section had

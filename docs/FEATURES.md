@@ -2,6 +2,10 @@
 
 A tour of what Console does in 1.2.15. The README keeps the short version.
 
+## Switching to the new Hermes link
+
+When the Webapp is reachable at the new link, Home offers to switch. The app checks it again before saving; a failed check leaves the existing link in place. You can dismiss the offer and return to it from Connection settings. Your connection identity and credentials stay the same. If an active or owned chat cannot be released yet, the success message asks you to close and reopen the app to finish switching.
+
 ## A chat that shows the work
 
 ![A chat while Hermes works](screenshots/1.2.15/chat-live.png)

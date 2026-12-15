@@ -1,5 +1,13 @@
 {
   "@@locale": "en",
+  "webappLinkRestartHint": "Close and reopen the app to finish switching",
+  "webappLinkOffer": "Hermes has a new link. Switch to it?",
+  "webappLinkAccept": "Switch to the new link",
+  "webappLinkDismiss": "Not now",
+  "webappLinkSuccess": "Done: you’re using the new link",
+  "webappLinkFailure": "Could not connect to the new link; you’re still using the old one",
+  "webappLinkSettings": "Switch to the new Hermes link",
+  "webappLinkConnecting": "Connecting…",
   "chaMediaServerUnsupported": "This server does not accept audio or video",
   "chaMediaEmpty": "The media file is empty",
   "chaMediaUnsupported": "This audio or video format is not supported",

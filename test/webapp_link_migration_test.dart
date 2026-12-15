@@ -65,6 +65,37 @@ void main() {
     expect(probes, 3);
   });
 
+  test('a failed health check leaves the URL unchanged', () async {
+    var updates = 0;
+    final service = WebappLinkMigration(
+      store: MemoryDismissals(),
+      probe: (_) async => throw StateError('unreachable'),
+      updateUrl: (_, _) async => updates++,
+    );
+    expect(await service.accept('a', dashboard), isFalse);
+    expect(updates, 0);
+  });
+
+  test('production store persists dismissal and migration preserves the connection', () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final manager = await ConnectionManager.create(prefs);
+    addTearDown(manager.dispose);
+    final original = SavedConnection(id: 'a', label: 'A', host: 'example.ts.net', port: 443, apiKey: 'key', useHttps: true, dashboardUrl: dashboard.toString());
+    await manager.upsertConnection(original);
+    await manager.setActiveConnection('a');
+    var reconnects = 0;
+    final service = productionWebappLinkMigration(manager, probe: (_) async => true, reconnect: (_) async { reconnects++; });
+    await service.dismiss('a');
+    expect(await productionWebappLinkMigration(manager, probe: (_) async => true).offerFor('a', dashboard), isNull);
+    await service.reoffer('a');
+    expect(await service.accept('a', dashboard), isTrue);
+    expect(manager.getConnections().single.dashboardUrl, candidate.toString());
+    expect(manager.getConnections().single.apiKey, 'key');
+    expect(reconnects, 1);
+  });
+
   test('existing persistence updates dashboard URL in place preserving credentials', () async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});

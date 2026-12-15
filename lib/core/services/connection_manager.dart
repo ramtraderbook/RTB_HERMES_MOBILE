@@ -978,6 +978,7 @@ class ConnectionManager {
     'mission_control.bot_chat_pins.v1.',
     // CleartextNoticeMemory.keyPrefix (one-line plain-http note, seen once).
     'krh_http_seen_',
+    'webapp_link_dismissed_',
     _dashboardSignInsPrefix,
   ];
   static const List<String> _connScopedDoubleColon = [

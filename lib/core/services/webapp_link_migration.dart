@@ -1,3 +1,51 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'connection_manager.dart';
+
+class PreferencesWebappDismissalStore implements WebappDismissalStore {
+  PreferencesWebappDismissalStore(this.prefs);
+  final SharedPreferences prefs;
+  static const prefix = 'webapp_link_dismissed_';
+
+  @override
+  Future<bool> isDismissed(String connectionId) async =>
+      prefs.getBool('$prefix$connectionId') ?? false;
+
+  @override
+  Future<void> setDismissed(String connectionId, bool dismissed) async {
+    await prefs.setBool('$prefix$connectionId', dismissed);
+  }
+}
+
+WebappLinkMigration productionWebappLinkMigration(
+  ConnectionManager manager, {
+  Future<bool> Function(Uri)? probe,
+  Future<void> Function(String)? reconnect,
+  bool Function(String)? hasRetainedChats,
+}) => WebappLinkMigration(
+  hasRetainedChats: hasRetainedChats,
+  store: PreferencesWebappDismissalStore(manager.prefs),
+  probe: probe ?? (uri) async {
+    final conn = manager.resolveActiveConnection();
+    if (conn == null) return false;
+    final client = ApiClient.forConnection(conn.copyWith(dashboardUrl: uri.toString()));
+    try {
+      return await client.healthReachable();
+    } finally {
+      client.close();
+    }
+  },
+  updateUrl: (id, uri) async {
+    final conn = manager.resolveActiveConnection();
+    if (conn == null || conn.id != id ||
+        webappCandidateFor(conn.dashboardUri ?? Uri.parse(conn.effectiveDashboardUrl)) != uri) {
+      throw StateError('Active connection changed');
+    }
+    await manager.upsertConnection(conn.copyWith(dashboardUrl: uri.toString()));
+    if (reconnect != null) await reconnect(id);
+  },
+);
+
 /// Returns the corresponding Webapp URL for a supported Dashboard URL.
 Uri? webappCandidateFor(Uri dashboard) {
   if (dashboard.host.isEmpty) return null;
@@ -23,16 +71,20 @@ class WebappLinkMigration {
     required this.store,
     required this.probe,
     required this.updateUrl,
+    this.hasRetainedChats,
   });
 
   final WebappDismissalStore store;
   final Future<bool> Function(Uri) probe;
   final Future<void> Function(String connectionId, Uri newUrl) updateUrl;
+  final bool Function(String connectionId)? hasRetainedChats;
+  bool restartRequired = false;
   final Map<String, (Uri, Future<bool>)> _offers = {};
 
   Future<Uri?> offerFor(String connectionId, Uri url) async {
     final candidate = webappCandidateFor(url);
     if (candidate == null || await store.isDismissed(connectionId)) return null;
+    if (_offers[connectionId]?.$1 != candidate) _offers.remove(connectionId);
     final cached = _offers.putIfAbsent(
       connectionId,
       () => (candidate, Future.sync(() => probe(candidate))),
@@ -43,8 +95,14 @@ class WebappLinkMigration {
 
   Future<bool> accept(String connectionId, Uri url) async {
     final candidate = webappCandidateFor(url);
-    if (candidate == null || !await probe(candidate)) return false;
+    if (candidate == null) return false;
+    try {
+      if (!await probe(candidate)) return false;
+    } catch (_) {
+      return false;
+    }
     await updateUrl(connectionId, candidate);
+    restartRequired = hasRetainedChats?.call(connectionId) ?? false;
     return true;
   }
 

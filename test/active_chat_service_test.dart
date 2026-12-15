@@ -28,6 +28,7 @@ import 'package:hermes_android/core/services/active_chat_service.dart';
 import 'package:hermes_android/core/services/approval_policy.dart';
 import 'package:hermes_android/core/services/session_reconciler.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
+import 'package:hermes_android/core/services/webapp_link_migration.dart';
 import 'package:hermes_android/core/services/desktop_control_gateway.dart';
 import 'package:hermes_android/core/services/compression_restore_store.dart';
 import 'package:hermes_android/core/services/desktop_gateway_capabilities.dart';
@@ -2142,6 +2143,58 @@ void main() {
       );
     },
   );
+
+  test('link migration releases idle chats without interrupting an active turn', () async {
+    SharedPreferences.setMockInitialValues({});
+    final destinations = <String?>[];
+    final service = ActiveChatService(
+      compressionRestoreStore: testCompressionRestoreStore(),
+      desktopGatewayFactory: (connection) {
+        destinations.add(connection.dashboardUrl);
+        return _AttachmentDesktopGateway();
+      },
+    );
+    addTearDown(service.dispose);
+    final old = _conn(id: 'link-edit').copyWith(dashboardUrl: 'https://example.com');
+    var stored = old;
+    final migration = WebappLinkMigration(
+      store: PreferencesWebappDismissalStore(await SharedPreferences.getInstance()),
+      probe: (_) async => true,
+      hasRetainedChats: service.hasRetainedChatsForConnection,
+      updateUrl: (id, uri) async {
+        stored = stored.copyWith(dashboardUrl: uri.toString());
+        service.releaseForConnectionMigration(id);
+      },
+    );
+    final idle = service.attach(connection: old, sessionId: 'idle', sessionTitle: 'Idle', disableForegroundKeepAlive: true);
+    final gateway = _AttachmentDesktopGateway();
+    addTearDown(gateway.close);
+    final running = service.attach(connection: old, sessionId: 'running', sessionTitle: 'Running', desktopGateway: gateway, disableForegroundKeepAlive: true)..smoothStreaming = false;
+    expect(await running.send(fullText: 'hello', model: 'hermes-agent', history: const []), isTrue);
+    final other = _conn(id: 'other');
+    final untouched = service.attach(connection: other, sessionId: 'other', sessionTitle: 'Other', disableForegroundKeepAlive: true);
+    expect(await migration.accept(old.id, Uri.parse(old.dashboardUrl!)), isTrue);
+    expect(migration.restartRequired, isTrue);
+    expect(service.of(old.id, 'idle'), isNull);
+    expect(service.of(old.id, 'running'), same(running));
+    expect(running.isStreaming, isTrue);
+    expect(service.of(other.id, 'other'), same(untouched));
+    final reopened = service.attach(connection: stored, sessionId: 'idle', sessionTitle: 'Idle', disableForegroundKeepAlive: true);
+    expect(reopened, isNot(same(idle)));
+    expect(reopened.connection.dashboardUrl, 'https://example.com:8443');
+    expect(destinations.last, 'https://example.com:8443');
+    final done = running.changes.firstWhere((event) => event == ActiveChatEvent.done);
+    gateway.emit('message.complete', const {'text': 'done'});
+    await done.timeout(const Duration(seconds: 2));
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(service.of(old.id, 'running'), same(running));
+    expect(running.showReleaseToDesktopControl, isTrue);
+    final freshService = ActiveChatService(compressionRestoreStore: testCompressionRestoreStore());
+    addTearDown(freshService.dispose);
+    final afterRestart = freshService.attach(connection: stored, sessionId: 'running', sessionTitle: 'Running', disableForegroundKeepAlive: true);
+    expect(afterRestart, isNot(same(running)));
+    expect(afterRestart.connection.dashboardUrl, 'https://example.com:8443');
+  });
 
   group('lost prompt acknowledgement', () {
     for (final withAttachment in [false, true]) {

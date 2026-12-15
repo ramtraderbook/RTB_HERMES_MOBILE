@@ -7,6 +7,8 @@ import '../bots/data/gateway_socket_meter.dart';
 import '../services/app_lock_sensitive_read_fence.dart';
 import 'dart:io';
 import '../widgets/battery_optimization_prompt.dart';
+import '../widgets/webapp_link_banner.dart';
+import '../services/webapp_link_migration.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -242,6 +244,16 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
     with WidgetsBindingObserver, RouteAware {
   static const String _activeKey = 'last_connection_id';
 
+  late final WebappLinkMigration _webappMigration = _createWebappMigration();
+
+  WebappLinkMigration _createWebappMigration() {
+    final chats = _activeChats;
+    return productionWebappLinkMigration(
+      widget.connManager,
+      reconnect: (id) async => chats?.releaseForConnectionMigration(id),
+      hasRetainedChats: (id) => chats?.hasRetainedChatsForConnection(id) ?? false,
+    );
+  }
   List<SavedConnection> _connections = [];
   SavedConnection? _active;
   bool _healthOk = false;
@@ -489,6 +501,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
       GatewayReconnectBackoff();
   DateTime? _lastActivityEventRefreshAt;
   String? _activityConnectionId;
+  String? _activityDashboardUrl;
   bool _foreground = true;
   bool _activityRebuildScheduled = false;
 
@@ -589,6 +602,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
     unawaited(_historyCleanupSubscription?.cancel());
     WidgetsBinding.instance.removeObserver(this);
     widget.connManager.activeConnectionId.removeListener(_onActiveConnChanged);
+    widget.connManager.connectionsRevision.removeListener(_onActiveConnChanged);
     _profileScope?.removeListener(_onActiveProfileChanged);
     _activeIdsGate.removeListener(_onActivityChanged);
     _activeIdsGate.dispose();
@@ -812,6 +826,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
     // del home), recargamos al instante. Antes el home se quedaba con la
     // instancia anterior hasta salir y volver a entrar.
     widget.connManager.activeConnectionId.addListener(_onActiveConnChanged);
+    widget.connManager.connectionsRevision.addListener(_onActiveConnChanged);
     // The content's bottom clearance follows the dock this device uses.
     FeatureFlags.instance.gestureDock.addListener(_onGestureDockFlag);
     _historyCleanupSubscription = historyCleanupInvalidations.events.listen(
@@ -1016,8 +1031,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
       mounted && _foreground && _route?.isCurrent != false;
 
   void _configureActivitySource(SavedConnection? connection) {
-    if (_activityConnectionId == connection?.id) return;
+    if (_activityConnectionId == connection?.id &&
+        _activityDashboardUrl == connection?.effectiveDashboardUrl) {
+      return;
+    }
+    if (_activityConnectionId == connection?.id && connection != null) {
+      SharedGatewayPool.instance.retire(connection);
+    }
     _activityConnectionId = connection?.id;
+    _activityDashboardUrl = connection?.effectiveDashboardUrl;
     _cancelStatusRetry(reset: true);
     _lastLinkKind = null;
     _activityEventRefreshTimer?.cancel();
@@ -3257,6 +3279,12 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                   ? gestureDockFootprint(context)
                   : 48 + 12 + 6 + MediaQuery.paddingOf(context).bottom + 16;
               final banners = <Widget>[
+                WebappLinkBanner(
+                  key: ValueKey('webapp-link-${active.id}'),
+                  connection: active,
+                  migration: _webappMigration,
+                  onSwitched: () => unawaited(_reload()),
+                ),
                 BatteryOptimizationPrompt(
                   prefs: widget.connManager.prefs,
                   hasConnection: _connections.isNotEmpty,

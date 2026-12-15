@@ -38506,6 +38506,9 @@ class ActiveChatService {
         authoritative: authoritativeStoredSessionBinding,
       )) {
         existing._markAttached();
+        if (_migrationRetire.contains(existing)) {
+          existing.requestReleaseWhenUnused();
+        }
         existing._adoptLocalConversationLifecycle(localConversationLifecycle);
         existing.sessionTitle = sessionTitle;
         existing._bindSessionProfile(owner);
@@ -38961,6 +38964,24 @@ class ActiveChatService {
     );
   }
 
+  final Set<ActiveChat> _migrationRetire = {};
+
+  /// Retire old endpoints without interrupting an active turn or an attached UI.
+  /// The ordinary release lifecycle finishes once each chat becomes unused.
+  void releaseForConnectionMigration(String connectionId) {
+    _forgetWarmGateways(connectionId);
+    _chatGatewayPool.retireChatSockets();
+    final chats = _chats.values.where((chat) => chat.connection.id == connectionId).toList();
+    for (final chat in chats) {
+      _migrationRetire.add(chat);
+      release(connectionId, chat.sessionId, profile: chat.sessionProfile);
+    }
+  }
+
+  /// Whether any chat still holds the old connection after migration.
+  bool hasRetainedChatsForConnection(String connectionId) =>
+      _chats.values.any((chat) => chat.connection.id == connectionId);
+
   /// Suelta el chat al cerrar la pantalla: si NO está en streaming, lo libera
   /// (cierra el cliente HTTP); si está en streaming, lo deja correr en segundo
   /// plano (se reaprovechará al volver y se reapará al terminar sin oyentes).
@@ -39248,7 +39269,8 @@ class ActiveChatService {
   void _dispose(String key, {bool keepGatewayWarm = false}) {
     final chat = _chats.remove(key);
     if (chat != null) {
-      if (keepGatewayWarm) _parkWarmGateway(key, chat);
+      final migrating = _migrationRetire.remove(chat);
+      if (keepGatewayWarm && !migrating) _parkWarmGateway(key, chat);
       _rememberLiveStatus(key, chat);
       _homeWidgetMetadata.remove(chat);
       if (_homeWidgetActivity.remove(chat)) _publishHomeWidgetActivity();
