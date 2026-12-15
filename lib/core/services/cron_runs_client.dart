@@ -16,6 +16,70 @@ import 'package:http/http.dart' as http;
 import '../utils/transport_privacy.dart';
 import 'origin_bound_http_client.dart';
 
+/// How a finished run's result reached its destination, from the
+/// `delivery_outcome` Hermes reports for a cron execution. Null (no verdict)
+/// when the server did not report one: legacy servers keep today's behaviour.
+enum CronDeliveryState { delivered, failed, unconfirmed }
+
+/// One cron run's verdict, parsed from what Hermes 1.0.4 puts in the runs
+/// payload: `execution_outcome: {status, delivery_outcome?}` on a session row
+/// (`cron.py::_with_execution_outcomes`) and the ledger attempt's own `status`
+/// + `delivery_outcome` (also what `latest_execution` carries in the job list).
+class CronRunOutcome {
+  /// Execution status as the server reported it, lower-cased (`completed`,
+  /// `failed`, `cancelled`…); empty when the server only reported delivery.
+  final String status;
+  final String? deliveryOutcome;
+
+  const CronRunOutcome({required this.status, this.deliveryOutcome});
+
+  /// Delivery verdict, or null when the server said nothing about delivery.
+  CronDeliveryState? get delivery => deliveryStateOf(deliveryOutcome);
+
+  static CronDeliveryState? deliveryStateOf(Object? raw) {
+    final value = raw?.toString().trim().toLowerCase() ?? '';
+    if (value.isEmpty) return null;
+    if (const {'delivered', 'queued', 'sent', 'ok', 'success'}.contains(value)) {
+      return CronDeliveryState.delivered;
+    }
+    if (const {
+      'failed',
+      'delivery_failed',
+      'failure',
+      'error',
+    }.contains(value)) {
+      return CronDeliveryState.failed;
+    }
+    // Anything else the server reported (`suppressed`, `unknown`…) is not a
+    // confirmed delivery and not a failure.
+    return CronDeliveryState.unconfirmed;
+  }
+
+  /// Null when [raw] carries neither an execution outcome nor a delivery
+  /// outcome, which is every row of a server older than Hermes 1.0.4.
+  static CronRunOutcome? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final row = raw.cast<Object?, Object?>();
+    final nestedRaw = row['execution_outcome'];
+    final nested = nestedRaw is Map
+        ? nestedRaw.cast<Object?, Object?>()
+        : const <Object?, Object?>{};
+    final status = _text(nested['status']) ?? _text(row['status']);
+    final delivery =
+        _text(nested['delivery_outcome']) ?? _text(row['delivery_outcome']);
+    if (status == null && delivery == null) return null;
+    return CronRunOutcome(
+      status: (status ?? '').toLowerCase(),
+      deliveryOutcome: delivery,
+    );
+  }
+
+  static String? _text(Object? value) {
+    final text = value?.toString().trim() ?? '';
+    return text.isEmpty ? null : text;
+  }
+}
+
 /// Result of a cron run-history fetch. Either a list of runs or a
 /// human-readable reason why history is unavailable.
 sealed class CronRunsResult {

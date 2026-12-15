@@ -3022,9 +3022,10 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
                             return;
                           }
                           if (!await _verifyAppLock(copy.specifyTitle)) return;
+                          // The server attributes the note to the verified
+                          // login (Hermes 1.0.4 `_dashboard_author`).
                           final result = await _client.specifyTask(
                             hydratedTask.id,
-                            author: 'mobile',
                             board: _selectedBoard,
                           );
                           if (!mounted) return;
@@ -3052,7 +3053,6 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
                           }
                           final result = await _client.decomposeTask(
                             hydratedTask.id,
-                            author: 'mobile',
                             board: _selectedBoard,
                           );
                           if (!mounted) return;
@@ -3189,7 +3189,7 @@ class _TasksScreenState extends State<TasksScreen> with WidgetsBindingObserver {
       taskId,
       filePath: path,
       filename: picked.name,
-      uploadedBy: 'mobile',
+      // The server attributes the upload (Hermes 1.0.4 `_dashboard_author`).
       board: _selectedBoard,
     );
     if (mounted) _snack(copy.attachmentUploaded, FeedbackKind.routine);

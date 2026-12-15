@@ -493,6 +493,71 @@ class AgentProfile {
   }
 }
 
+/// A profile delete Hermes left unfinished (`GET /api/profiles`
+/// `unfinished_deletes`, Hermes 1.0.4 `profiles.py::_unfinished_delete_rows`),
+/// with the server's finish-or-keep remedy text. It is never an active
+/// profile: the server lists it apart so the operator can finish or keep it.
+class UnfinishedProfileDelete {
+  final String name;
+  final String path;
+
+  /// The server's remedy text, shown verbatim; empty when it sent none.
+  final String message;
+
+  const UnfinishedProfileDelete({
+    required this.name,
+    this.path = '',
+    this.message = '',
+  });
+
+  /// Rows the server could not shape are dropped: a broken notice never costs
+  /// the roster beside it. Absent (older servers) yields an empty list.
+  static List<UnfinishedProfileDelete> listFrom(Object? raw) {
+    if (raw is! List) return const [];
+    final rows = <UnfinishedProfileDelete>[];
+    for (final entry in raw.whereType<Map>()) {
+      final name = (entry['name'] ?? '').toString().trim();
+      if (name.isEmpty) continue;
+      rows.add(
+        UnfinishedProfileDelete(
+          name: name,
+          path: (entry['path'] ?? '').toString().trim(),
+          message: (entry['message'] ?? '').toString().trim(),
+        ),
+      );
+    }
+    return rows;
+  }
+}
+
+/// One `GET /api/profiles` answer: the active roster plus the unfinished
+/// deletes the server reports beside it. Profiles named in
+/// [unfinishedDeletes] are never part of [profiles].
+class AgentProfileListing {
+  final List<AgentProfile> profiles;
+  final List<UnfinishedProfileDelete> unfinishedDeletes;
+
+  const AgentProfileListing(this.profiles, this.unfinishedDeletes);
+
+  static const empty = AgentProfileListing([], []);
+
+  factory AgentProfileListing.fromJson(Map<String, dynamic> data) {
+    final unfinished = UnfinishedProfileDelete.listFrom(
+      data['unfinished_deletes'],
+    );
+    final hidden = {for (final row in unfinished) row.name};
+    final list = (data['profiles'] as List?) ?? const [];
+    return AgentProfileListing(
+      [
+        for (final row in list.whereType<Map<String, dynamic>>())
+          if (!hidden.contains((row['name'] ?? '').toString().trim()))
+            AgentProfile.fromJson(row),
+      ],
+      unfinished,
+    );
+  }
+}
+
 /// Avatar raster profile-aware almacenado por Hermes en
 /// `profiles.set_asset(..., asset: 'avatar')`.
 ///

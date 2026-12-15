@@ -1,6 +1,9 @@
 const Map<String, String> notifJa = {
   "routineStatusCompleted": "完了",
   "routineStatusFailed": "失敗",
+  "routineDeliveryDelivered": "配信済み",
+  "routineDeliveryFailed": "配信失敗",
+  "routineDeliveryUnconfirmed": "未確認",
   "privateTitle": "Hermesに新しい動きがあります",
   "privateBody": "タップして確認",
   "groupSummaryCount": "最近の通知{n}件",

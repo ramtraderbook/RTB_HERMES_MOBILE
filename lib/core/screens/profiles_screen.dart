@@ -88,6 +88,28 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
   bool _loading = true;
   String? _error;
 
+  /// Hermes 1.0.4 `unfinished_deletes`: profiles whose delete did not finish.
+  /// They are never listed as active profiles; the notice offers the server's
+  /// own remedy text.
+  List<UnfinishedProfileDelete> _unfinishedDeletes = const [];
+  final Set<String> _dismissedRecovery = {};
+
+  List<UnfinishedProfileDelete> get _recoveryNotices => [
+    for (final row in _unfinishedDeletes)
+      if (!_dismissedRecovery.contains(row.name) && row.message.isNotEmpty) row,
+  ];
+
+  /// Profiles the server still lists beside an unfinished delete of the same
+  /// name are not offered as active.
+  List<AgentProfile> get _activeProfiles {
+    final hidden = {for (final row in _unfinishedDeletes) row.name};
+    if (hidden.isEmpty) return _profiles;
+    return [
+      for (final profile in _profiles)
+        if (!hidden.contains(profile.name)) profile,
+    ];
+  }
+
   String get _activeProfile =>
       widget.connManager.activeProfileFor(widget.connection.id);
 
@@ -141,11 +163,18 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
           throw StateError('no gateway');
         } else {
           list = await gateway.listProfiles();
+          // `profiles.list` does not carry the recovery rows; ask the Dashboard
+          // once the roster is on screen (best effort, never blocks the list).
+          unawaited(_readRecoveryRows());
         }
       } catch (gatewayError) {
         // Safe read-only fallback for Gateways that predate profiles.list.
         try {
-          list = await _client.getProfiles();
+          final listing = await _client.getProfileListing();
+          list = listing.profiles;
+          if (mounted) {
+            setState(() => _unfinishedDeletes = listing.unfinishedDeletes);
+          }
         } catch (error) {
           // Neither route exists: this server has no roster to show.
           if (BotRosterRegistry.isUnsupportedRead(gatewayError) &&
@@ -172,6 +201,27 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
         _loading = false;
       });
     }
+  }
+
+  /// Best-effort read of the Dashboard's `unfinished_deletes` notice rows.
+  /// Older servers answer without the field (empty), and a failed read just
+  /// leaves the roster as it was.
+  Future<void> _readRecoveryRows() async {
+    try {
+      final listing = await _client.getProfileListing();
+      if (!mounted) return;
+      setState(() => _unfinishedDeletes = listing.unfinishedDeletes);
+    } catch (_) {
+      // Fail soft: no notice, roster unchanged.
+    }
+  }
+
+  void _dismissRecovery() {
+    setState(() {
+      for (final row in _recoveryNotices) {
+        _dismissedRecovery.add(row.name);
+      }
+    });
   }
 
   String _humanError(Strings str, Object e) {
@@ -423,7 +473,53 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                     24 + bottomClearance,
                   ),
                   children: [
-                    for (final p in _profiles)
+                    if (_recoveryNotices.isNotEmpty)
+                      Padding(
+                        key: const ValueKey('profiles-recovery-notice'),
+                        padding: const EdgeInsets.only(bottom: 12),
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
+                          decoration: BoxDecoration(
+                            color: colors.surface,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: colors.warning),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      str.prfRecoveryTitle,
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleSmall,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    key: const ValueKey(
+                                      'profiles-recovery-dismiss',
+                                    ),
+                                    icon: const Icon(Icons.close),
+                                    tooltip: str.commonClose,
+                                    onPressed: _dismissRecovery,
+                                  ),
+                                ],
+                              ),
+                              for (final row in _recoveryNotices)
+                                Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: 8,
+                                    bottom: 6,
+                                  ),
+                                  child: Text(row.message),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    for (final p in _activeProfiles)
                       _ProfileCard(
                         profile: p,
                         connectionId: widget.connection.id,

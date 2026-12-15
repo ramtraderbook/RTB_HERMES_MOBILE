@@ -81,6 +81,11 @@ class KanbanTask {
   final String? reasoningEffort;
   final String? idempotencyKey;
 
+  /// Who the server attributed the task to (`created_by`): the verified
+  /// login since Hermes 1.0.4, the host user or `dashboard` on loopback
+  /// without one. Null when the server did not report an author.
+  final String? createdBy;
+
   /// The server's failure streak (`consecutive_failures`): each crashed or
   /// timed-out worker run raises it, so a change means new failure events.
   final int consecutiveFailures;
@@ -108,6 +113,7 @@ class KanbanTask {
     this.providerOverride,
     this.reasoningEffort,
     this.idempotencyKey,
+    this.createdBy,
     this.consecutiveFailures = 0,
   });
 
@@ -147,6 +153,7 @@ class KanbanTask {
       providerOverride: _asNullableString(json['provider_override']),
       reasoningEffort: _asNullableString(json['reasoning_effort']),
       idempotencyKey: _asNullableString(json['idempotency_key']),
+      createdBy: _asNullableString(json['created_by']?.toString().trim()),
       consecutiveFailures: _asInt(json['consecutive_failures']),
     );
   }
@@ -174,6 +181,7 @@ class KanbanTask {
     providerOverride: providerOverride,
     reasoningEffort: reasoningEffort,
     idempotencyKey: idempotencyKey,
+    createdBy: createdBy,
     consecutiveFailures: consecutiveFailures,
   );
 }

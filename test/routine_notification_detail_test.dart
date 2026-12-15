@@ -22,6 +22,7 @@ class FakeDashboard extends DashboardClient {
   int historyCalls = 0;
   int? finishedAt = 1010;
   int jobCount = 1;
+  String? deliveryOutcome;
   Completer<void>? listingGate;
   Completer<void>? listingEntered;
   List<Map<String, dynamic>> sessions = [];
@@ -49,6 +50,8 @@ class FakeDashboard extends DashboardClient {
               'latest_execution': {
                 'id': index == 0 ? 'execution' : 'execution$index',
                 'status': status,
+                if (deliveryOutcome != null)
+                  'delivery_outcome': deliveryOutcome,
                 'claimed_at': 1000,
                 'finished_at': finishedAt,
               },
@@ -186,13 +189,70 @@ void main() {
       NotificationService.setAutomationNotificationsEnabledForTest(false);
     });
   });
-  Future<Map<String, Object?>> notify({String status = 'failed'}) async {
+  Future<Map<String, Object?>> notify({
+    String status = 'failed',
+    String? delivery,
+  }) async {
     await discovery.discoverCronRuns(service, prefs, [connection]);
     dashboard.status = status;
+    dashboard.deliveryOutcome = delivery;
     await discovery.discoverCronRuns(service, prefs, [connection]);
     expect(sink.posts, hasLength(1));
     return sink.posts.single;
   }
+
+  test('delivery_outcome delivered is part of the routine body', () async {
+    dashboard.sessions = [
+      {
+        'id': 'cron_job_19700101_001645',
+        'source': 'cron',
+        'started_at': 1005,
+        'ended_at': 1008,
+        'last_active': 1008,
+        'is_active': false,
+        'profile': 'default',
+        'last_assistant_preview': 'Session result',
+      },
+    ];
+    final row = await notify(status: 'completed', delivery: 'delivered');
+    expect(row['title'], 'RTB-FLOW data');
+    expect(row['text'], 'Completada · Entregado · Session result');
+  });
+
+  test('delivery_outcome failed is part of the routine body', () async {
+    dashboard.sessions = [
+      {
+        'id': 'cron_job_19700101_001645',
+        'source': 'cron',
+        'started_at': 1005,
+        'ended_at': 1008,
+        'last_active': 1008,
+        'is_active': false,
+        'profile': 'default',
+        'last_assistant_preview': 'Session result',
+      },
+    ];
+    final row = await notify(delivery: 'failed');
+    expect(row['title'], 'RTB-FLOW data');
+    expect(row['text'], 'Falló · Entrega fallida · Session result');
+  });
+
+  test('a legacy execution keeps the routine body unchanged', () async {
+    dashboard.sessions = [
+      {
+        'id': 'cron_job_19700101_001645',
+        'source': 'cron',
+        'started_at': 1005,
+        'ended_at': 1008,
+        'last_active': 1008,
+        'is_active': false,
+        'profile': 'default',
+        'last_assistant_preview': 'Session result',
+      },
+    ];
+    final row = await notify();
+    expect(row['text'], 'Falló · Session result');
+  });
 
   for (final hasHistory in [false, true]) {
     test(

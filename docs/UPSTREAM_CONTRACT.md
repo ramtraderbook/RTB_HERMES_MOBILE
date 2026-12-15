@@ -73,6 +73,36 @@ method-not-found per connection, falling back to the existing recent job results
 on older or legacy servers. Read state belongs to the server. Inbox sessions are
 read-only in mobile; no prompt is submitted or continuation attempted.
 
+Hermes 1.0.4 Kanban attribution: the kanban plugin's Dashboard routes
+attribute comments, attachments and new tasks to the verified login
+(`_dashboard_author`; loopback/deployment-token callers keep the
+client-supplied name, else the host user). Console therefore sends no local
+author of its own (no `author` on comments/specify/decompose, no
+`uploaded_by` on uploads) and displays the author the server returns: the
+comment `author`, the task's `created_by` (new in Hermes 1.0.4) and the
+attachment's `uploaded_by`. Servers without `created_by`/`uploaded_by` show
+no author line, as before.
+
+Hermes 1.0.4 `GET /api/profiles` also answers `unfinished_deletes`: rows
+`{name, path, message}` for profile deletes that did not finish, where
+`message` is the server's finish-or-keep remedy text
+(`profiles.py::_unfinished_delete_rows`). Console parses the listing with
+`AgentProfileListing` (`agent_profile.dart`), keeps those names out of the
+active roster (`getProfiles()` never returns them) and shows the remedy text
+in a dismissible notice on the profiles screen. Servers without the field
+answer exactly as before; a malformed row is dropped, never fatal.
+
+Hermes 1.0.4 cron run verdicts: `GET /api/cron/jobs/:id/runs` session rows
+carry `execution_outcome: {status, delivery_outcome?}` when an exact
+execution id matches a terminal ledger attempt
+(`cron.py::_with_execution_outcomes`), and ledger attempt rows carry `status`
++ `delivery_outcome` (also what the job list's `latest_execution` carries).
+Console parses both with `CronRunOutcome` (`cron_runs_client.dart`) and shows
+`delivered` / `delivery failed` / `unconfirmed` when the server reports a
+`delivery_outcome`, in Recent results and in the routine notification body
+(`cronRichSpec`). Without those fields (older servers) both surfaces keep
+their previous copy and the runs payload shape is tolerated as-is.
+
 Hermes 1.0 gateway session authority keeps one `subscriptions` map per
 connection (`gateway/session_controls.py::AuthorityConnection`). `session.resume`
 with `{session_id, source: desktop, profile?, omit_messages?}` is what attaches

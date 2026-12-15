@@ -6,6 +6,7 @@ import '../../l10n/app_localizations.dart';
 import '../models/cron_job.dart';
 import '../models/inbox_item.dart';
 import '../services/cron_repository.dart';
+import '../services/cron_runs_client.dart';
 
 /// Every routine across all profiles, read from the VPS (cron jobs persist
 /// their last run there). This is the "visible on reopen" guarantee: nothing
@@ -37,8 +38,19 @@ enum RunOutcome { ok, failed, other }
 /// Only an explicit ok/success is a success. error, failed, failure and
 /// delivery_failed are failures; cancelled, missed, empty or unknown statuses
 /// are neither (shown as "other"), so nothing is labelled succeeded by default.
+/// Hermes 1.0.4's `execution_outcome`/`delivery_outcome` (already in the job's
+/// `latest_execution`) decides when present; a report with no execution status
+/// falls back to the job's `last_status`.
 RunOutcome runOutcome(CronJob job) {
-  final status = job.lastStatus.trim().toLowerCase();
+  final execution = CronRunOutcome.tryParse(job.raw['latest_execution']);
+  if (execution?.delivery == CronDeliveryState.failed) {
+    return RunOutcome.failed;
+  }
+  final status = (execution?.status.isNotEmpty ?? false
+          ? execution!.status
+          : job.lastStatus)
+      .trim()
+      .toLowerCase();
   if (status == 'ok' || status == 'success' || status == 'succeeded' || status == 'completed') {
     return RunOutcome.ok;
   }
@@ -48,6 +60,18 @@ RunOutcome runOutcome(CronJob job) {
   if (status.isEmpty && (job.lastError?.isNotEmpty ?? false)) return RunOutcome.failed;
   return RunOutcome.other;
 }
+
+/// Delivery verdict label for a run, or null when the server reported none
+/// (legacy servers keep showing only what they already showed).
+String? cronRunDeliveryLabel(
+  Strings s,
+  CronRunOutcome? execution,
+) => switch (execution?.delivery) {
+  CronDeliveryState.delivered => s.rtbRecentDelivered,
+  CronDeliveryState.failed => s.rtbRecentDeliveryFailed,
+  CronDeliveryState.unconfirmed => s.rtbRecentDeliveryUnconfirmed,
+  null => null,
+};
 
 class RecentResultsScreen extends StatefulWidget {
   const RecentResultsScreen({super.key, required this.loadJobs, required this.onOpenJob, this.loadInbox, this.onOpenInbox});
@@ -145,6 +169,10 @@ class _RecentResultsScreenState extends State<RecentResultsScreen> {
                       }
                       final (job, at) = runs[i - (inbox?.length ?? 0)];
                       final outcome = runOutcome(job);
+                      final delivery = cronRunDeliveryLabel(
+                        s,
+                        CronRunOutcome.tryParse(job.raw['latest_execution']),
+                      );
                       final owner = job.targetProfile ?? job.profile;
                       return ListTile(
                         key: ValueKey('recent-${job.id}'),
@@ -161,7 +189,11 @@ class _RecentResultsScreenState extends State<RecentResultsScreen> {
                               RunOutcome.other => job.lastStatus.isEmpty ? s.rtbRecentOther : job.lastStatus,
                             }),
                         title: Text(job.title),
-                        subtitle: Text([if (owner.isNotEmpty) owner, _when(context, at)].join(' · ')),
+                        subtitle: Text([
+                          if (owner.isNotEmpty) owner,
+                          _when(context, at),
+                          ?delivery,
+                        ].join(' · ')),
                         onTap: () => widget.onOpenJob(job),
                       );
                     },

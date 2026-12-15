@@ -30,6 +30,44 @@ void main() {
     expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
   });
 
+  CronJob jobWithExecution(String name, String status, String? delivery) =>
+      CronJob.fromJson({
+        'id': name,
+        'name': name,
+        'profile': 'owner',
+        'last_run_at': '2025-01-01T00:00:00Z',
+        'last_status': 'ok',
+        'latest_execution': {
+          'id': 'exec-$name',
+          'status': status,
+          'delivery_outcome': ?delivery,
+        },
+      });
+
+  testWidgets('shows the server delivery verdict when present', (tester) async {
+    await tester.pumpWidget(screen(() async => [
+      jobWithExecution('sent', 'completed', 'delivered'),
+      jobWithExecution('lost', 'completed', 'failed'),
+      jobWithExecution('quiet', 'completed', 'suppressed'),
+    ]));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('delivered'), findsOneWidget);
+    expect(find.textContaining('delivery failed'), findsOneWidget);
+    expect(find.textContaining('unconfirmed'), findsOneWidget);
+    expect(find.byIcon(Icons.error_outline), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_outline), findsNWidgets(2));
+  });
+
+  testWidgets('a legacy execution shows no delivery verdict', (tester) async {
+    await tester.pumpWidget(
+      screen(() async => [jobWithExecution('legacy', 'completed', null)]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('delivered'), findsNothing);
+    expect(find.textContaining('unconfirmed'), findsNothing);
+    expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+  });
+
   testWidgets('shows empty state', (tester) async {
     await tester.pumpWidget(screen(() async => []));
     await tester.pumpAndSettle();

@@ -4219,13 +4219,15 @@ class DashboardClient {
   // Dashboard API existente: cero cambios en el servidor o en el bridge.
 
   /// GET /api/profiles — lista de perfiles con su configuración resumida.
-  Future<List<AgentProfile>> getProfiles() async {
+  Future<List<AgentProfile>> getProfiles() async =>
+      (await getProfileListing()).profiles;
+
+  /// GET /api/profiles with Hermes 1.0.4's `unfinished_deletes` notice rows
+  /// beside the roster (profiles whose delete did not finish). Those names are
+  /// never part of [AgentProfileListing.profiles].
+  Future<AgentProfileListing> getProfileListing() async {
     final data = await apiGet('profiles');
-    final list = (data['profiles'] as List?) ?? const [];
-    return list
-        .whereType<Map<String, dynamic>>()
-        .map(AgentProfile.fromJson)
-        .toList();
+    return AgentProfileListing.fromJson(data);
   }
 
   /// Skill names safe to send as `keep_skills`. Drops blanks and control

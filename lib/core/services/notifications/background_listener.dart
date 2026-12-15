@@ -2404,6 +2404,9 @@ class BackgroundAutomationDiscovery {
                 jobId: execution.jobId,
                 profile: normalizedProfile,
                 preview: details ? result : preview,
+                delivery: CronRunOutcome.deliveryStateOf(
+                  execution.deliveryOutcome,
+                ),
               ),
             );
             await notif.deliverDiscoveryBatch(

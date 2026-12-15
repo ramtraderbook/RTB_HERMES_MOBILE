@@ -4134,6 +4134,11 @@ enum ActiveChatEvent {
   goalUpdated,
   backgroundTaskComplete,
   reactionsChanged,
+
+  /// Hermes 1.0.4 `model_catalog.changed`: the profile's cached model catalog
+  /// manifest was replaced, so the cached picker inventory is old and an open
+  /// model picker re-reads `model.options`.
+  modelCatalogChanged,
 }
 
 Future<({Object? error, T? value})> _captureAsync<T>(
@@ -26996,6 +27001,15 @@ class ActiveChat with WidgetsBindingObserver {
   }
 
   void _onDesktopEvent(TuiGatewayEvent event) {
+    if (event.type == 'model_catalog.changed') {
+      // Global broadcast with no session (ChangeSignalPayload): Hermes 1.0.4
+      // replaced a profile's cached model catalog manifest. The desktop
+      // catalog cache is old and the picker cache is invalidated by the
+      // service; an open picker re-reads `model.options`.
+      _modelCatalogCache.invalidateConnection(connection.id);
+      _emit(ActiveChatEvent.modelCatalogChanged);
+      return;
+    }
     final runtimeId = _desktopRuntimeSessionId;
     if (runtimeId == null) {
       _holdReplyChunkDuringRecovery(event);
@@ -38398,6 +38412,12 @@ class ActiveChatService {
       },
       onEvent: (event) {
         _onHomeWidgetChatEvent(chat, event);
+        if (event == ActiveChatEvent.modelCatalogChanged) {
+          // The server replaced the profile's model catalog manifest: no
+          // profile of this connection keeps its cached picker inventory as
+          // fresh, so the next open re-reads `model.options`.
+          modelPickerCache.invalidateConnection(connection.id);
+        }
         _refreshActiveIds(force: event == ActiveChatEvent.subagentActivity);
         final settledAt = chat.lastTerminalAt;
         if (event == ActiveChatEvent.done ||

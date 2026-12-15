@@ -10782,6 +10782,9 @@ class _ChatScreenState extends State<ChatScreen>
             (_) => _autoScrollIfNearBottom(),
           );
         }
+      case ActiveChatEvent.modelCatalogChanged:
+        // The open model sheet re-reads the catalog; the transcript is
+        // untouched.
       case ActiveChatEvent.done:
         _scheduleComposerTurnTranscriptSettle();
         // Auto-leer la respuesta si está activado y NO estamos en modo voz (ahí
@@ -18822,6 +18825,19 @@ class _ChatScreenState extends State<ChatScreen>
         .listen((_) {
           if (isCurrent()) _modelSheetTick.value++;
         });
+    // Hermes 1.0.4 `model_catalog.changed`: the server replaced the profile's
+    // cached catalog manifest, so an open picker re-reads `model.options`.
+    StateSetter? sheetRebuild;
+    final catalogTick = chatOwner.changes
+        .where((event) => event == ActiveChatEvent.modelCatalogChanged)
+        .listen((_) {
+          if (!isCurrent()) return;
+          _modelPickerCache.invalidate(_modelPickerKey);
+          _modelOptionsPainted = null;
+          _modelOptionsFuture = _loadModelOptions(isCurrent: isCurrent);
+          _modelSheetTick.value++;
+          sheetRebuild?.call(() {});
+        });
     // mk1215: un catálogo cacheado se pinta al instante; si está caducado se
     // revalida en segundo plano. Si ya hay runtime, `session.info` sigue
     // siendo la única fuente del badge efectivo.
@@ -18892,6 +18908,7 @@ class _ChatScreenState extends State<ChatScreen>
         final colors = Theme.of(ctx).hermes;
         return StatefulBuilder(
           builder: (ctx, setSheet) {
+            sheetRebuild = setSheet;
             return FutureBuilder<(ModelActiveInfo, List<ModelProvider>)>(
               future: _modelOptionsFuture ??= _loadModelOptions(
                 isCurrent: isCurrent,
@@ -19098,6 +19115,7 @@ class _ChatScreenState extends State<ChatScreen>
       },
     ).whenComplete(() {
       unawaited(configTick.cancel());
+      unawaited(catalogTick.cancel());
       if (_modelPickerGeneration != generation) return;
       _modelPickerGeneration++;
       _modelPickerCache.cancelPending(pickerKey);

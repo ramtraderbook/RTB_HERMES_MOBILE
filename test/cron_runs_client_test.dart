@@ -35,6 +35,65 @@ void main() {
     );
     expect(preview, 'result');
   });
+  group('execution_outcome / delivery_outcome (Hermes 1.0.4)', () {
+    test('reads a session run row verdict', () {
+      final outcome = CronRunOutcome.tryParse({
+        'id': 'session-1',
+        'source': 'cron',
+        'execution_outcome': {
+          'status': 'completed',
+          'delivery_outcome': 'delivered',
+        },
+      })!;
+      expect(outcome.status, 'completed');
+      expect(outcome.deliveryOutcome, 'delivered');
+      expect(outcome.delivery, CronDeliveryState.delivered);
+    });
+
+    test('reads a ledger attempt row verdict', () {
+      final outcome = CronRunOutcome.tryParse({
+        'id': 'attempt',
+        'status': 'completed',
+        'delivery_outcome': 'failed',
+      })!;
+      expect(outcome.status, 'completed');
+      expect(outcome.delivery, CronDeliveryState.failed);
+    });
+
+    test('failed execution status survives without a delivery verdict', () {
+      final outcome = CronRunOutcome.tryParse({
+        'execution_outcome': {'status': 'failed'},
+      })!;
+      expect(outcome.status, 'failed');
+      expect(outcome.delivery, isNull);
+    });
+
+    test('queued counts as delivered and any other report as unconfirmed', () {
+      expect(
+        CronRunOutcome.deliveryStateOf('queued'),
+        CronDeliveryState.delivered,
+      );
+      expect(
+        CronRunOutcome.deliveryStateOf('suppressed'),
+        CronDeliveryState.unconfirmed,
+      );
+      expect(CronRunOutcome.deliveryStateOf('unconfirmed'),
+          CronDeliveryState.unconfirmed);
+      expect(CronRunOutcome.deliveryStateOf(null), isNull);
+      expect(CronRunOutcome.deliveryStateOf('  '), isNull);
+    });
+
+    test('legacy rows without either field parse to nothing', () {
+      expect(CronRunOutcome.tryParse({'id': 'old', 'preview': 'x'}), isNull);
+      expect(
+        CronRunOutcome.tryParse({
+          'execution_outcome': {'delivery_outcome': null},
+        }),
+        isNull,
+      );
+    });
+  });
+
   test('bloquea dashboard HTTP público antes de crear el cliente', () {
     var hits = 0;
     final client = MockClient((_) async {

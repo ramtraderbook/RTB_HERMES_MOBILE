@@ -1,6 +1,9 @@
 const Map<String, String> notifFr = {
   "routineStatusCompleted": "Terminée",
   "routineStatusFailed": "Échec",
+  "routineDeliveryDelivered": "Livré",
+  "routineDeliveryFailed": "Échec de la livraison",
+  "routineDeliveryUnconfirmed": "Non confirmé",
   "privateTitle": "Nouvelle activité Hermes",
   "privateBody": "Appuie pour voir",
   "groupSummaryCount": "Alertes récentes : {n}",

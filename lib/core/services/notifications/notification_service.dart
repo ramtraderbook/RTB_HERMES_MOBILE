@@ -18,6 +18,7 @@ import '../../utils/markdown_clipboard.dart';
 import '../../widgets/bot_face_identity.dart';
 import '../bot_mention_roster.dart';
 import '../bot_roster_store.dart' show BotRosterRegistry, agentNameFor;
+import '../cron_runs_client.dart' show CronDeliveryState;
 import 'bot_face_bitmap.dart';
 import 'bot_notification_presenter.dart';
 import 'chat_notification_read_sync.dart';
@@ -2314,6 +2315,7 @@ class NotificationService
     required String jobId,
     String? profile,
     String? preview,
+    CronDeliveryState? delivery,
   }) async {
     final normalizedProfile = profile?.trim().isNotEmpty == true
         ? profile!.trim().toLowerCase()
@@ -2363,6 +2365,7 @@ class NotificationService
         jobId: jobId,
         profile: normalizedProfile,
         preview: preview,
+        delivery: delivery,
       ),
     );
     try {
@@ -2402,14 +2405,23 @@ class NotificationService
     required String jobId,
     String? profile,
     String? preview,
+    CronDeliveryState? delivery,
   }) {
     final job = compactSessionLabel(title);
     final id = jobId.trim().isEmpty ? null : jobId.trim();
     final owner = profile?.trim().isNotEmpty == true ? profile!.trim() : null;
     // The state, then what the run said first (never the job's name again).
     final said = plainNotificationText(preview, max: 300);
+    final deliveryLabel = switch (delivery) {
+      CronDeliveryState.delivered => t.message('routineDeliveryDelivered'),
+      CronDeliveryState.failed => t.message('routineDeliveryFailed'),
+      CronDeliveryState.unconfirmed =>
+        t.message('routineDeliveryUnconfirmed'),
+      null => null,
+    };
     final line = [
       t.message(ok ? 'routineStatusCompleted' : 'routineStatusFailed'),
+      ?deliveryLabel,
       if (said.isNotEmpty && said != job) said,
     ].join(' · ');
     return ok

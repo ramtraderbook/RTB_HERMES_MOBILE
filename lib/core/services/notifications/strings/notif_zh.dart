@@ -1,6 +1,9 @@
 const Map<String, String> notifZh = {
   "routineStatusCompleted": "已完成",
   "routineStatusFailed": "失败",
+  "routineDeliveryDelivered": "已送达",
+  "routineDeliveryFailed": "投递失败",
+  "routineDeliveryUnconfirmed": "未确认",
   "privateTitle": "Hermes有新动态",
   "privateBody": "点按查看",
   "groupSummaryCount": "{n}条近期提醒",

@@ -1360,6 +1360,8 @@ class LocalVoiceConversationController extends ChangeNotifier
       case ActiveChatEvent.goalUpdated:
       case ActiveChatEvent.reactionsChanged:
       case ActiveChatEvent.backgroundTaskComplete:
+      // A model catalog refresh has no conversational or audio meaning.
+      case ActiveChatEvent.modelCatalogChanged:
         break;
     }
     _notify();

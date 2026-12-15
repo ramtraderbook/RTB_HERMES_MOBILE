@@ -166,6 +166,8 @@ class _KanbanTaskDetailSurfaceState extends State<KanbanTaskDetailSurface> {
     final task = detail.task;
     final meta = <String>[
       if (task.assignee?.isNotEmpty == true) task.assignee!,
+      if (task.createdBy?.isNotEmpty == true)
+        s.kanbanDetailCreatedBy(task.createdBy!),
       if (task.hasProgress)
         s.kanbanCardProgress(task.progressDone, task.progressTotal),
     ].join(' · ');
@@ -578,8 +580,7 @@ class _KanbanTaskDetailSurfaceState extends State<KanbanTaskDetailSurface> {
     _KanbanDetailCopy copy,
     List<KanbanAttachment> attachments,
   ) {
-    final canWrite = !widget.readOnly;
-    return [
+    final canWrite = !widget.readOnly;    return [
       ..._collapsible(
         key: 'kanban-detail-attachments',
         icon: HIcons.attach_file_rounded,
@@ -599,7 +600,11 @@ class _KanbanTaskDetailSurfaceState extends State<KanbanTaskDetailSurface> {
               _SubRow(
                 key: ValueKey('kanban-attachment-${attachment.id}'),
                 title: attachment.safeFilename,
-                subtitle: _formatBytes(attachment.size),
+                subtitle: [
+                  _formatBytes(attachment.size),
+                  if (attachment.uploadedBy?.trim().isNotEmpty == true)
+                    copy.uploadedBy(attachment.uploadedBy!.trim()),
+                ].join(' · '),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -997,6 +1002,7 @@ class _KanbanDetailCopy {
   String get noComments =>
       _strings.i18n131DetailNoComments;
   String get someone => _strings.i18n131DetailSomeone;
+  String uploadedBy(String name) => _strings.kanbanDetailUploadedBy(name);
   String get addComment =>
       _strings.i18n131DetailAddComment;
   String get messageWorker => _strings.i18n131DetailMessageWorker;

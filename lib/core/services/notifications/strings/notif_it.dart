@@ -2,6 +2,9 @@
 const Map<String, String> notifIt = {
   "routineStatusCompleted": "Completata",
   "routineStatusFailed": "Non riuscita",
+  "routineDeliveryDelivered": "Consegnato",
+  "routineDeliveryFailed": "Consegna non riuscita",
+  "routineDeliveryUnconfirmed": "Non confermato",
   "privateTitle": "Nuova attività di Hermes",
   "privateBody": "Tocca per vederla",
   "groupSummaryCount": "{n} avvisi recenti",
