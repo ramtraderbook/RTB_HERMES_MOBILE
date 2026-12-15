@@ -18,6 +18,7 @@
 
 **Releases**
 
+- [Release notes 2.0.3](../RELEASE_2.0.3_NOTES.md)
 - [Release notes 2.0.2](RELEASE_2.0.2_NOTES.md)
 - [Release notes 2.0.1](RELEASE_2.0.1_NOTES.md)
 - [Release notes 2.0.0](RELEASE_2.0.0_NOTES.md)

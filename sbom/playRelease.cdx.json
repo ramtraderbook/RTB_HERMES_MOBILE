@@ -6839,7 +6839,7 @@
       "version": "2.3.2"
     },
     {
-      "bom-ref": "pkg:pub/hermes_android@2.0.2+14039",
+      "bom-ref": "pkg:pub/hermes_android@2.0.3+14040",
       "licenses": [
         {
           "expression": "GPL-3.0-only"
@@ -6860,9 +6860,9 @@
           "value": "LICENSE"
         }
       ],
-      "purl": "pkg:pub/hermes_android@2.0.2+14039",
+      "purl": "pkg:pub/hermes_android@2.0.3+14040",
       "type": "application",
-      "version": "2.0.2+14039"
+      "version": "2.0.3+14040"
     },
     {
       "bom-ref": "pkg:pub/highlight@0.7.0",
@@ -11624,7 +11624,7 @@
         "pkg:pub/whisper_ggml_plus@1.5.2",
         "pkg:pub/xterm@4.0.0"
       ],
-      "ref": "pkg:pub/hermes_android@2.0.2+14039"
+      "ref": "pkg:pub/hermes_android@2.0.3+14040"
     },
     {
       "dependsOn": [
@@ -12901,7 +12901,7 @@
   ],
   "metadata": {
     "component": {
-      "bom-ref": "pkg:pub/hermes_android@2.0.2+14039",
+      "bom-ref": "pkg:pub/hermes_android@2.0.3+14040",
       "licenses": [
         {
           "expression": "GPL-3.0-only"
@@ -12922,14 +12922,14 @@
           "value": "LICENSE"
         }
       ],
-      "purl": "pkg:pub/hermes_android@2.0.2+14039",
+      "purl": "pkg:pub/hermes_android@2.0.3+14040",
       "type": "application",
-      "version": "2.0.2+14039"
+      "version": "2.0.3+14040"
     },
     "properties": [
       {
         "name": "hermes.input.sha256",
-        "value": "86ef39479797ae36e1833fd606ac52593e7282b603fdd4f34b4ee89420c1c686"
+        "value": "6d0603d95df25c7788dbc19f8e313704ef304a888e8915031baa64a2a2dcb3bd"
       },
       {
         "name": "hermes.android.variant",
@@ -12941,7 +12941,7 @@
       }
     ]
   },
-  "serialNumber": "urn:uuid:05d40a17-cd8a-47f0-aa05-4b799b01f244",
+  "serialNumber": "urn:uuid:00abc5ee-2ad0-4110-a9b6-dc11bc67caed",
   "specVersion": "1.6",
   "version": 1
 }
