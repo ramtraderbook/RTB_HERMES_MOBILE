@@ -218,6 +218,7 @@ class ServerVoiceFields {
     'mistral': ['stt.mistral.model'],
     'xai': ['stt.xai.model'],
     'deepinfra': ['stt.deepinfra.model'],
+    'gemini': ['stt.gemini.model', 'stt.gemini.mode'],
     'elevenlabs': ['stt.elevenlabs.model_id', 'stt.elevenlabs.language_code'],
   };
 
@@ -385,11 +386,20 @@ class ServerVoiceFields {
         _ => ServerVoiceFieldKind.other,
       };
 
-  /// What can be picked for [path]: Desktop's options, or the ones the
-  /// server's schema publishes when Desktop has none, with the value in use
+  /// What can be picked for [path]: server options when published, or
+  /// Desktop's fallback options, with the value in use
   /// always among them. Empty when there is nothing to pick from; the field
   /// is then shown but cannot be changed here.
   List<String> options(String path) {
+    final published = _published[path];
+    if (published != null && published.isNotEmpty) {
+      final offered = List<String>.of(published);
+      final current = text(path);
+      if (current != null && !offered.contains(current)) {
+        offered.insert(0, current);
+      }
+      return offered;
+    }
     if (kindOf(path) == ServerVoiceFieldKind.language) {
       final current = text(path)?.toLowerCase();
       return [

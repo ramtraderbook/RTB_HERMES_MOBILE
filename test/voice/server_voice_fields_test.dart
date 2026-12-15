@@ -213,6 +213,25 @@ void main() {
     expect(fields.speechFields, ['tts.deepinfra.model', 'tts.deepinfra.voice']);
   });
 
+  test('server options take precedence and Gemini fields are available', () {
+    final fields = ServerVoiceFields.read({
+      'tts': {'provider': 'edge'},
+      'stt': {'provider': 'gemini', 'gemini': {'model': 'old', 'mode': 'smart'}},
+    }, {
+      'fields': {
+        'tts.provider': {'options': ['edge', 'deepinfra']},
+        'stt.provider': {'options': ['local', 'gemini']},
+        'stt.gemini.model': {'options': ['new']},
+        'stt.gemini.mode': {'options': ['verbatim', 'smart']},
+      },
+    });
+    expect(fields.options('tts.provider'), ['edge', 'deepinfra']);
+    expect(fields.options('stt.provider'), ['local', 'gemini']);
+    expect(fields.transcriptionFields, ['stt.gemini.model', 'stt.gemini.mode']);
+    expect(fields.options('stt.gemini.model'), ['old', 'new']);
+    expect(fields.options('stt.gemini.mode'), ['verbatim', 'smart']);
+  });
+
   test('builds the config patch Desktop sends for one field', () {
     expect(ServerVoiceFields.patch('tts.openai.voice', 'nova'), {
       'tts': {
