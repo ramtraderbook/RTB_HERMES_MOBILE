@@ -1922,6 +1922,9 @@ class TuiGatewayClient
 
   bool _closed = false;
   int _socketGeneration = 0;
+
+  /// Identifies the current connection attempt for connection-scoped state.
+  int get connectionGeneration => _socketGeneration;
   int _exclusiveSubmitCapabilityGeneration = -1;
   bool? _exclusiveSubmitCapabilityAllowed;
   Future<bool>? _exclusiveSubmitCapabilityProbe;
@@ -11121,16 +11124,20 @@ class TuiGatewayClient
     required List<int> bytes,
   }) async {
     try {
-      final result = await _attachCanonicalWithResubscribe(
-        'media.attach_bytes', sessionId,
-        (profile) => {
-          'session_id': sessionId,
-          'filename': filename,
-          'content_base64': base64Encode(bytes),
-          if (profile.isNotEmpty) 'profile': profile,
-        },
-      );
-      if (_sessionAuthority.isCanonical && result['attached'] == true) {
+      final canonical = _sessionAuthority.isCanonical ||
+          (_sessionAuthority == SessionAuthorityCapability.unknown && await _canonicalNow());
+      final params = <String, dynamic>{
+        'session_id': sessionId,
+        'filename': filename,
+        'content_base64': base64Encode(bytes),
+      };
+      final result = canonical
+          ? await _attachCanonicalWithResubscribe(
+              'media.attach_bytes', sessionId,
+              (profile) => {...params, if (profile.isNotEmpty) 'profile': profile},
+            )
+          : await _requestExclusiveSessionMutation('media.attach_bytes', params);
+      if (canonical && result['attached'] == true) {
         _stageCanonicalAttachment(sessionId, result, 'media.attach_bytes');
       }
       return MediaAttachmentResult(
@@ -11210,7 +11217,8 @@ class TuiGatewayClient
     final staged = _canonicalStagedImages.putIfAbsent(
       sessionId.trim(), () => <Map<String, String>>[],
     );
-    if (staged.length >= _maxStagedCanonicalImages) {
+    if (staged.length >= _maxStagedCanonicalImages &&
+        !staged.any((item) => item['path'] == path)) {
       throw TuiGatewayRpcError(method, 'Too many staged images');
     }
     staged.removeWhere((item) => item['path'] == path);

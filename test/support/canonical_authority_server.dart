@@ -390,6 +390,10 @@ class CanonicalAuthorityServer {
           });
         case 'prompt.submit':
           return ok({'status': 'streaming'});
+        case 'media.attach_bytes':
+          if (mediaErrorCode != null) return _error(id, mediaErrorCode!, 'media_error');
+          final name = params['filename'] as String;
+          return ok({'attached': true, 'kind': 'audio', 'path': '/media/$name', 'name': name, 'mime': 'audio/mpeg'});
         case 'image.attach_bytes':
           return ok({
             'attached': true,

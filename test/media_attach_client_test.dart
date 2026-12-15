@@ -16,9 +16,10 @@ class _Dashboard extends DashboardClient {
 class _RealHttp extends HttpOverrides {}
 
 void main() {
-  Future<void> withClient(Future<void> Function(CanonicalAuthorityServer, TuiGatewayClient) body) =>
+  Future<void> withClient(Future<void> Function(CanonicalAuthorityServer, TuiGatewayClient) body, {bool legacy = false}) =>
       HttpOverrides.runZoned(() async {
-        final server = await CanonicalAuthorityServer.start();
+        final server = await CanonicalAuthorityServer.start(advertise: legacy ? false : true);
+        server.legacyBackend = legacy;
         addTearDown(server.close);
         final client = TuiGatewayClient(
           SavedConnection(id: 'test', label: 'test', host: '127.0.0.1', port: 8642, apiKey: 'fixture', dashboardUrl: 'http://127.0.0.1:${server.server.port}'),
@@ -30,6 +31,27 @@ void main() {
         await client.connectForeground();
         await body(server, client);
       }, createHttpClient: _RealHttp().createHttpClient);
+
+  test('legacy media attaches', () => withClient((server, client) async {
+    final result = await client.attachMediaBytes(sessionId: 's', filename: 'clip.mp3', bytes: [1, 2, 3]);
+    expect(result.attached, isTrue);
+    expect(result.path, '/media/clip.mp3');
+    expect(server.framesOf('media.attach_bytes').single['params'], {'session_id': 's', 'filename': 'clip.mp3', 'content_base64': 'AQID'});
+  }, legacy: true));
+
+  test('legacy media method not found', () => withClient((server, client) async {
+    server.mediaErrorCode = -32601;
+    await expectLater(client.attachMediaBytes(sessionId: 's', filename: 'clip.mp3', bytes: [1]), throwsA(isA<MediaAttachException>().having((e) => e.failure, 'failure', MediaAttachFailure.notSupportedByServer)));
+    expect(server.framesOf('media.attach_bytes'), hasLength(1));
+  }, legacy: true));
+
+  test('media restaging at capacity succeeds', () => withClient((server, client) async {
+    for (var i = 0; i < 32; i++) {
+      await client.attachMediaBytes(sessionId: 's', filename: 'clip$i.mp3', bytes: [1]);
+    }
+    await client.attachMediaBytes(sessionId: 's', filename: 'clip0.mp3', bytes: [2]);
+    expect(server.framesOf('media.attach_bytes'), hasLength(33));
+  }));
 
   test('resumes before attaching media', () => withClient((server, client) async {
     final result = await client.attachMediaBytes(sessionId: 's', filename: 'clip.mp3', bytes: [1, 2, 3]);

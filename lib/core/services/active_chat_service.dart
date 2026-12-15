@@ -5106,7 +5106,7 @@ class _TurnRecoveryConfirmations {
 /// Shared by chat owners and the pooled-socket lifecycle policy.
 const chatTransportBackgroundGrace = Duration(seconds: 30);
 
-final Expando<bool> _mediaUnsupportedGateways = Expando<bool>();
+final Expando<int> _mediaUnsupportedGateways = Expando<int>();
 
 class ActiveChat with WidgetsBindingObserver {
   @visibleForTesting
@@ -5114,7 +5114,8 @@ class ActiveChat with WidgetsBindingObserver {
 
   bool get mediaUnsupportedByServer {
     final gateway = _desktopGateway;
-    return gateway != null && _mediaUnsupportedGateways[gateway] == true;
+    return gateway is TuiGatewayClient &&
+        _mediaUnsupportedGateways[gateway] == gateway.connectionGeneration;
   }
   /// The agent browser bridge every chat uses: where its `preview.open` /
   /// `preview.close` go, and what its screen registers with. Public because
@@ -22746,7 +22747,7 @@ class ActiveChat with WidgetsBindingObserver {
               if (gateway is! TuiGatewayClient) {
                 throw const MediaAttachException(MediaAttachFailure.notSupportedByServer);
               }
-              if (_mediaUnsupportedGateways[gateway] == true) {
+              if (_mediaUnsupportedGateways[gateway] == gateway.connectionGeneration) {
                 throw const MediaAttachException(MediaAttachFailure.notSupportedByServer);
               }
               try {
@@ -22758,7 +22759,7 @@ class ActiveChat with WidgetsBindingObserver {
                 remoteRef = result.attached ? result.path ?? '' : '';
               } on MediaAttachException catch (error) {
                 if (error.failure == MediaAttachFailure.notSupportedByServer) {
-                  _mediaUnsupportedGateways[gateway] = true;
+                  _mediaUnsupportedGateways[gateway] = gateway.connectionGeneration;
                 }
                 rethrow;
               }

@@ -2671,6 +2671,22 @@ void main() {
   });
 
   group('gateway attachments under the session authority', () {
+    test('legacy media queues before exactly one prompt', () => withServer(false, (server) async {
+      final temp = await Directory.systemTemp.createTemp('hermes-legacy-media-');
+      addTearDown(() => removeTestDir(temp));
+      final file = File('${temp.path}/recording.mp3');
+      await file.writeAsBytes([1, 2, 3]);
+      final rig = await _rig(server);
+      addTearDown(rig.dispose);
+      final attachment = AttachmentDraft(localId: 'media', type: AttachmentType.document,
+        name: 'recording.mp3', mimeType: 'audio/mpeg', sizeBytes: 3, localPath: file.path);
+      expect(await rig.chat.send(fullText: 'media prompt', model: 'm', history: const [],
+          nativeAttachments: [attachment]), isTrue);
+      expect(server.framesOf('media.attach_bytes'), hasLength(1));
+      expect(server.framesOf('prompt.submit'), hasLength(1));
+      final methods = server.frames.map((frame) => frame['method']).toList();
+      expect(methods.indexOf('media.attach_bytes'), lessThan(methods.indexOf('prompt.submit')));
+    }, legacy: true));
     for (final name in ['recording.mp3', 'clip.mp4']) {
       test('media $name is queued once before prompt', () => withServer(true, (server) async {
         ActiveChat.attachmentEncoder = (_) => throw StateError('generic encoder called for media');
@@ -2734,6 +2750,15 @@ void main() {
           nativeAttachments: [attachment]), isFalse);
       expect(server.framesOf('media.attach_bytes'), hasLength(1));
       expect(server.framesOf('prompt.submit'), isEmpty);
+      final sockets = server.sockets.length;
+      await server.sockets.last.close();
+      await _until(() => server.sockets.length > sockets, what: 'media reconnect', timeout: const Duration(seconds: 30));
+      server.mediaErrorCode = null;
+      expect(rig.chat.mediaUnsupportedByServer, isFalse);
+      expect(await rig.chat.send(fullText: 'after reconnect', model: 'm', history: const [],
+          nativeAttachments: [attachment]), isTrue);
+      expect(server.framesOf('media.attach_bytes'), hasLength(2));
+      expect(server.framesOf('prompt.submit'), hasLength(1));
     }));
     for (final kind in ['image', 'pasted_text']) {
       test(
