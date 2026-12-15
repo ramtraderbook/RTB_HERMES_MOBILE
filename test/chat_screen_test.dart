@@ -18268,6 +18268,30 @@ void main() {
   });
 
   testWidgets('unsupported media refusal keeps composer text and audio chip visible', (tester) async {
+    const audio = MethodChannel('xyz.luan/audioplayers.global');
+    const audioEvents = MethodChannel('xyz.luan/audioplayers.global/events');
+    const audioPlayer = MethodChannel('xyz.luan/audioplayers');
+    final messenger = TestWidgetsFlutterBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(audio, (_) async => null);
+    messenger.setMockMethodCallHandler(audioEvents, (_) async => null);
+    final playerEventChannels = <MethodChannel>[];
+    messenger.setMockMethodCallHandler(audioPlayer, (call) async {
+      if (call.method == 'create') {
+        final args = Map<Object?, Object?>.from(call.arguments as Map);
+        final channel = MethodChannel('xyz.luan/audioplayers/events/${args['playerId']}');
+        playerEventChannels.add(channel);
+        messenger.setMockMethodCallHandler(channel, (_) async => null);
+      }
+      return null;
+    });
+    addTearDown(() {
+      for (final channel in playerEventChannels) {
+        messenger.setMockMethodCallHandler(channel, null);
+      }
+      messenger.setMockMethodCallHandler(audio, null);
+      messenger.setMockMethodCallHandler(audioEvents, null);
+      messenger.setMockMethodCallHandler(audioPlayer, null);
+    });
     final temp = Directory.systemTemp.createTempSync('chat-media-refusal-');
     addTearDown(() => removeTestDir(temp));
     final file = File('${temp.path}/recording.mp3')..writeAsBytesSync([1, 2, 3]);
@@ -18295,6 +18319,20 @@ void main() {
     expect(chip, findsOneWidget);
     expect(find.descendant(of: chip, matching: find.text('recording.mp3')), findsOneWidget);
     expect(find.textContaining('Este servidor no acepta audio ni video'), findsOneWidget);
+    final clip = File('${temp.path}/another.mp4')..writeAsBytesSync([4, 5, 6]);
+    final pdf = File('${temp.path}/ordinary.pdf')..writeAsBytesSync([7, 8, 9]);
+    FilePickerPlatform.instance = _FakeFilePicker(FilePickerResult([
+      TestPickedFile(name: 'another.mp4', path: clip.path, size: 3),
+      TestPickedFile(name: 'ordinary.pdf', path: pdf.path, size: 3),
+    ]));
+    addTearDown(() => FilePickerPlatform.instance = _FakeFilePicker(null));
+    await tester.tap(find.byKey(const ValueKey('composer-add')));
+    await tester.pump();
+    tester.widget<MenuItemButton>(find.byType(MenuItemButton).at(2)).onPressed!();
+    await _pumpUntilRealWork(tester, () => find.text('ordinary.pdf').evaluate().isNotEmpty);
+    expect(find.text('another.mp4'), findsNothing);
+    expect(find.text('ordinary.pdf'), findsOneWidget);
+    expect(find.textContaining('Este servidor no acepta audio ni video'), findsNWidgets(2));
   });
 
   testWidgets('media picker rejects over 64 MiB before upload', (tester) async {

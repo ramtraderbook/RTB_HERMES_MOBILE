@@ -2673,6 +2673,8 @@ void main() {
   group('gateway attachments under the session authority', () {
     for (final name in ['recording.mp3', 'clip.mp4']) {
       test('media $name is queued once before prompt', () => withServer(true, (server) async {
+        ActiveChat.attachmentEncoder = (_) => throw StateError('generic encoder called for media');
+        addTearDown(() => ActiveChat.attachmentEncoder = base64Encode);
         final temp = await Directory.systemTemp.createTemp('hermes-media-');
         addTearDown(() => removeTestDir(temp));
         final file = File('${temp.path}/$name');
@@ -2696,6 +2698,9 @@ void main() {
         expect(server.framesOf('media.attach_bytes'), hasLength(1));
         expect(server.framesOf('file.attach'), isEmpty);
         expect(server.framesOf('prompt.submit'), hasLength(1));
+        expect(server.submittedAttachments.single, [
+          {'path': '/media/$name', 'mime': name.endsWith('.mp3') ? 'audio/mpeg' : 'video/mp4'},
+        ]);
         final methods = server.frames.map((frame) => frame['method']).toList();
         expect(methods.indexOf('session.resume'), lessThan(methods.indexOf('media.attach_bytes')));
         expect(methods.indexOf('media.attach_bytes'), lessThan(methods.indexOf('prompt.submit')));

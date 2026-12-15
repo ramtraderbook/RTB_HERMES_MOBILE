@@ -618,8 +618,9 @@ class CanonicalAuthorityServer {
         }
         if (!subscribed || params['session_id'] != 's') return _subscriptionRequired(id);
         if (mediaErrorCode != null) return _error(id, mediaErrorCode!, 'media_error');
-        final name = params['filename'];
-        return ok({'attached': true, 'kind': 'audio', 'path': '/media/$name', 'name': name, 'mime': 'audio/mpeg'});
+        final name = params['filename'] as String;
+        final video = name.endsWith('.mp4');
+        return ok({'attached': true, 'kind': video ? 'video' : 'audio', 'path': '/media/$name', 'name': name, 'mime': video ? 'video/mp4' : 'audio/mpeg'});
       case 'image.attach_bytes':
         // `session_images.attach_bytes`: strings only, a subscribed session.
         if (!params.keys.every(

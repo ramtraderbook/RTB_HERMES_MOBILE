@@ -723,6 +723,28 @@ void main() {
     }),
   );
 
+  test('detached canonical media is absent from submit', () => withClient((server, client, events, errors) async {
+    await client.resumeExisting('s');
+    final media = await client.attachMediaBytes(sessionId: 's', filename: 'clip.mp3', bytes: [1]);
+    await client.detachImage('s', media.path!);
+    await client.submitPromptIdempotent('s', 'without clip', 'turn-detached-media');
+    expect(server.framesOf('image.detach'), isEmpty);
+    expect(server.submittedAttachments, isEmpty);
+  }));
+
+  test('media staging is consumed after admission', () => withClient((server, client, events, errors) async {
+    await client.resumeExisting('s');
+    await client.attachMediaBytes(sessionId: 's', filename: 'clip.mp3', bytes: [1]);
+    await client.attachMediaBytes(sessionId: 's', filename: 'clip.mp3', bytes: [1]);
+    await client.submitPromptIdempotent('s', 'listen', 'turn-media');
+    expect(server.submittedAttachments.single, [
+      {'path': '/media/clip.mp3', 'mime': 'audio/mpeg'},
+    ]);
+    server.startTurn(admission: 'adm-1', gen: 4);
+    await client.submitQueuedPromptIdempotent('s', 'again', 'turn-next');
+    expect(server.submittedAttachments, hasLength(1));
+  }));
+
   test(
     'B1 attachments: an image is only staged, the admitted submit names it in attachments once; detach drops it; a file reference needs no staging',
     () => withClient((server, client, events, errors) async {

@@ -18015,6 +18015,7 @@ class _ChatScreenState extends State<ChatScreen>
       String? rejectedItemLimitLabel;
       var rejectedForBatchLimit = false;
       var rejectedForPersistence = false;
+      var rejectedMediaUnsupported = false;
       var images = _pendingAttachments.where((item) => item.isImage).length;
       for (final file in result) {
         if (!AttachmentUploader.isAllowedDocumentName(file.name)) {
@@ -18043,6 +18044,11 @@ class _ChatScreenState extends State<ChatScreen>
           sizeBytes: sizeBytes,
           localPath: path,
         );
+        if (!selected.isImage && AttachmentUploader.isMedia(selected) &&
+            _chat.mediaUnsupportedByServer) {
+          rejectedMediaUnsupported = true;
+          continue;
+        }
         // A-011 (spec 028): validar al seleccionar según el destino real
         // (256 KB si se incrusta como texto, 8 MB si se sube al agente).
         final limit = AttachmentUploader.itemLimitFor(selected);
@@ -18110,6 +18116,12 @@ class _ChatScreenState extends State<ChatScreen>
               ),
             ),
           ),
+          kind: HermesNoticeKind.warning,
+        );
+      }
+      if (rejectedMediaUnsupported && mounted) {
+        HermesNotice.of(context).showSnackBar(
+          SnackBar(content: Text(Strings.of(context).chaMediaServerUnsupported)),
           kind: HermesNoticeKind.warning,
         );
       }

@@ -38,6 +38,45 @@ void main() {
     localPath: file.path,
   );
 
+  test('history marker recovers a 20 MiB mp3', () {
+    final digest = 'a' * 64;
+    final marker = AttachmentHistoryReference(
+      index: 0,
+      storageKey: digest,
+      type: AttachmentType.document,
+      mimeType: 'audio/mpeg',
+      sizeBytes: 20 * 1024 * 1024,
+      sha256Hex: digest,
+    ).toMarker();
+    expect(AttachmentHistoryReference.tryParseMarker(marker)?.sizeBytes,
+        20 * 1024 * 1024);
+  });
+
+  test('history recovers generic mime mp3 by filename extension', () async {
+    final file = await sparseFile('clip.mp3', 20 * 1024 * 1024);
+    final draft = documentDraft(file).copyWith(mimeType: 'application/octet-stream');
+    final reference = await AttachmentUploader.persistForHistory(draft, index: 0, baseDir: temp);
+    expect(reference, isNotNull);
+    final parsed = AttachmentHistoryReference.tryParseMarker(reference!.toMarker());
+    expect(parsed, isNotNull);
+    expect(await AttachmentUploader.resolveHistoryReference(parsed!, baseDir: temp), isNotNull);
+  });
+
+  test('history marker preserves document and image size caps', () {
+    final digest = 'b' * 64;
+    AttachmentHistoryReference? parse(AttachmentType type, String mime, int size) =>
+        AttachmentHistoryReference.tryParseMarker(AttachmentHistoryReference(
+          index: 0, storageKey: digest, type: type, mimeType: mime,
+          sizeBytes: size, sha256Hex: digest,
+        ).toMarker());
+    expect(parse(AttachmentType.document, 'application/pdf', 8 * 1024 * 1024), isNotNull);
+    expect(parse(AttachmentType.document, 'application/pdf', 8 * 1024 * 1024 + 1), isNull);
+    expect(parse(AttachmentType.image, 'image/png', 25 * 1024 * 1024), isNotNull);
+    expect(parse(AttachmentType.image, 'image/png', 25 * 1024 * 1024 + 1), isNull);
+    expect(parse(AttachmentType.document, 'video/mp4', 64 * 1024 * 1024), isNotNull);
+    expect(parse(AttachmentType.document, 'video/mp4', 64 * 1024 * 1024 + 1), isNull);
+  });
+
   test('picker permits only a single media item above the batch cap', () {
     final validate = pendingAttachmentLimitViolation as dynamic;
     expect(Function.apply(validate, [], {

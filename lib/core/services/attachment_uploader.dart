@@ -65,6 +65,7 @@ class AttachmentHistoryReference {
   final String mimeType;
   final int sizeBytes;
   final String sha256Hex;
+  final String? mediaExtension;
 
   const AttachmentHistoryReference({
     required this.index,
@@ -73,6 +74,7 @@ class AttachmentHistoryReference {
     required this.mimeType,
     required this.sizeBytes,
     required this.sha256Hex,
+    this.mediaExtension,
   });
 
   String toMarker() {
@@ -86,6 +88,7 @@ class AttachmentHistoryReference {
           'm': mimeType,
           's': sizeBytes,
           'h': sha256Hex,
+          if (mediaExtension != null) 'e': mediaExtension,
         }),
       ),
     ).replaceAll('=', '');
@@ -123,6 +126,9 @@ class AttachmentHistoryReference {
       final mimeType = (data['m'] ?? '').toString();
       final sizeBytes = (data['s'] as num?)?.toInt();
       final sha256Hex = (data['h'] ?? '').toString();
+      final extension = data['e'] is String ? data['e'] as String : null;
+      final mediaByExtension = mimeType == 'application/octet-stream' &&
+          extension != null && AttachmentUploader._mediaExtensions.contains(extension);
       final safeDigest = RegExp(r'^[a-f0-9]{64}$');
       if (version != 1 ||
           index == null ||
@@ -136,6 +142,8 @@ class AttachmentHistoryReference {
           sizeBytes >
               (rawType == AttachmentType.image.name
                   ? AttachmentUploader.maxImageBytes
+                  : mimeType.startsWith('audio/') || mimeType.startsWith('video/') || mediaByExtension
+                  ? AttachmentUploader.maxMediaBytes
                   : AttachmentUploader.maxBytes) ||
           mimeType.length > 160 ||
           mimeType.contains(RegExp(r'[\u0000-\u001f\u007f]'))) {
@@ -152,6 +160,7 @@ class AttachmentHistoryReference {
         mimeType: mimeType,
         sizeBytes: sizeBytes,
         sha256Hex: sha256Hex,
+        mediaExtension: mediaByExtension ? extension : null,
       );
     } catch (_) {
       return null;
@@ -664,6 +673,9 @@ class AttachmentUploader {
         mimeType: safeMimeType,
         sizeBytes: length,
         sha256Hex: digest,
+        mediaExtension: safeMimeType == 'application/octet-stream' && isMedia(attachment)
+            ? attachment.name.split('.').last.toLowerCase()
+            : null,
       );
       await _evictSentAttachments(dir, keep: destination.path);
       return reference;

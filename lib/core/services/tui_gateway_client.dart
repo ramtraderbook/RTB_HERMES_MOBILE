@@ -11130,6 +11130,9 @@ class TuiGatewayClient
           if (profile.isNotEmpty) 'profile': profile,
         },
       );
+      if (_sessionAuthority.isCanonical && result['attached'] == true) {
+        _stageCanonicalAttachment(sessionId, result, 'media.attach_bytes');
+      }
       return MediaAttachmentResult(
         attached: result['attached'] == true,
         kind: result['kind'] as String?,
@@ -11192,28 +11195,26 @@ class TuiGatewayClient
     }
     final path = result['path']?.toString();
     if (canonical) {
-      final mime = result['mime'];
-      if (path == null || path.isEmpty || mime is! String || mime.isEmpty) {
-        throw const TuiGatewayRpcError(
-          'image.attach_bytes',
-          'Hermes omitted the staged image reference',
-          origin: CompressionFailureOrigin.malformed,
-        );
-      }
-      final staged = _canonicalStagedImages.putIfAbsent(
-        runtimeSessionId.trim(),
-        () => <Map<String, String>>[],
-      );
-      if (staged.length >= _maxStagedCanonicalImages) {
-        throw const TuiGatewayRpcError(
-          'image.attach_bytes',
-          'Too many staged images',
-        );
-      }
-      staged.removeWhere((item) => item['path'] == path);
-      staged.add(<String, String>{'path': path, 'mime': mime});
+      _stageCanonicalAttachment(runtimeSessionId, result, 'image.attach_bytes');
     }
     return DesktopAttachmentResult(path: path);
+  }
+
+  void _stageCanonicalAttachment(String sessionId, Map<String, dynamic> result, String method) {
+    final path = result['path'];
+    final mime = result['mime'];
+    if (path is! String || path.isEmpty || mime is! String || mime.isEmpty) {
+      throw TuiGatewayRpcError(method, 'Hermes omitted the staged image reference',
+          origin: CompressionFailureOrigin.malformed);
+    }
+    final staged = _canonicalStagedImages.putIfAbsent(
+      sessionId.trim(), () => <Map<String, String>>[],
+    );
+    if (staged.length >= _maxStagedCanonicalImages) {
+      throw TuiGatewayRpcError(method, 'Too many staged images');
+    }
+    staged.removeWhere((item) => item['path'] == path);
+    staged.add(<String, String>{'path': path, 'mime': mime});
   }
 
   @override

@@ -5109,6 +5109,13 @@ const chatTransportBackgroundGrace = Duration(seconds: 30);
 final Expando<bool> _mediaUnsupportedGateways = Expando<bool>();
 
 class ActiveChat with WidgetsBindingObserver {
+  @visibleForTesting
+  static String Function(List<int>) attachmentEncoder = base64Encode;
+
+  bool get mediaUnsupportedByServer {
+    final gateway = _desktopGateway;
+    return gateway != null && _mediaUnsupportedGateways[gateway] == true;
+  }
   /// The agent browser bridge every chat uses: where its `preview.open` /
   /// `preview.close` go, and what its screen registers with. Public because
   /// the chat screen reads it; tests swap it for their own bridge.
@@ -9735,7 +9742,7 @@ class ActiveChat with WidgetsBindingObserver {
     final remoteRef = previous.remoteRef;
     final remoteSessionId = previous.remoteSessionId;
     final gateway = _desktopGateway;
-    if (previous.isImage &&
+    if ((previous.isImage || AttachmentUploader.isMedia(previous)) &&
         previous.remoteTransport == AttachmentRemoteTransport.desktop &&
         remoteRef != null &&
         remoteRef.isNotEmpty &&
@@ -22734,7 +22741,6 @@ class ActiveChat with WidgetsBindingObserver {
           }
           try {
             final bytes = await File(attachment.localPath).readAsBytes();
-            final encoded = base64Encode(bytes);
             late final String remoteRef;
             if (!attachment.isImage && AttachmentUploader.isMedia(attachment)) {
               if (gateway is! TuiGatewayClient) {
@@ -22760,7 +22766,7 @@ class ActiveChat with WidgetsBindingObserver {
               final result = await attachmentGateway.attachImageBytes(
                 attachmentRuntimeId,
                 filename: attachment.name,
-                contentBase64: encoded,
+                contentBase64: attachmentEncoder(bytes),
               );
               remoteRef = result.path ?? '';
             } else {
@@ -22770,7 +22776,7 @@ class ActiveChat with WidgetsBindingObserver {
                 mimeType: attachment.mimeType.isEmpty
                     ? 'application/octet-stream'
                     : attachment.mimeType,
-                contentBase64: encoded,
+                contentBase64: attachmentEncoder(bytes),
               );
               remoteRef = result.refText ?? '';
             }

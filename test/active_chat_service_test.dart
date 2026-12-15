@@ -2690,6 +2690,32 @@ void main() {
       ]);
     });
 
+    test('removing an already attached media clip detaches it', () async {
+      final directory = await Directory.systemTemp.createTemp('hermes-media-detach-');
+      addTearDown(() => removeTestDir(directory));
+      final source = await _privateTestAttachment(directory, localId: 'clip');
+      final media = source.copyWith(name: 'clip.mp3', uploadState: AttachmentUploadState.attached,
+        remoteRef: '/media/clip.mp3', remoteSessionId: 'runtime-a',
+        remoteTransport: AttachmentRemoteTransport.desktop);
+      final image = await _privateTestAttachment(directory, localId: 'second', type: AttachmentType.image);
+      final delivery = ActiveTurnDelivery(
+        prepared: _attachmentTurn(media).copyWith(attachments: [media, image]),
+        store: _AttachmentMemoryOutbox(),
+      );
+      final gateway = _AttachmentDesktopGateway()..attachGate = Completer<void>();
+      final chat = _attachmentChat(gateway);
+      await chat.loadMessages(passiveOnly: true);
+      addTearDown(chat.dispose);
+      final send = chat.send(fullText: 'revisa', model: 'hermes-agent', history: const [],
+          nativeAttachments: [media, image], delivery: delivery);
+      await _waitFor(() => gateway.imageAttachCalls == 1);
+      expect(await chat.removeActiveAttachment('clip'), isTrue);
+      gateway.attachGate!.complete();
+      expect(await send, isFalse);
+      expect(gateway.submitCalls, 0);
+      expect(gateway.detachedImages, [('runtime-a', '/media/clip.mp3')]);
+    });
+
     test(
       'retirar una imagen ya attached hace detach antes del reintento',
       () async {
