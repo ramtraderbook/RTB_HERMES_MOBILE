@@ -16,7 +16,7 @@ import 'bot_profile_client.dart';
 
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io' show WebSocketException;
+import 'dart:io' show WebSocket, WebSocketException;
 import 'dart:math' show Random, min;
 
 import 'package:crypto/crypto.dart';
@@ -1746,6 +1746,11 @@ class TuiGatewayClient
         HermesDesktopExclusiveSubmitCapabilityGateway {
   static const _transportTeardownBudget = Duration(seconds: 1);
 
+  /// Ping cadence of the gateway socket. The client owns this timer so
+  /// disposal cancels it without waiting for the peer (see [_IoDial]).
+  static const _socketPingInterval = Duration(seconds: 20);
+  static const _socketConnectTimeout = Duration(seconds: 10);
+
   /// Silence tolerated before a socket is declared half-open. Same 45 s as
   /// Desktop (`apps/shared/src/json-rpc-channel.ts`), which the server sizes
   /// its 30 s send deadline against (`tui_gateway/ws.py`). A shorter value
@@ -1765,6 +1770,10 @@ class TuiGatewayClient
 
   /// When each channel reached `gateway.ready` (close telemetry).
   final Expando<DateTime> _channelReadyAt = Expando<DateTime>();
+
+  /// The sockets dialled by this client, by channel: teardown clears their
+  /// ping timer at once (see [_IoDial]).
+  final Expando<_IoDial> _ioDials = Expando<_IoDial>();
 
   /// Responses a deliberately closed, already detached channel still owes.
   final Expando<_OwedResponses> _awaitResponses = Expando<_OwedResponses>();
@@ -2529,6 +2538,24 @@ class TuiGatewayClient
     }
   }
 
+  /// Dials `/api/ws` keeping the `dart:io` socket of the dial so the client
+  /// owns its ping timer: `WebSocket.close()` only clears that timer when the
+  /// peer's close echo is read, so a disposed client facing a peer that never
+  /// answers would leave a 20 s timer re-arming behind it.
+  WebSocketChannel _dialOwnSocket(Uri uri, Map<String, dynamic> headers) {
+    late final _IoDial dial;
+    final socketFuture = WebSocket.connect(uri.toString(), headers: headers)
+        .timeout(_socketConnectTimeout)
+        .then<WebSocket>((socket) {
+          dial.socket = socket;
+          dial.armPing();
+          return socket;
+        });
+    dial = _IoDial(IOWebSocketChannel(socketFuture));
+    _ioDials[dial.channel] = dial;
+    return dial.channel;
+  }
+
   /// The upgrade was answered 401/403 instead of 101: `/api/ws` refused the
   /// ticket (expired, unknown or already used) or the host before accepting,
   /// and uvicorn reports either as HTTP 403.
@@ -2592,12 +2619,7 @@ class TuiGatewayClient
     final openStartedAt = _now();
     final channel =
         _channelFactory?.call(uri, auth.headers) ??
-        IOWebSocketChannel.connect(
-          uri,
-          headers: auth.headers,
-          pingInterval: const Duration(seconds: 20),
-          connectTimeout: const Duration(seconds: 10),
-        );
+        _dialOwnSocket(uri, auth.headers);
     if (_closed || generation != _socketGeneration) {
       await _teardownTransport(
         channel,
@@ -11878,6 +11900,7 @@ class TuiGatewayClient
   }) async {
     if (channel == null && subscription == null) return;
     if (channel != null) {
+      _ioDials[channel]?.cancelPing();
       final readyAt = _channelReadyAt[channel];
       if (readyAt != null) {
         _channelReadyAt[channel] = null;
@@ -11977,6 +12000,30 @@ class TuiGatewayClient
     await _disconnectTransport('client_dispose');
     if (!_events.isClosed) await _events.close();
     _link.notify();
+  }
+}
+
+/// The `dart:io` socket of a channel dialled by the client, kept so the
+/// transport teardown cancels its ping timer at once instead of waiting for
+/// the peer's close echo. A dial torn down before it connects never arms it.
+final class _IoDial {
+  _IoDial(this.channel);
+
+  final IOWebSocketChannel channel;
+  WebSocket? socket;
+  bool _pingCancelled = false;
+
+  void armPing() {
+    final sock = socket;
+    if (sock == null || _pingCancelled) return;
+    sock.pingInterval = TuiGatewayClient._socketPingInterval;
+  }
+
+  void cancelPing() {
+    _pingCancelled = true;
+    final sock = socket;
+    if (sock == null) return;
+    sock.pingInterval = null;
   }
 }
 
