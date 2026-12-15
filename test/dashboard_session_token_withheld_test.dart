@@ -33,25 +33,115 @@ DashboardClient _client(List<String> requests, String indexBody) {
 }
 
 void main() {
-  test('a Dashboard that withholds the page token fails with a clear, '
-      'specific code', () async {
-    final requests = <String>[];
-    final client = _client(requests, _withheldIndex);
+  setUp(DashboardClient.resetSharedPasswordSessionsForTesting);
 
-    await expectLater(
-      client.apiGet('sessions'),
-      throwsA(
-        isA<DashboardAuthException>().having(
-          (error) => error.code,
-          'code',
-          DashboardAuthFailureCode.sessionTokenWithheld,
-        ),
-      ),
-    );
-    // Only the page was read: a ticket needs the owner-only control socket
-    // (or an OAuth session) that Console cannot reach, so none is requested.
-    expect(requests, ['GET /']);
-  });
+  test(
+    'a Hermes 1.0.4 Dashboard page without the page token is not an error: '
+    'the request is sent without a token instead of failing the scrape',
+    () async {
+      final requests = <String>[];
+      final headers = <Map<String, String>>[];
+      final client = DashboardClient(
+        host: 'withheld.local',
+        useHttps: true,
+        port: 9119,
+        httpClientOverride: MockClient((request) async {
+          requests.add('${request.method} ${request.url.path}');
+          headers.add(request.headers);
+          if (request.url.path == '/') {
+            return http.Response(_withheldIndex, 200);
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      addTearDown(client.close);
+
+      final result = await client.apiGet('sessions');
+
+      expect(result, isEmpty);
+      expect(requests, ['GET /', 'GET /api/sessions']);
+      expect(headers.last['X-Hermes-Session-Token'], isNull);
+    },
+  );
+
+  test(
+    'without a page token the ws-ticket is still requested once, with no '
+    'retry or failed scrape',
+    () async {
+      final requests = <String>[];
+      final client = DashboardClient(
+        host: 'withheld.local',
+        useHttps: true,
+        port: 9119,
+        httpClientOverride: MockClient((request) async {
+          requests.add('${request.method} ${request.url.path}');
+          if (request.url.path == '/') {
+            return http.Response(_withheldIndex, 200);
+          }
+          if (request.url.path == '/api/auth/ws-ticket') {
+            return http.Response(
+              '{"ticket":"fixture-ticket"}',
+              200,
+              headers: const {'content-type': 'application/json'},
+            );
+          }
+          return http.Response('{}', 200);
+        }),
+      );
+      addTearDown(client.close);
+
+      final auth = await client.webSocketAuth();
+
+      expect(auth.queryName, 'ticket');
+      expect(auth.credential, 'fixture-ticket');
+      expect(requests, ['GET /', 'POST /api/auth/ws-ticket']);
+    },
+  );
+
+  test(
+    'password login uses cookie auth and ws-ticket without scraping the page',
+    () async {
+      final requests = <String>[];
+      final client = DashboardClient(
+        host: 'withheld.local',
+        useHttps: true,
+        port: 9119,
+        basicUser: 'admin',
+        basicPass: 'secret',
+        httpClientOverride: MockClient((request) async {
+          requests.add('${request.method} ${request.url.path}');
+          if (request.url.path == '/auth/password-login') {
+            return http.Response(
+              '{"ok":true}',
+              200,
+              headers: const {
+                'set-cookie': 'hermes_session_at=fixture-cookie; Path=/',
+              },
+            );
+          }
+          if (request.url.path == '/api/auth/ws-ticket') {
+            expect(request.headers['cookie'], contains('fixture-cookie'));
+            return http.Response(
+              '{"ticket":"fixture-ticket"}',
+              200,
+              headers: const {'content-type': 'application/json'},
+            );
+          }
+          fail('unexpected request ${request.url.path}');
+        }),
+      );
+      addTearDown(client.close);
+
+      final auth = await client.webSocketAuth();
+
+      expect(auth.queryName, 'ticket');
+      expect(auth.credential, 'fixture-ticket');
+      expect(requests, [
+        'POST /auth/password-login',
+        'POST /api/auth/ws-ticket',
+      ]);
+    },
+  );
 
   test('the withheld case is localized in every shipped language', () {
     const error = DashboardAuthException(

@@ -36,10 +36,16 @@ Hermes always requires a Dashboard sign-in.
 ## 2. Dashboard (what the app uses)
 
 `ConnectionManager` and the typed clients around it. Authentication, in the order
-the app prefers: a cookie session after the Dashboard login, a session token
-scraped from the Dashboard HTML (`window.__HERMES_SESSION_TOKEN__`) and sent as
-`X-Hermes-Session-Token`, or Basic Auth, according to what the server really
-accepts.
+the app prefers: a password login (`POST /auth/password-login`) whose cookie
+session authenticates the API and mints one-use WebSocket tickets
+(`/api/auth/ws-ticket`), a session token scraped from the Dashboard HTML
+(`window.__HERMES_SESSION_TOKEN__`) and sent as `X-Hermes-Session-Token`, or
+Basic Auth, according to what the server really accepts. Since Hermes 1.0.4 the
+Dashboard and Webapp HTML no longer embed `window.__HERMES_SESSION_TOKEN__` (the
+server hands it to a browser only through a one-use launch link). The app treats
+a missing page token as unavailable rather than an error: it keeps no failed
+state and adds no retry or scrape loop, continues with password/cookie and
+ws-ticket, and keeps scraping for older servers that still publish the token.
 
 - **Chat and live state:** the WebSocket `/api/ws` carrying JSON-RPC 2.0, the
   same channel Hermes Desktop uses (`TuiGatewayClient`, sessions, history,

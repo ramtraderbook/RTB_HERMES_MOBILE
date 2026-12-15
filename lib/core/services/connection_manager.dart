@@ -2222,10 +2222,16 @@ class DashboardClient {
   /// downloaded the whole SPA index before its first API call.
   static final Map<String, String> _sharedPageTokens = {};
 
+  /// Dashboards whose HTML carries no session token (Hermes 1.0.4+). The page
+  /// is still read once per credentials; the absence is remembered so no
+  /// request pays another index download or a failed scrape.
+  static final Set<String> _sharedAbsentPageTokens = {};
+
   @visibleForTesting
   static void resetSharedPasswordSessionsForTesting() {
     _sharedPasswordSessions.clear();
     _sharedPageTokens.clear();
+    _sharedAbsentPageTokens.clear();
   }
 
   final OriginBoundHttpClient _http;
@@ -2483,7 +2489,7 @@ class DashboardClient {
     _passwordLoginFuture = null;
   }
 
-  Future<String> _getToken({bool allowShared = true}) async {
+  Future<String?> _getToken({bool allowShared = true}) async {
     await _ensureSecrets();
     final manual = _manualToken;
     if (manual?.startsWith(MobileOAuthSession.prefix) == true) {
@@ -2499,6 +2505,7 @@ class DashboardClient {
       _tokenFromSharedCache = true;
       return _token = shared;
     }
+    if (_sharedAbsentPageTokens.contains(tokenKey)) return null;
     final basic = _basicAuthHeader;
     final http.Response res;
     try {
@@ -2555,16 +2562,16 @@ class DashboardClient {
           DashboardAuthFailureCode.loginRequired,
         );
       }
-      // Hermes 0.22.3+ gateway-hosted listener: a real Dashboard page whose
-      // bootstrap script carries no token. The ticket endpoint cannot help
-      // here (it needs an OAuth session; the gateway's own tickets come from
-      // a private control socket), so say precisely what is wrong.
-      if (RegExp(
-        r'__HERMES_AUTH_REQUIRED__\s*=\s*false',
-      ).hasMatch(res.body)) {
-        throw const DashboardAuthException(
-          DashboardAuthFailureCode.sessionTokenWithheld,
-        );
+      // Hermes 1.0.4+ Dashboard/Webapp: the SPA index carries no session
+      // token (a browser receives it through a one-use launch link). It is a
+      // real Dashboard, just without a page token: treat it as unavailable so
+      // auth falls through to password/cookie and ws-ticket, and remember the
+      // absence so later requests neither rescrape nor fail.
+      if (RegExp(r'__HERMES_[A-Z0-9_]+__').hasMatch(res.body)) {
+        _sharedAbsentPageTokens.add(tokenKey);
+        _token = null;
+        _tokenFromSharedCache = false;
+        return null;
       }
       throw Exception(
         'Dashboard session token not found — is $_baseUrl the Hermes Dashboard?',
@@ -2572,6 +2579,7 @@ class DashboardClient {
     }
     _token = match.group(1)!;
     _tokenFromSharedCache = false;
+    _sharedAbsentPageTokens.remove(tokenKey);
     _sharedPageTokens[tokenKey] = _token!;
     return _token!;
   }
@@ -2840,7 +2848,8 @@ class DashboardClient {
     final token = await _getToken();
     _requireOpen();
     final headers = <String, String>{
-      'X-Hermes-Session-Token': token,
+      if (token != null && token.isNotEmpty)
+        'X-Hermes-Session-Token': token,
       'Content-Type': 'application/json',
     };
     final basic = _basicAuthHeader;
@@ -3005,6 +3014,13 @@ class DashboardClient {
         return true;
       }
     }
+    // A Dashboard with no page token and no credential to renew cannot gain
+    // one by repeating the same tokenless request.
+    if (!_hasNativeEnvelope &&
+        (_manualToken == null || _manualToken!.isEmpty) &&
+        _sharedAbsentPageTokens.contains(_pageTokenKey)) {
+      return null;
+    }
     _resetSession(sentCookie: sentCookie);
     return true;
   }
@@ -3114,9 +3130,15 @@ class DashboardClient {
           DashboardWebSocketAuthFailureCode.unavailable,
         );
       }
+      final token = await _getToken(allowShared: false);
+      if (token == null || token.isEmpty) {
+        throw const DashboardAuthException(
+          DashboardAuthFailureCode.loginRequired,
+        );
+      }
       return DashboardWebSocketAuth(
         queryName: 'token',
-        credential: await _getToken(allowShared: false),
+        credential: token,
         headers: headers,
       );
     } on DashboardWebSocketAuthException {

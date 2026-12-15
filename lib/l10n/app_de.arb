@@ -956,6 +956,7 @@
   "chaErrHintSearchToolUnavailable": "Dieser Anbieter/dieses Modell hat kein aktives Websuchwerkzeug und kann keine Nachrichten in Echtzeit abrufen. Richte in den Gateway-Einstellungen ein Suchwerkzeug ein.",
   "chaErrHintSessionTooLarge": "Diese Unterhaltung passt nicht mehr in den Modellkontext und kann nicht weiter komprimiert werden. Fahre in einer neuen Sitzung fort; diese bleibt zum Nachlesen gespeichert.",
   "chaCopied": "Kopiert",
+  "chaReplyNotSavedServer": "Nicht auf dem Server gespeichert",
   "chaSelectText": "Text auswählen",
   "chaBackgroundWorkTitle": "Hintergrundarbeit",
   "chaBackgroundWorkFinished": "Abgeschlossen",

@@ -956,6 +956,7 @@
   "chaErrHintSearchToolUnavailable": "此提供商或模型未启用网页搜索工具，因此无法查询最新新闻或实时信息。请在 Gateway 设置中配置搜索工具。",
   "chaErrHintSessionTooLarge": "此对话已超出模型的上下文窗口，且无法进一步压缩。请在新会话中继续；此会话仍会保留，供你参考。",
   "chaCopied": "已复制",
+  "chaReplyNotSavedServer": "未保存到服务器",
   "chaSelectText": "选择文本",
   "chaBackgroundWorkTitle": "后台工作",
   "chaBackgroundWorkFinished": "已完成",

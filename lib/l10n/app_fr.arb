@@ -956,6 +956,7 @@
   "chaErrHintSearchToolUnavailable": "Ce fournisseur/modèle n’a aucun outil de recherche web actif et ne peut pas consulter l’actualité en temps réel. Configure un outil de recherche dans les paramètres de la passerelle.",
   "chaErrHintSessionTooLarge": "Cette conversation dépasse le contexte du modèle et ne peut plus être condensée. Continue dans une nouvelle session ; celle-ci reste enregistrée pour consultation.",
   "chaCopied": "Copié",
+  "chaReplyNotSavedServer": "Non enregistré sur le serveur",
   "chaSelectText": "Sélectionner le texte",
   "chaBackgroundWorkTitle": "Travail en arrière-plan",
   "chaBackgroundWorkFinished": "Terminé",

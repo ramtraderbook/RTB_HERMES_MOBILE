@@ -1195,6 +1195,7 @@
   "chaErrHintSearchToolUnavailable": "This provider/model doesn't have an active web search tool, so it can't look up current news or real-time information. Configure a search tool in the gateway settings.",
   "chaErrHintSessionTooLarge": "This conversation no longer fits the model’s context window and can’t be compacted further. Continue in a new session; this one stays saved for reference.",
   "chaCopied": "Copied",
+  "chaReplyNotSavedServer": "Not saved on the server",
   "chaSelectText": "Select text",
   "chaBackgroundWorkTitle": "Background work",
   "chaBackgroundWorkFinished": "Finished",

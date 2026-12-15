@@ -1240,6 +1240,7 @@
   "chaErrHintSearchToolUnavailable": "Este provedor/modelo não tem uma ferramenta de pesquisa web ativa e não pode consultar notícias em tempo real. Configure uma ferramenta de pesquisa nas configurações do gateway.",
   "chaErrHintSessionTooLarge": "Esta conversa não cabe mais no contexto do modelo e não é possível compactá-la mais. Continue em uma nova sessão; esta fica salva para consulta.",
   "chaCopied": "Copiado",
+  "chaReplyNotSavedServer": "Não foi guardado no servidor",
   "chaSelectText": "Selecionar texto",
   "chaBackgroundWorkTitle": "Trabalho em segundo plano",
   "chaBackgroundWorkFinished": "Concluído",

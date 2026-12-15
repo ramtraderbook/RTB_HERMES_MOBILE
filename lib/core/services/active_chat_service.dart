@@ -662,6 +662,12 @@ Map<String, dynamic>? normalizeTranscriptMessageForDisplay(
     if (reasoning.isNotEmpty) 'reasoning': reasoning,
     if (activity.isNotEmpty) assistantActivityTraceKey: activity,
   };
+  final unsaved = message['unsaved'];
+  if (role == 'assistant' &&
+      (unsaved == true ||
+          (unsaved is String && unsaved.trim().isNotEmpty))) {
+    normalized['unsaved'] = true;
+  }
   final approvalChoice = message['_approval_choice'];
   if (role == 'assistant' &&
       const {'once', 'session', 'always', 'deny'}.contains(approvalChoice)) {
@@ -2198,6 +2204,7 @@ bool _isKnownLocalTranscriptProjection(
 ) {
   final message = newestFirst[index];
   if (message['role'] == 'assistant_error' ||
+      _isUnsavedReplyRow(message) ||
       message['_steer'] == true ||
       message['_pipeline'] == true ||
       message['_desktopInterim'] == true ||
@@ -2219,7 +2226,93 @@ bool _isKnownLocalTranscriptProjection(
   return newer['role'] == 'assistant' &&
       (newer['_pipeline'] == true ||
           newer[_awaitingDurableTurnRecoveryKey] == true ||
-          newer['_desktopSnapshotKind'] == 'inflight');
+          newer['_desktopSnapshotKind'] == 'inflight' ||
+          newer['unsaved'] == true);
+}
+
+bool _isUnsavedReplyRow(Map<String, dynamic> message) =>
+    message['role'] == 'assistant' && message['unsaved'] == true;
+
+typedef _UnsavedReplyPair = ({
+  Map<String, dynamic> assistant,
+  Map<String, dynamic>? user,
+});
+
+String _unsavedReplyTextKey(Object? text) =>
+    (text?.toString() ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+
+List<_UnsavedReplyPair> _extractUnsavedReplyPairs(
+  List<Map<String, dynamic>> newestFirst,
+) {
+  final pairs = <_UnsavedReplyPair>[];
+  for (var index = 0; index < newestFirst.length; index++) {
+    final assistant = newestFirst[index];
+    if (!_isUnsavedReplyRow(assistant)) continue;
+    Map<String, dynamic>? user;
+    for (var older = index + 1; older < newestFirst.length; older++) {
+      final candidate = newestFirst[older];
+      if (candidate['role'] == 'assistant' ||
+          candidate['role'] == 'assistant_error') {
+        break;
+      }
+      if (isRealUserTurn(candidate)) {
+        user = candidate;
+        break;
+      }
+    }
+    pairs.add((assistant: assistant, user: user));
+  }
+  return pairs;
+}
+
+List<Map<String, dynamic>> _mergeUnsavedReplyPairs(
+  List<Map<String, dynamic>> candidateNewestFirst,
+  List<_UnsavedReplyPair> pairsNewestFirst,
+) {
+  if (pairsNewestFirst.isEmpty) return candidateNewestFirst;
+  final result = List<Map<String, dynamic>>.of(candidateNewestFirst);
+  String replyText(Map<String, dynamic> message) => _unsavedReplyTextKey(
+    message['display_content'] ?? message['content'],
+  );
+  for (final pair in pairsNewestFirst.reversed) {
+    final replyKey = replyText(pair.assistant);
+    if (result.any(
+      (message) =>
+          _isUnsavedReplyRow(message) && replyText(message) == replyKey,
+    )) {
+      continue;
+    }
+    final prompt = pair.user;
+    final promptKey = prompt == null
+        ? ''
+        : _unsavedReplyTextKey(prompt['content']);
+    var matchedUser = -1;
+    if (promptKey.isNotEmpty) {
+      for (var index = 0; index < result.length; index++) {
+        final message = result[index];
+        if (!isRealUserTurn(message)) continue;
+        if (_unsavedReplyTextKey(message['content']) != promptKey) continue;
+        matchedUser = index;
+        break;
+      }
+    }
+    final marked = <String, dynamic>{...pair.assistant, 'unsaved': true};
+    if (matchedUser >= 0) {
+      final alreadyReplied = result
+          .take(matchedUser)
+          .any(
+            (message) =>
+                message['role'] == 'assistant' &&
+                replyText(message) == replyKey,
+          );
+      if (alreadyReplied) continue;
+      result.insert(matchedUser, marked);
+      continue;
+    }
+    result.insert(0, marked);
+    if (prompt != null) result.insert(1, Map<String, dynamic>.of(prompt));
+  }
+  return result;
 }
 
 bool _isLiveTranscriptProjection(Map<String, dynamic> message) =>
@@ -12225,25 +12318,62 @@ class ActiveChat with WidgetsBindingObserver {
     bool Function()? stillCurrentRead,
     bool extendRestPageToOverlap = false,
   }) {
-    Future<void> load() => _loadMessagesUnlabelled(
-      expectedMessageCount: expectedMessageCount,
-      profile: profile,
-      onMessagesPublished: onMessagesPublished,
-      passiveOnly: passiveOnly,
-      observePassiveActivity: observePassiveActivity,
-      stillOwningVisible: stillOwningVisible,
-      stillCurrentRead: stillCurrentRead,
-      extendRestPageToOverlap: extendRestPageToOverlap,
-    ).whenComplete(() {
-      // dp-A: a load can publish without an event of its own.
-      if (!_disposed && !isStreaming) _retireAnsweredNoReplyNotice();
-      if (!_disposed && _dropSettledLiveCopyTheStoredTurnCarries()) {
-        _emit(ActiveChatEvent.messagesHydrated);
+    Future<void> load() async {
+      final epochBefore = _messageLoadEpoch;
+      try {
+        await _loadMessagesUnlabelled(
+          expectedMessageCount: expectedMessageCount,
+          profile: profile,
+          onMessagesPublished: onMessagesPublished,
+          passiveOnly: passiveOnly,
+          observePassiveActivity: observePassiveActivity,
+          stillOwningVisible: stillOwningVisible,
+          stillCurrentRead: stillCurrentRead,
+          extendRestPageToOverlap: extendRestPageToOverlap,
+        );
+        if (!_disposed &&
+            !isStreaming &&
+            _messageLoadEpoch == epochBefore + 1) {
+          await _restoreStoredUnsavedReplies(profile);
+        }
+      } finally {
+        // dp-A: a load can publish without an event of its own.
+        if (!_disposed && !isStreaming) _retireAnsweredNoReplyNotice();
+        if (!_disposed && _dropSettledLiveCopyTheStoredTurnCarries()) {
+          _emit(ActiveChatEvent.messagesHydrated);
+        }
       }
-    });
+    }
     return passiveOnly
         ? GatewaySocketMeter.originIfNone('chat.passive', load)
         : load();
+  }
+
+  Future<void> _restoreStoredUnsavedReplies(String profile) async {
+    final List<Map<String, dynamic>> stored;
+    try {
+      stored = await LocalTranscriptStore.loadUnsavedReplies(
+        connection.id,
+        serverSessionId,
+        profile: Session.profileOwner(
+          profile,
+          fallback: _storedSessionProfile,
+        ),
+      );
+    } catch (error) {
+      debugPrint(
+        '[active-chat] unsaved reply local read unavailable '
+        '(${error.runtimeType})',
+      );
+      return;
+    }
+    if (_disposed || stored.isEmpty) return;
+    final pairs = _extractUnsavedReplyPairs(stored);
+    if (pairs.isEmpty) return;
+    final merged = _mergeUnsavedReplyPairs(_messages, pairs);
+    if (_sameTranscriptProjection(_messages, merged)) return;
+    _messages = merged;
+    _emit(ActiveChatEvent.messagesHydrated);
   }
 
   Future<void> _loadMessagesUnlabelled({
@@ -15525,9 +15655,17 @@ class ActiveChat with WidgetsBindingObserver {
     List<Map<String, dynamic>> durableNewestFirst,
   ) {
     if (retainedLocal.isEmpty) return durableNewestFirst;
+    final unsavedPairs = _extractUnsavedReplyPairs(retainedLocal);
+    final unsavedRows = HashSet<Map<String, dynamic>>.identity();
+    for (final pair in unsavedPairs) {
+      unsavedRows.add(pair.assistant);
+      final user = pair.user;
+      if (user != null) unsavedRows.add(user);
+    }
     final ordinary = <Map<String, dynamic>>[];
     final compactedGroups = <String, List<Map<String, dynamic>>>{};
     for (final message in retainedLocal) {
+      if (unsavedRows.contains(message)) continue;
       final projectionId = message[_localCompactedTerminalProjectionKey];
       if (projectionId is! String || projectionId.isEmpty) {
         ordinary.add(message);
@@ -15561,7 +15699,7 @@ class ActiveChat with WidgetsBindingObserver {
           : merged.length;
       merged.insertAll(insertionIndex, group);
     }
-    return merged;
+    return _mergeUnsavedReplyPairs(merged, unsavedPairs);
   }
 
   /// Re-ancla una cola refrescada sobre un transcript al que ya se le
@@ -17164,8 +17302,41 @@ class ActiveChat with WidgetsBindingObserver {
         }
       }
     }
-    if (preserved.isEmpty) return normalizedNext;
-    return <Map<String, dynamic>>[...preserved, ...normalizedNext];
+    final result = preserved.isEmpty
+        ? normalizedNext
+        : <Map<String, dynamic>>[...preserved, ...normalizedNext];
+    return _mergeUnsavedReplyPairs(
+      result,
+      _extractUnsavedReplyPairs(current),
+    );
+  }
+
+  Future<void> _persistUnsavedReplies() async {
+    final pairs = _extractUnsavedReplyPairs(_messages);
+    if (pairs.isEmpty) return;
+    final newestFirst = <Map<String, dynamic>>[];
+    for (final pair in pairs) {
+      newestFirst.add(Map<String, dynamic>.of(pair.assistant));
+      final user = pair.user;
+      if (user != null) newestFirst.add(Map<String, dynamic>.of(user));
+    }
+    try {
+      await LocalTranscriptStore.saveUnsavedReplies(
+        connection.id,
+        serverSessionId,
+        newestFirst,
+        profile: Session.profileOwner(
+          _storedSessionProfile,
+          fallback: sessionProfile,
+        ),
+        lifecycle: _localConversationLifecycle,
+      );
+    } catch (error) {
+      debugPrint(
+        '[active-chat] unsaved reply local save unavailable '
+        '(${error.runtimeType})',
+      );
+    }
   }
 
   String _nextLocalTranscriptProjectionId() =>
@@ -27570,7 +27741,11 @@ class ActiveChat with WidgetsBindingObserver {
           );
           break;
         }
-        _recordTerminalWarning(payload['warning']);
+        final rawUnsaved = payload['unsaved'];
+        final unsaved =
+            rawUnsaved == true ||
+            (rawUnsaved is String && rawUnsaved.trim().isNotEmpty);
+        if (!unsaved) _recordTerminalWarning(payload['warning']);
         final settledText = narratable
             ? _settleDesktopInterim(
                 text,
@@ -27584,6 +27759,7 @@ class ActiveChat with WidgetsBindingObserver {
           finalReasoning: reasoning.isNotEmpty ? reasoning : null,
           finalOutputNarratable: narratable,
           persistedTurn: payload['persisted_turn'],
+          unsaved: unsaved,
         );
       case 'error':
         _clearDesktopCompactingIndicator();
@@ -33087,7 +33263,10 @@ class ActiveChat with WidgetsBindingObserver {
       candidateTranscriptComplete: true,
     );
     _messages = _applyCancelledTurnTombstonesForDisplay(
-      fencedTranscript,
+      _mergeUnsavedReplyPairs(
+        fencedTranscript,
+        _extractUnsavedReplyPairs(_messages),
+      ),
       incomingTranscriptComplete: true,
     );
     _markTranscriptComplete(visibleCount: _messages.length);
@@ -33228,6 +33407,7 @@ class ActiveChat with WidgetsBindingObserver {
     List<Map<String, dynamic>>? authoritativeTranscriptAuthorityView,
     _TerminalTranscriptRead? authoritativeRecoveryRead,
     Object? persistedTurn,
+    bool unsaved = false,
   }) async {
     _completeRunsInFlight += 1;
     try {
@@ -33240,6 +33420,7 @@ class ActiveChat with WidgetsBindingObserver {
             authoritativeTranscriptAuthorityView,
         authoritativeRecoveryRead: authoritativeRecoveryRead,
         persistedTurn: persistedTurn,
+        unsaved: unsaved,
       );
     } finally {
       _completeRunsInFlight -= 1;
@@ -33254,6 +33435,7 @@ class ActiveChat with WidgetsBindingObserver {
     List<Map<String, dynamic>>? authoritativeTranscriptAuthorityView,
     _TerminalTranscriptRead? authoritativeRecoveryRead,
     Object? persistedTurn,
+    bool unsaved = false,
   }) async {
     final invocationEpoch = _turnEpoch;
     final invocationBindEpoch = _desktopBindEpoch;
@@ -33384,7 +33566,7 @@ class ActiveChat with WidgetsBindingObserver {
     _expireInteractivePromptsForRuntime(_desktopRuntimeSessionId);
     // Before the fence: it takes the turn's user identity from the row.
     _bindPersistedTurnReceipt(persistedTurn);
-    _markCurrentTurnAwaitingTranscript();
+    if (!unsaved) _markCurrentTurnAwaitingTranscript();
     if (_messages.isNotEmpty &&
         _messages[0]['role'] == 'assistant' &&
         ((settledFinalOutput != null &&
@@ -33398,7 +33580,19 @@ class ActiveChat with WidgetsBindingObserver {
         '_pipeline': false,
       };
     }
+    if (unsaved) {
+      final replyIndex = _messages.indexWhere(
+        (message) => message['role'] == 'assistant',
+      );
+      if (replyIndex >= 0) {
+        _messages[replyIndex] = {
+          ..._messages[replyIndex],
+          'unsaved': true,
+        };
+      }
+    }
     _settlePipelinePlaceholders();
+    if (unsaved) await _persistUnsavedReplies();
     // El terminal del transporte ya confirma que este turno no debe volver a
     // enviarse. Su outbox se cierra antes de esperar la persistencia tardía del
     // transcript; esa espera solo afecta a la proyección visual.
@@ -33442,18 +33636,23 @@ class ActiveChat with WidgetsBindingObserver {
     // An empty transport terminal is not publishable completion: first wait for
     // the canonical transcript under the same turn/message-load fences. Turns
     // with visible streamed text keep the historical non-blocking behavior.
-    final transcriptReconciled =
-        authoritativeTranscriptApplied ||
-        await _trackTerminalTranscriptRead(
-          _reconcileTerminalTranscript(
-            completingEpoch,
-            completingMessageLoadEpoch,
-            bindEpoch: invocationBindEpoch,
-            sessionEpoch: invocationSessionEpoch,
-            socketGeneration: invocationSocketGeneration,
-            producerChannel: invocationProducerChannel,
-          ),
-        );
+    final bool transcriptReconciled;
+    if (unsaved) {
+      transcriptReconciled = true;
+    } else {
+      transcriptReconciled =
+          authoritativeTranscriptApplied ||
+          await _trackTerminalTranscriptRead(
+            _reconcileTerminalTranscript(
+              completingEpoch,
+              completingMessageLoadEpoch,
+              bindEpoch: invocationBindEpoch,
+              sessionEpoch: invocationSessionEpoch,
+              socketGeneration: invocationSocketGeneration,
+              producerChannel: invocationProducerChannel,
+            ),
+          );
+    }
     if (!invocationStillCurrent() ||
         completingMessageLoadEpoch != _messageLoadEpoch) {
       return;
@@ -33492,7 +33691,7 @@ class ActiveChat with WidgetsBindingObserver {
         return;
       }
     }
-    if (!transcriptReconciled || content.isEmpty) {
+    if (!unsaved && (!transcriptReconciled || content.isEmpty)) {
       // El Gateway puede emitir el terminal antes de que API Server publique la
       // sesión. Si ya tenemos texto por streaming no retrasamos el estado done:
       // reconciliamos en segundo plano y conservamos la proyección local hasta

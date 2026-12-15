@@ -956,6 +956,7 @@
   "chaErrHintSearchToolUnavailable": "Questo fornitore/modello non ha uno strumento di ricerca web attivo e non può consultare notizie in tempo reale. Configura uno strumento di ricerca nelle impostazioni del gateway.",
   "chaErrHintSessionTooLarge": "Questa conversazione non entra più nel contesto del modello e non può essere compattata ulteriormente. Continua in una nuova sessione; questa rimane salvata per consultarla.",
   "chaCopied": "Copiato",
+  "chaReplyNotSavedServer": "Non salvato sul server",
   "chaSelectText": "Seleziona testo",
   "chaBackgroundWorkTitle": "Lavoro in background",
   "chaBackgroundWorkFinished": "Terminato",

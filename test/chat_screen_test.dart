@@ -6781,6 +6781,74 @@ void main() {
   );
 
   testWidgets(
+    'message.complete unsaved shows the localized notice in the reply bubble '
+    'and false/absent shows none',
+    (tester) async {
+      final gateway = _UiRewindGateway();
+      final chat = await pumpChat(
+        tester,
+        desktopGateway: gateway,
+        connection: _remoteConn('conn-unsaved-ui'),
+        messagesLoaded: true,
+        initialStoredSessionId: 'sess-test',
+        acquireDesktopRuntimeBeforeMount: true,
+      );
+      expect(
+        await chat.send(
+          fullText: 'Revisa',
+          model: 'hermes-agent',
+          history: const [],
+        ),
+        isTrue,
+      );
+      gateway.emit('message.complete', const {
+        'text': 'Guardado solo aquí',
+        'unsaved': 'disk',
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Guardado solo aquí'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('assistant-unsaved-server-notice')),
+        findsOneWidget,
+      );
+      expect(find.text('No se guardó en el servidor'), findsOneWidget);
+
+      final normalGateway = _UiRewindGateway();
+      final normalChat = await pumpChat(
+        tester,
+        desktopGateway: normalGateway,
+        connection: _remoteConn('conn-unsaved-false-ui'),
+        messagesLoaded: true,
+        initialStoredSessionId: 'sess-test-2',
+        acquireDesktopRuntimeBeforeMount: true,
+      );
+      expect(
+        await normalChat.send(
+          fullText: 'Normal',
+          model: 'hermes-agent',
+          history: const [],
+        ),
+        isTrue,
+      );
+      normalGateway.emit('message.complete', const {
+        'text': 'Respuesta normal',
+        'unsaved': false,
+      });
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(find.text('Respuesta normal'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('assistant-unsaved-server-notice')),
+        findsNothing,
+      );
+      expect(find.text('No se guardó en el servidor'), findsNothing);
+    },
+  );
+
+  testWidgets(
     'owner idle detach cancels terminal timers and retains release receipt',
     (tester) async {
       final gateway = _UiRewindGateway();

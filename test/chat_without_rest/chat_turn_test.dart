@@ -47,12 +47,31 @@ Future<void> _until(bool Function() done) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  final secureStore = <String, String>{};
   setUp(() {
     SharedPreferences.setMockInitialValues({});
+    secureStore.clear();
+    DashboardClient.resetSharedPasswordSessionsForTesting();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
           const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
-          (_) async => null,
+          (call) async {
+            final args =
+                (call.arguments as Map?)?.cast<String, dynamic>() ?? {};
+            switch (call.method) {
+              case 'read':
+                return secureStore[args['key'] as String];
+              case 'write':
+                secureStore[args['key'] as String] = args['value'] as String;
+                return null;
+              case 'delete':
+                secureStore.remove(args['key'] as String);
+                return null;
+              case 'readAll':
+                return Map<String, String>.from(secureStore);
+            }
+            return null;
+          },
         );
   });
   void scenario(String name, Future<void> Function() body) => test(
@@ -112,6 +131,30 @@ void main() {
     expect(chat.pendingApproval, isNull);
     expect(hermes.restHits, isEmpty, reason: '${hermes.paths}');
   });
+
+  scenario(
+    'HTML without session token plus password login works end to end: '
+    'password -> cookie -> ws-ticket',
+    () async {
+      final hermes = await FakeHermes.start(
+        sessionTokenInHtml: false,
+        cookieLogin: true,
+      );
+      addTearDown(hermes.close);
+      secureStore['dash_user_remote-fixture'] = 'admin';
+      secureStore['dash_pass_remote-fixture'] = 'secret';
+      final chat = _chat(hermes);
+      expect(await _send(chat, 'hola sin token'), isTrue);
+      await _until(() => hermes.rpc('prompt.submit').isNotEmpty);
+      expect(hermes.passwordLogins, 1);
+      expect(hermes.paths, isNot(contains('/')), reason: '${hermes.paths}');
+      expect(
+        hermes.wsTicketCookies.single,
+        contains('hermes_session_at=fixture-cookie'),
+      );
+      expect(hermes.restHits, isEmpty, reason: '${hermes.paths}');
+    },
+  );
 
   scenario('stop and voice barge-in: session.interrupt only', () async {
     for (final voice in [false, true]) {

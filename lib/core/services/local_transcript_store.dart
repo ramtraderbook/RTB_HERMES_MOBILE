@@ -356,6 +356,43 @@ class LocalTranscriptStore {
     return snapshot;
   }
 
+  /// Saves only the locally kept replies the server could not persist
+  /// (`message.complete.unsaved`), together with their prompts, in the existing
+  /// local transcript store.
+  static Future<LocalTranscriptSnapshot> saveUnsavedReplies(
+    String connId,
+    String sessionId,
+    List<Map<String, dynamic>> newestFirst,
+    {String? profile, LocalConversationLifecycle? lifecycle}
+  ) => saveFromNewestFirst(
+    connId,
+    sessionId,
+    newestFirst,
+    profile: profile,
+    lifecycle: lifecycle,
+  );
+
+  /// Newest-first rows of the locally kept unsaved replies, from the existing
+  /// local transcript store. Empty when the stored transcript has none.
+  static Future<List<Map<String, dynamic>>> loadUnsavedReplies(
+    String connId,
+    String sessionId, {
+    String? profile,
+  }) async {
+    final snapshot = await loadSnapshot(
+      connId,
+      sessionId,
+      profile: profile,
+    );
+    if (!snapshot.messages.any(
+      (message) =>
+          message['role'] == 'assistant' && message['unsaved'] == true,
+    )) {
+      return const <Map<String, dynamic>>[];
+    }
+    return snapshot.messages.reversed.toList(growable: false);
+  }
+
   /// Commits evidence and its receipt under the exact transcript scope. The
   /// envelope contains only already-sanitized public rows and typed facts.
   static Future<LocalTranscriptSnapshot> savePrivacyCheckpoint(
@@ -578,6 +615,12 @@ class LocalTranscriptStore {
       'content': content,
       if (reasoning.isNotEmpty) 'reasoning': reasoning,
     };
+    final unsaved = message['unsaved'];
+    if (role == 'assistant' &&
+        (unsaved == true ||
+            (unsaved is String && unsaved.trim().isNotEmpty))) {
+      sanitized['unsaved'] = true;
+    }
     final displayKind = role == 'user' ? effectiveUserDisplayKind(message) : '';
     if (cacheableDisplayKinds.contains(displayKind)) {
       sanitized['display_kind'] = displayKind;

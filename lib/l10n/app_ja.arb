@@ -956,6 +956,7 @@
   "chaErrHintSearchToolUnavailable": "このプロバイダーやモデルには有効なウェブ検索ツールがなく、リアルタイムのニュースを取得できません。ゲートウェイの設定で検索ツールを設定してください。",
   "chaErrHintSessionTooLarge": "この会話はモデルのコンテキストに収まらず、これ以上圧縮できません。新しいセッションで続けてください。この会話は参照用に保存されます。",
   "chaCopied": "コピー済み",
+  "chaReplyNotSavedServer": "サーバーに保存されていません",
   "chaSelectText": "テキストを選択",
   "chaBackgroundWorkTitle": "バックグラウンド作業",
   "chaBackgroundWorkFinished": "完了",

@@ -7,12 +7,22 @@ import 'package:flutter_test/flutter_test.dart';
 /// every HTTP path and JSON-RPC method. Any other path is a REST call the
 /// chat must not make: recorded in [restHits], answered 503.
 final class FakeHermes {
-  FakeHermes._(this.server, this.rootStatus, this.dropOnResume);
+  FakeHermes._(
+    this.server,
+    this.rootStatus,
+    this.dropOnResume,
+    this.sessionTokenInHtml,
+    this.cookieLogin,
+  );
 
   final HttpServer server;
   final int? rootStatus;
   final bool dropOnResume;
+  final bool sessionTokenInHtml;
+  final bool cookieLogin;
   final paths = <String>[];
+  final wsTicketCookies = <String?>[];
+  int passwordLogins = 0;
   final frames = <Map<String, dynamic>>[];
   final sockets = <WebSocket>[];
   final results = <String, Map<String, dynamic>>{};
@@ -21,19 +31,29 @@ final class FakeHermes {
   final lostOnce = <String>{}; // reply swallowed once
 
   int get port => server.port;
-  Iterable<String> get restHits =>
-      paths.where((p) => !{'/', '/api/auth/ws-ticket', '/api/ws'}.contains(p));
+  Iterable<String> get restHits => paths.where(
+    (p) => !{
+      '/',
+      '/auth/password-login',
+      '/api/auth/ws-ticket',
+      '/api/ws',
+    }.contains(p),
+  );
   Iterable<Map<String, dynamic>> rpc(String method) =>
       frames.where((f) => f['method'] == method);
 
   static Future<FakeHermes> start({
     int? rootStatus,
     bool dropOnResume = false,
+    bool sessionTokenInHtml = true,
+    bool cookieLogin = false,
   }) async {
     final hermes = FakeHermes._(
       await HttpServer.bind(InternetAddress.loopbackIPv4, 0),
       rootStatus,
       dropOnResume,
+      sessionTokenInHtml,
+      cookieLogin,
     );
     hermes.server.listen(hermes._serve);
     return hermes;
@@ -47,11 +67,40 @@ final class FakeHermes {
       return _socket(await WebSocketTransformer.upgrade(request));
     }
     if (path == '/') {
-      rootStatus != null
-          ? res.statusCode = rootStatus!
-          : res.write('window.__HERMES_SESSION_TOKEN__="fixture-token";');
+      if (rootStatus != null) {
+        res.statusCode = rootStatus!;
+      } else if (sessionTokenInHtml) {
+        res.write('window.__HERMES_SESSION_TOKEN__="fixture-token";');
+      } else {
+        // Hermes 1.0.4 Dashboard/Webapp index: no session token in HTML.
+        res.write(
+          '<html><head><script>'
+          'window.__HERMES_BASE_PATH__="";'
+          'window.__HERMES_AUTH_REQUIRED__=false;'
+          '</script></head><body></body></html>',
+        );
+      }
+    } else if (path == '/auth/password-login') {
+      if (!cookieLogin) {
+        res.statusCode = 503;
+      } else {
+        passwordLogins++;
+        res.headers.add(
+          'set-cookie',
+          'hermes_session_at=fixture-cookie; Path=/; HttpOnly',
+        );
+        res.write(jsonEncode({'ok': true}));
+      }
     } else if (path == '/api/auth/ws-ticket') {
-      res.write(jsonEncode({'ticket': 'fixture-ticket'}));
+      final cookie = request.headers.value('cookie');
+      wsTicketCookies.add(cookie);
+      if (cookieLogin &&
+          !(cookie?.contains('hermes_session_at=fixture-cookie') ?? false)) {
+        res.statusCode = 401;
+        res.write(jsonEncode({'detail': 'Unauthorized'}));
+      } else {
+        res.write(jsonEncode({'ticket': 'fixture-ticket'}));
+      }
     } else {
       res.statusCode = 503;
     }

@@ -28108,6 +28108,30 @@ class _AssistantMessage extends StatelessWidget {
                 )
               else
                 ..._stackImageRuns(answerWidgets()),
+              if (metadata['unsaved'] == true)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Row(
+                    key: const ValueKey('assistant-unsaved-server-notice'),
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        HIcons.info_outline_rounded,
+                        size: 13,
+                        color: Theme.of(context).hermes.textSecondary,
+                      ),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          Strings.of(context).chaReplyNotSavedServer,
+                          style: HermesType.support.copyWith(
+                            color: Theme.of(context).hermes.textSecondary,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               // Optional cursor under the live answer; a sibling of the
               // text, so it never holds the text back.
               if (isStreaming) const HermesStreamingCursor(),
