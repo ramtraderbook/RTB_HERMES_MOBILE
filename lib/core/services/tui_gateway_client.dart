@@ -1637,6 +1637,22 @@ abstract class HermesDesktopDurableRewindGateway {
   });
 }
 
+enum MediaAttachFailure { empty, unsupported, writeFailed, notSupportedByServer }
+
+class MediaAttachException implements Exception {
+  final MediaAttachFailure failure;
+  const MediaAttachException(this.failure);
+}
+
+class MediaAttachmentResult {
+  final bool attached;
+  final String? kind;
+  final String? path;
+  final String? name;
+  final String? mime;
+  const MediaAttachmentResult({required this.attached, this.kind, this.path, this.name, this.mime});
+}
+
 class DesktopAttachmentResult {
   final String? path;
   final String? refText;
@@ -11097,6 +11113,41 @@ class TuiGatewayClient
     final ack = DesktopRewindAck.fromJson(result);
     _markWatchdogRuntimeBusy(runtimeSessionId);
     return ack;
+  }
+
+  Future<MediaAttachmentResult> attachMediaBytes({
+    required String sessionId,
+    required String filename,
+    required List<int> bytes,
+  }) async {
+    try {
+      final result = await _attachCanonicalWithResubscribe(
+        'media.attach_bytes', sessionId,
+        (profile) => {
+          'session_id': sessionId,
+          'filename': filename,
+          'content_base64': base64Encode(bytes),
+          if (profile.isNotEmpty) 'profile': profile,
+        },
+      );
+      return MediaAttachmentResult(
+        attached: result['attached'] == true,
+        kind: result['kind'] as String?,
+        path: result['path'] as String?,
+        name: result['name'] as String?,
+        mime: result['mime'] as String?,
+      );
+    } on TuiGatewayRpcError catch (error) {
+      final failure = switch (error.code) {
+        4015 => MediaAttachFailure.empty,
+        4016 => MediaAttachFailure.unsupported,
+        5027 => MediaAttachFailure.writeFailed,
+        -32601 => MediaAttachFailure.notSupportedByServer,
+        _ => null,
+      };
+      if (failure == null || error.method != 'media.attach_bytes') rethrow;
+      throw MediaAttachException(failure);
+    }
   }
 
   @override

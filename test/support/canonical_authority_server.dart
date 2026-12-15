@@ -90,6 +90,7 @@ class CanonicalAuthorityServer {
   /// `detail=resume required`), dropping the subscription to model a lost
   /// one (relay reconnect / server-side detach).
   int attachResumeRequiredRefusals = 0;
+  int? mediaErrorCode;
 
   /// Delays the HTTP transcript read (`/sessions/<id>/messages`).
   Completer<void>? messagesGate;
@@ -605,6 +606,20 @@ class CanonicalAuthorityServer {
         });
       case 'session.create':
         return _create(id, params);
+      case 'media.attach_bytes':
+        if (!exact({'session_id', 'filename', 'content_base64'}) ||
+            params.values.any((v) => v is! String)) {
+          return _error(id, 4001, 'invalid_params');
+        }
+        if (attachResumeRequiredRefusals > 0) {
+          attachResumeRequiredRefusals -= 1;
+          subscribed = false;
+          return _subscriptionRequired(id);
+        }
+        if (!subscribed || params['session_id'] != 's') return _subscriptionRequired(id);
+        if (mediaErrorCode != null) return _error(id, mediaErrorCode!, 'media_error');
+        final name = params['filename'];
+        return ok({'attached': true, 'kind': 'audio', 'path': '/media/$name', 'name': name, 'mime': 'audio/mpeg'});
       case 'image.attach_bytes':
         // `session_images.attach_bytes`: strings only, a subscribed session.
         if (!params.keys.every(

@@ -38,6 +38,26 @@ void main() {
     localPath: file.path,
   );
 
+  test('media files accept up to 64 MiB and reject larger files', () async {
+    for (final name in ['recording.mp3', 'clip.mp4']) {
+      final file = await sparseFile(name, 64 * 1024 * 1024);
+      final draft = documentDraft(file);
+      expect(await AttachmentUploader.validateBatch([draft]), isTrue, reason: name);
+      final larger = await sparseFile(name, 64 * 1024 * 1024 + 1);
+      expect(await AttachmentUploader.validateBatch([documentDraft(larger)]), isFalse, reason: name);
+    }
+  });
+
+  test('media must be alone above the batch cap; documents keep their caps', () async {
+    final media = documentDraft(await sparseFile('clip.mp4', 24 * 1024 * 1024));
+    final small = documentDraft(await sparseFile('other.pdf', 1));
+    expect(await AttachmentUploader.validateBatch([media, small]), isFalse);
+    expect(await AttachmentUploader.validateBatch([documentDraft(await sparseFile('large.pdf', 8 * 1024 * 1024 + 1))]), isFalse);
+    final doc = documentDraft(await sparseFile('max.pdf', 8 * 1024 * 1024));
+    expect(await AttachmentUploader.validateBatch([doc, doc, doc]), isTrue);
+    expect(await AttachmentUploader.validateBatch([doc, doc, doc, small]), isFalse);
+  });
+
   test('validateBatch acepta una imagen con firma PNG real', () async {
     final file = File('${temp.path}/image.png');
     await file.writeAsBytes([

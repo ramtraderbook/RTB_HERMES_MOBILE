@@ -179,10 +179,25 @@ class AttachmentUploader {
   /// same in the 2026-11-09 server); Desktop sends it there unshrunk.
   static const int maxImageBytes = 25 * 1024 * 1024;
 
+  static const int maxMediaBytes = 64 * 1024 * 1024;
+  static const Set<String> _mediaExtensions = {
+    'mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'weba',
+    'aiff', 'aif', 'amr', 'mp4', 'm4v', 'mov', 'mkv', 'avi', 'mpeg',
+    'mpg', '3gp', 'wmv', 'flv', 'webm',
+  };
+
+  static bool isMedia(AttachmentDraft attachment) {
+    final name = attachment.name;
+    return name.contains('.') &&
+        _mediaExtensions.contains(name.split('.').last.toLowerCase());
+  }
+
   /// Largest [attachment] that may be sent: text is embedded, an image goes
   /// to `image.attach_bytes`, any other file to `file.attach`.
   static int itemLimitFor(AttachmentDraft attachment) =>
-      isTextEmbeddable(attachment)
+      isMedia(attachment) && !attachment.isImage
+      ? maxMediaBytes
+      : isTextEmbeddable(attachment)
       ? maxTextBytes
       : attachment.isImage
       ? maxImageBytes
@@ -355,7 +370,10 @@ class AttachmentUploader {
       final limit = itemLimitFor(attachment);
       if (length <= 0 || length > limit) return false;
       total += length;
-      if (total > maxBatchBytes) return false;
+      if (total > maxBatchBytes &&
+          !(attachments.length == 1 && isMedia(attachment) && !attachment.isImage)) {
+        return false;
+      }
       if (attachment.isImage && !await _hasSupportedImageMagic(file)) {
         return false;
       }
