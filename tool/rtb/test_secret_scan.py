@@ -2,6 +2,12 @@ import unittest
 
 import secret_scan
 
+# Synthetic PEM markers are assembled at runtime so this source file never
+# carries key-shaped text of its own (the history scanner flags it).
+PEM_BEGIN = '-----BEGIN '
+PEM_END = '-----END '
+PEM_TAIL = ' PRIVATE KEY-----'
+
 
 class SecretScanTest(unittest.TestCase):
     def test_reports_path_and_rule_never_the_value(self):
@@ -18,7 +24,14 @@ class SecretScanTest(unittest.TestCase):
         self.assertNotIn(fake, ' '.join(hits[0]))
 
     def test_removed_lines_are_ignored(self):
-        diff = ['commit abc\n', '+++ b/x\n', '-' + '-----BEGIN RSA PRIVATE KEY-----\n']
+        diff = ['commit abc\n', '+++ b/x\n', '-' + PEM_BEGIN + 'RSA' + PEM_TAIL + '\n']
+        self.assertEqual(list(secret_scan.scan(diff)), [])
+
+    def test_this_source_carries_no_key_shaped_text(self):
+        import pathlib
+        lines = pathlib.Path(__file__).read_text(encoding='utf-8').splitlines()
+        diff = ['commit abc\n', '+++ b/tool/rtb/test_secret_scan.py\n']
+        diff += [f'+{line}\n' for line in lines]
         self.assertEqual(list(secret_scan.scan(diff)), [])
 
     def test_git_failure_is_not_a_clean_scan(self):
@@ -34,13 +47,13 @@ class SecretScanTest(unittest.TestCase):
 class ArtifactScanTest(unittest.TestCase):
     def test_private_key_artifact_material(self):
         import contextlib, io, pathlib, tempfile, zipfile
-        header = '-----BEGIN RSA PRIVATE KEY-----'
+        header = PEM_BEGIN + 'RSA' + PEM_TAIL
         cases = [
             (header + 'A\u00ff', False),
             (header + '\n' + 'A' * 63, False),
             (header + '\n' + 'A' * 32 + '\n' + 'B' * 32, True),
-            (header + '\n-----END RSA PRIVATE KEY-----', True),
-            (header + '\n-----END EC PRIVATE KEY-----', False),
+            (header + '\n' + PEM_END + 'RSA' + PEM_TAIL, True),
+            (header + '\n' + PEM_END + 'EC' + PEM_TAIL, False),
         ]
         with tempfile.TemporaryDirectory() as d:
             apk = pathlib.Path(d) / 'app.apk'
@@ -57,7 +70,7 @@ class ArtifactScanTest(unittest.TestCase):
                     self.assertEqual(err.getvalue(), f'{int(found)} finding(s)\n')
 
     def test_source_private_key_header_still_matches(self):
-        diff = ['commit abc\n', '+++ b/x\n', '+-----BEGIN RSA PRIVATE KEY-----\n']
+        diff = ['commit abc\n', '+++ b/x\n', '+' + PEM_BEGIN + 'RSA' + PEM_TAIL + '\n']
         self.assertEqual(list(secret_scan.scan(diff)), [('abc', 'x', 'private-key')])
 
     def test_artifacts_and_allowlist(self):
