@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -147,14 +148,60 @@ void main() {
     final manager = await ConnectionManager.create(await SharedPreferences.getInstance());
     addTearDown(manager.dispose);
     await manager.setDashboardSecrets('a', sessionToken: 'saved-token');
-    final secrets = await manager.getDashboardSecrets('a');
     final uri = Uri.parse('http://127.0.0.1:${server.port}');
     final conn = SavedConnection(id: 'a', label: 'A', host: '127.0.0.1', port: server.port, apiKey: 'key', dashboardAuthMode: AuthMode.sessionToken);
-    expect(await verifyWebappAuthenticated(uri, conn, secrets), isFalse);
+    await manager.upsertConnection(conn);
+    expect(await verifyWebappAuthenticated(uri, conn), isFalse);
     authorized = true;
-    expect(await verifyWebappAuthenticated(uri, conn, secrets), isTrue);
+    expect(await verifyWebappAuthenticated(uri, conn), isTrue);
     expect(requests, greaterThanOrEqualTo(2));
   }, createHttpClient: _RealHttp().createHttpClient));
+
+  for (final mode in [AuthMode.cookieSession, AuthMode.basicAuth]) {
+    test('$mode migration authenticates saved password against candidate', () => HttpOverrides.runZoned(() async {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      var logins = 0;
+      var statuses = 0;
+      server.listen((request) async {
+        if (request.uri.path == '/auth/password-login') {
+          logins++;
+          final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
+          if (body['username'] == 'user' && body['password'] == 'correct') {
+            request.response.cookies.add(Cookie('hermes_session_at', 'valid'));
+            request.response.write('{}');
+          } else {
+            request.response.statusCode = 401;
+          }
+        } else if (request.uri.path == '/api/status') {
+          statuses++;
+          request.response.statusCode = request.cookies.any((cookie) => cookie.name == 'hermes_session_at' && cookie.value == 'valid') ? 200 : 401;
+          request.response.write('{}');
+        } else {
+          request.response.statusCode = 404;
+        }
+        await request.response.close();
+      });
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      final manager = await ConnectionManager.create(await SharedPreferences.getInstance());
+      addTearDown(manager.dispose);
+      final localCandidate = Uri.parse('http://127.0.0.1:${server.port}');
+      for (final password in ['wrong', 'correct']) {
+        final id = '${mode.name}-$password';
+        await manager.upsertConnection(SavedConnection(id: id, label: id, host: 'example.ts.net', port: 443, apiKey: 'key', dashboardUrl: dashboard.toString(), dashboardAuthMode: mode));
+        await manager.setDashboardSecrets(id, username: 'user', password: password);
+        await manager.setActiveConnection(id);
+        final service = productionWebappLinkMigration(manager,
+          probe: (_) async => true,
+          verifyAuthenticated: (_, conn) async => verifyWebappAuthenticated(localCandidate, conn));
+        expect(await service.accept(id, dashboard), password == 'correct');
+        expect(manager.getConnections().firstWhere((conn) => conn.id == id).dashboardUrl, password == 'correct' ? candidate.toString() : dashboard.toString());
+      }
+      expect(logins, 2);
+      expect(statuses, 1);
+    }, createHttpClient: _RealHttp().createHttpClient));
+  }
 
   test('existing persistence updates dashboard URL in place preserving credentials', () async {
     SharedPreferences.setMockInitialValues({});

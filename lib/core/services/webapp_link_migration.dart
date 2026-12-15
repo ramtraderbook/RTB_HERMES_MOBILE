@@ -43,8 +43,7 @@ WebappLinkMigration productionWebappLinkMigration(
       return false;
     }
     if (verifyAuthenticated != null) return verifyAuthenticated(uri, conn);
-    final secrets = await manager.getDashboardSecrets(id);
-    return verifyWebappAuthenticated(uri, conn, secrets);
+    return verifyWebappAuthenticated(uri, conn);
   },
   updateUrl: (id, uri) async {
     final conn = manager.resolveActiveConnection();
@@ -61,11 +60,9 @@ WebappLinkMigration productionWebappLinkMigration(
 Future<bool> verifyWebappAuthenticated(
   Uri candidate,
   SavedConnection connection,
-  DashboardSecrets secrets,
 ) async {
-  final client = DashboardClient.forConnection(
+  final client = DashboardClient.lazy(
     connection.copyWith(dashboardUrl: candidate.toString()),
-    secrets: secrets,
   );
   try {
     await client.apiGetWithin('status', timeout: const Duration(seconds: 10));
