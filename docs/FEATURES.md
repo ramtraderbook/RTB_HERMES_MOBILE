@@ -16,6 +16,10 @@ something wants you.
   failed states.
 - The composer context meter shows usage with a label and percentage.
 
+## Audio and video attachments
+
+Pick an audio or video file in the composer for a compatible Hermes server to process. A single clip can be up to 64 MiB; mixed batches retain the 24 MiB limit. Older servers report that audio and video are unavailable without sending the prompt.
+
 ## Voice
 
 ![A voice conversation inside the chat](screenshots/1.2.15/voice.png)

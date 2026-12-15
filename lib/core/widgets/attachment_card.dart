@@ -93,11 +93,11 @@ AttachmentKind attachmentKindFor(String name, String mimeType) {
     return AttachmentKind.archive;
   }
   if (m.startsWith('audio/') ||
-      const {'mp3', 'wav', 'ogg', 'm4a'}.contains(ext)) {
+      const {'mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'weba', 'aiff', 'aif', 'amr'}.contains(ext)) {
     return AttachmentKind.audio;
   }
   if (m.startsWith('video/') ||
-      const {'mp4', 'm4v', 'mov', 'webm', 'mkv', '3gp', 'avi'}.contains(ext)) {
+      const {'mp4', 'm4v', 'mov', 'webm', 'mkv', '3gp', 'avi', 'mpeg', 'mpg', 'wmv', 'flv'}.contains(ext)) {
     return AttachmentKind.video;
   }
   return AttachmentKind.other;

@@ -2671,6 +2671,65 @@ void main() {
   });
 
   group('gateway attachments under the session authority', () {
+    for (final name in ['recording.mp3', 'clip.mp4']) {
+      test('media $name is queued once before prompt', () => withServer(true, (server) async {
+        final temp = await Directory.systemTemp.createTemp('hermes-media-');
+        addTearDown(() => removeTestDir(temp));
+        final file = File('${temp.path}/$name');
+        await file.writeAsBytes([1, 2, 3]);
+        final rig = await _rig(server, withOutbox: true);
+        addTearDown(rig.dispose);
+        final now = DateTime.now().millisecondsSinceEpoch;
+        final prepared = PreparedTurn(connectionId: 'c', sessionId: 's', clientTurnId: 'media-happy',
+          createdAtMs: now, updatedAtMs: now, text: 'media prompt', fullText: 'media prompt', desktopText: 'media prompt',
+          attachments: [AttachmentDraft(localId: 'media', type: AttachmentType.document,
+            name: name, mimeType: 'application/octet-stream', sizeBytes: 3, localPath: file.path)],
+          model: 'm', profile: 'default', state: PreparedTurnState.prepared);
+        await rig.outbox!.save(prepared);
+        final delivery = ActiveTurnDelivery(prepared: prepared, store: rig.outbox!);
+        final accepted = await rig.chat.send(
+          fullText: 'media prompt', model: 'm', history: const [], profile: 'default', delivery: delivery,
+        );
+        expect(delivery.current.activeAttachments.single.remoteRef, '/media/$name');
+        expect(accepted, isTrue);
+        expect(server.framesOf('session.resume'), hasLength(1));
+        expect(server.framesOf('media.attach_bytes'), hasLength(1));
+        expect(server.framesOf('file.attach'), isEmpty);
+        expect(server.framesOf('prompt.submit'), hasLength(1));
+        final methods = server.frames.map((frame) => frame['method']).toList();
+        expect(methods.indexOf('session.resume'), lessThan(methods.indexOf('media.attach_bytes')));
+        expect(methods.indexOf('media.attach_bytes'), lessThan(methods.indexOf('prompt.submit')));
+      }));
+    }
+    test('unsupported media is refused without submitting', () => withServer(true, (server) async {
+      final temp = await Directory.systemTemp.createTemp('hermes-media-refused-');
+      addTearDown(() => removeTestDir(temp));
+      final file = File('${temp.path}/recording.mp3');
+      await file.writeAsBytes([1, 2, 3]);
+      final rig = await _rig(server, withOutbox: true);
+      addTearDown(rig.dispose);
+      server.mediaErrorCode = -32601;
+      final attachment = AttachmentDraft(localId: 'media', type: AttachmentType.document,
+        name: 'recording.mp3', mimeType: 'audio/mpeg', sizeBytes: 3, localPath: file.path);
+      final now = DateTime.now().millisecondsSinceEpoch;
+      final prepared = PreparedTurn(connectionId: 'c', sessionId: 's', clientTurnId: 'media-refused',
+        createdAtMs: now, updatedAtMs: now, text: 'keep draft', fullText: 'keep draft', desktopText: 'keep draft',
+        attachments: [attachment], model: 'm', profile: 'default', state: PreparedTurnState.prepared);
+      await rig.outbox!.save(prepared);
+      final delivery = ActiveTurnDelivery(prepared: prepared, store: rig.outbox!);
+      final accepted = await rig.chat.send(fullText: 'keep draft', model: 'm', history: const [], profile: 'default', delivery: delivery);
+      expect(accepted, isFalse);
+      expect(server.framesOf('media.attach_bytes'), hasLength(1));
+      expect(server.framesOf('prompt.submit'), isEmpty);
+      expect(await file.exists(), isTrue);
+      expect(delivery.current.text, 'keep draft');
+      expect(delivery.current.activeAttachments.single.localId, 'media');
+      expect(rig.chat.messages.toString(), contains('Este servidor no acepta audio ni video'));
+      expect(await rig.chat.send(fullText: 'retry', model: 'm', history: const [],
+          nativeAttachments: [attachment]), isFalse);
+      expect(server.framesOf('media.attach_bytes'), hasLength(1));
+      expect(server.framesOf('prompt.submit'), isEmpty);
+    }));
     for (final kind in ['image', 'pasted_text']) {
       test(
         'resume-required refusal on $kind resumes and retries the attach once, prompt sent once',

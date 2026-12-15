@@ -19,6 +19,10 @@ of Hermes itself and to nothing else; the Mobile Bridge was retired in 1.2.15
 
 ---
 
+## Audio and video attachments
+
+Hermes 1.0.4 accepts supported audio and video through `media.attach_bytes` on a resumed session. The method queues media for the next prompt; its returned path is not a generic file reference. A missing method is reported as unsupported and never downgraded to `file.attach`. A single media file may be at most 64 MiB; otherwise the 24 MiB batch limit applies.
+
 ## 1. Ports and endpoints
 
 | What | Default | Where in the code |

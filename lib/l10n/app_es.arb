@@ -1,5 +1,9 @@
 {
   "@@locale": "es",
+  "chaMediaServerUnsupported": "Este servidor no acepta audio ni video",
+  "chaMediaEmpty": "El archivo multimedia está vacío",
+  "chaMediaUnsupported": "Este tipo de audio o video no es compatible",
+  "chaMediaWriteFailed": "No se pudo guardar el audio o video en el servidor",
   "rtbIndigoTagline": "índigo · azul marino",
   "rtbIndigoLightTagline": "índigo · marfil",
   "systemColorSetting": "Usar colores del sistema (Material You)",

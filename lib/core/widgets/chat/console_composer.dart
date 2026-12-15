@@ -1317,6 +1317,8 @@ class ConsoleAttachmentChips extends StatelessWidget {
     final name = isPastedContentName(attachment.name)
         ? strings.t1215PastedContent
         : attachment.name;
+    final kind = attachmentKindFor(attachment.name, attachment.mimeType);
+    final media = kind == AttachmentKind.audio || kind == AttachmentKind.video;
     return SizedBox(
       key: ValueKey('composer-attachment-chip-${attachment.localId}'),
       height: target,
@@ -1324,7 +1326,7 @@ class ConsoleAttachmentChips extends StatelessWidget {
         alignment: AlignmentDirectional.centerStart,
         children: [
           Semantics(
-            label: name,
+            label: media ? '$name ${attachment.formattedSize}' : name,
             child: Container(
               height: height,
               padding: EdgeInsetsDirectional.only(
@@ -1351,7 +1353,11 @@ class ConsoleAttachmentChips extends StatelessWidget {
                           : ColoredBox(
                               color: colors.background,
                               child: Icon(
-                                HIcons.insert_drive_file_outlined,
+                                switch (kind) {
+                                  AttachmentKind.audio => HIcons.audiotrack_outlined,
+                                  AttachmentKind.video => HIcons.movie_outlined,
+                                  _ => HIcons.insert_drive_file_outlined,
+                                },
                                 size: 16,
                                 color: colors.textSecondary,
                               ),
@@ -1362,14 +1368,16 @@ class ConsoleAttachmentChips extends StatelessWidget {
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 72),
                     child: ExcludeSemantics(
-                      child: Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colors.textPrimary,
-                        ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name, maxLines: 1, overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12, color: colors.textPrimary)),
+                          if (media)
+                            Text(attachment.formattedSize, maxLines: 1,
+                              style: TextStyle(fontSize: 10, color: colors.textSecondary)),
+                        ],
                       ),
                     ),
                   ),

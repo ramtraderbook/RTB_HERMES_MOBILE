@@ -70,6 +70,15 @@ class _FakeAudioPlayback implements GeneratedAudioPlayback {
 }
 
 void main() {
+  test('all supported media extensions have media kinds', () {
+    for (final ext in ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'oga', 'opus', 'flac', 'weba', 'aiff', 'aif', 'amr']) {
+      expect(attachmentKindFor('clip.$ext', ''), AttachmentKind.audio, reason: ext);
+    }
+    for (final ext in ['mp4', 'm4v', 'mov', 'mkv', 'avi', 'mpeg', 'mpg', '3gp', 'wmv', 'flv', 'webm']) {
+      expect(attachmentKindFor('clip.$ext', ''), AttachmentKind.video, reason: ext);
+    }
+  });
+
   Widget host(Widget child, {Locale locale = const Locale('es')}) =>
       MaterialApp(
         locale: locale,

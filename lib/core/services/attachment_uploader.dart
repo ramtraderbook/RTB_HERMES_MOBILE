@@ -20,10 +20,13 @@ PendingAttachmentLimitViolation? pendingAttachmentLimitViolation({
   required int sizeBytes,
   required int itemLimit,
   required int currentBatchBytes,
+  bool singleMedia = false,
 }) {
   if (sizeBytes <= 0) return PendingAttachmentLimitViolation.invalid;
   if (sizeBytes > itemLimit) return PendingAttachmentLimitViolation.item;
-  if (currentBatchBytes + sizeBytes > AttachmentUploader.maxBatchBytes) {
+  if (currentBatchBytes + sizeBytes > AttachmentUploader.maxBatchBytes &&
+      !(singleMedia && currentBatchBytes == 0 &&
+          sizeBytes <= AttachmentUploader.maxMediaBytes)) {
     return PendingAttachmentLimitViolation.batch;
   }
   return null;

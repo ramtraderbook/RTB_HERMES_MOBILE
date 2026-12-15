@@ -18045,15 +18045,12 @@ class _ChatScreenState extends State<ChatScreen>
         );
         // A-011 (spec 028): validar al seleccionar según el destino real
         // (256 KB si se incrusta como texto, 8 MB si se sube al agente).
-        final limit = AttachmentUploader.isTextEmbeddable(selected)
-            ? AttachmentUploader.maxTextBytes
-            : selected.isImage
-            ? AttachmentUploader.maxImageBytes
-            : AttachmentUploader.maxBytes;
+        final limit = AttachmentUploader.itemLimitFor(selected);
         switch (pendingAttachmentLimitViolation(
           sizeBytes: sizeBytes,
           itemLimit: limit,
           currentBatchBytes: batchBytes,
+          singleMedia: !selected.isImage && AttachmentUploader.isMedia(selected),
         )) {
           case PendingAttachmentLimitViolation.invalid:
             rejectedForPersistence = true;

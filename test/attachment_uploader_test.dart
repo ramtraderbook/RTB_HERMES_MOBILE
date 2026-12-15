@@ -38,6 +38,28 @@ void main() {
     localPath: file.path,
   );
 
+  test('picker permits only a single media item above the batch cap', () {
+    final validate = pendingAttachmentLimitViolation as dynamic;
+    expect(Function.apply(validate, [], {
+      #sizeBytes: AttachmentUploader.maxMediaBytes,
+      #itemLimit: AttachmentUploader.maxMediaBytes,
+      #currentBatchBytes: 0,
+      #singleMedia: true,
+    }), isNull);
+    expect(Function.apply(validate, [], {
+      #sizeBytes: AttachmentUploader.maxMediaBytes + 1,
+      #itemLimit: AttachmentUploader.maxMediaBytes,
+      #currentBatchBytes: 0,
+      #singleMedia: true,
+    }), PendingAttachmentLimitViolation.item);
+    expect(Function.apply(validate, [], {
+      #sizeBytes: AttachmentUploader.maxBatchBytes,
+      #itemLimit: AttachmentUploader.maxMediaBytes,
+      #currentBatchBytes: 1,
+      #singleMedia: false,
+    }), PendingAttachmentLimitViolation.batch);
+  });
+
   test('media files accept up to 64 MiB and reject larger files', () async {
     for (final name in ['recording.mp3', 'clip.mp4']) {
       final file = await sparseFile(name, 64 * 1024 * 1024);

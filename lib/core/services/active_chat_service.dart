@@ -132,6 +132,7 @@ import 'live_turn_probe.dart';
 import 'session_turn_registry.dart';
 import 'session_authority.dart' show SessionAuthorityCapability;
 import 'tui_gateway_client.dart';
+import 'attachment_uploader.dart';
 import 'turn_keepalive_hold.dart';
 import 'turn_outbox_store.dart';
 import 'stream_segments.dart';
@@ -509,6 +510,14 @@ String activeChatPromptFailureUiMessage(
   String languageCode = 'en',
 }) {
   final strings = lookupStrings(Locale(resolveNotificationLang(languageCode)));
+  if (error is MediaAttachException) {
+    return switch (error.failure) {
+      MediaAttachFailure.notSupportedByServer => strings.chaMediaServerUnsupported,
+      MediaAttachFailure.empty => strings.chaMediaEmpty,
+      MediaAttachFailure.unsupported => strings.chaMediaUnsupported,
+      MediaAttachFailure.writeFailed => strings.chaMediaWriteFailed,
+    };
+  }
   // 4009 "session busy": the server is still busy with this conversation
   // (typically a /compress started before a restart, which never locks the
   // composer here). Like Hermes Desktop, an inline error; the text stays.
@@ -564,6 +573,10 @@ String activeChatStoredErrorUiMessage(String error, {String languageCode = 'en'}
     "No se pudo recuperar el turno. Inténtalo de nuevo." => strings.i18n131ChatRecoveryFailed,
     'Hermes terminó este turno sin respuesta.' => strings.i18n140ChatEndedWithoutReply,
     'No se pudo conservar el turno antes de enviarlo.' => strings.i18n131P6TurnNotSaved,
+    'Este servidor no acepta audio ni video' => strings.chaMediaServerUnsupported,
+    'El archivo multimedia está vacío' => strings.chaMediaEmpty,
+    'Este tipo de audio o video no es compatible' => strings.chaMediaUnsupported,
+    'No se pudo guardar el audio o video en el servidor' => strings.chaMediaWriteFailed,
     'No se pudo leer un adjunto local.' => strings.i18n131P6AttachmentUnreadable,
     'No se pudo conservar el estado de un adjunto.' => strings.i18n131P6AttachmentNotSaved,
     'El lote de adjuntos cambió durante la subida.' => strings.i18n131P6AttachmentsChanged,
@@ -5092,6 +5105,8 @@ class _TurnRecoveryConfirmations {
 
 /// Shared by chat owners and the pooled-socket lifecycle policy.
 const chatTransportBackgroundGrace = Duration(seconds: 30);
+
+final Expando<bool> _mediaUnsupportedGateways = Expando<bool>();
 
 class ActiveChat with WidgetsBindingObserver {
   /// The agent browser bridge every chat uses: where its `preview.open` /
@@ -22721,7 +22736,27 @@ class ActiveChat with WidgetsBindingObserver {
             final bytes = await File(attachment.localPath).readAsBytes();
             final encoded = base64Encode(bytes);
             late final String remoteRef;
-            if (attachment.isImage) {
+            if (!attachment.isImage && AttachmentUploader.isMedia(attachment)) {
+              if (gateway is! TuiGatewayClient) {
+                throw const MediaAttachException(MediaAttachFailure.notSupportedByServer);
+              }
+              if (_mediaUnsupportedGateways[gateway] == true) {
+                throw const MediaAttachException(MediaAttachFailure.notSupportedByServer);
+              }
+              try {
+                final result = await gateway.attachMediaBytes(
+                  sessionId: attachmentRuntimeId,
+                  filename: attachment.name,
+                  bytes: bytes,
+                );
+                remoteRef = result.attached ? result.path ?? '' : '';
+              } on MediaAttachException catch (error) {
+                if (error.failure == MediaAttachFailure.notSupportedByServer) {
+                  _mediaUnsupportedGateways[gateway] = true;
+                }
+                rethrow;
+              }
+            } else if (attachment.isImage) {
               final result = await attachmentGateway.attachImageBytes(
                 attachmentRuntimeId,
                 filename: attachment.name,
@@ -22748,7 +22783,7 @@ class ActiveChat with WidgetsBindingObserver {
             if (delivery == null || attachment.localId.isEmpty) {
               if (attachment.isImage) {
                 attachedImagePaths.add(remoteRef);
-              } else {
+              } else if (!AttachmentUploader.isMedia(attachment)) {
                 legacyFileRefs.add(remoteRef);
               }
               continue;
@@ -22761,7 +22796,7 @@ class ActiveChat with WidgetsBindingObserver {
               remoteRef: remoteRef,
             );
             if (!persisted) {
-              if (attachment.isImage) {
+              if (attachment.isImage || AttachmentUploader.isMedia(attachment)) {
                 try {
                   await attachmentGateway.detachImage(
                     attachmentRuntimeId,
@@ -22821,6 +22856,7 @@ class ActiveChat with WidgetsBindingObserver {
               .where(
                 (item) =>
                     !item.isImage &&
+                    !AttachmentUploader.isMedia(item) &&
                     item.isAttachedTo(
                       attachmentRuntimeId,
                       transport: AttachmentRemoteTransport.desktop,
@@ -23390,6 +23426,7 @@ class ActiveChat with WidgetsBindingObserver {
         debugPrint('[active-chat] Desktop turn failed (${error.runtimeType})');
       }
       final rejectedBeforeAcceptance =
+          error is MediaAttachException ||
           activeChatPromptWasRejectedBeforeAcceptance(error);
       if (idempotentSubmission && !rejectedBeforeAcceptance) {
         // Anunciada pero incompatible (method-not-found, eco/payload inválido o

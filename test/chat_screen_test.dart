@@ -66,6 +66,7 @@ import 'support/real_chat_glass_probe.dart';
 
 import 'package:file_picker/file_picker.dart' show FilePickerPlatform, PlatformFile, FileType, FilePickerStatus;
 import 'support/picked_file.dart';
+import 'support/remove_test_dir.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -2341,6 +2342,31 @@ class _GoalSlashGateway extends _UiRewindGateway {
       message: 'GOAL KICKOFF: ${command.substring('goal '.length)}',
     );
   }
+}
+
+class _UnsupportedMediaGateway extends TuiGatewayClient {
+  _UnsupportedMediaGateway(super.connection);
+  final StreamController<TuiGatewayEvent> fixtureEvents = StreamController.broadcast();
+  int mediaCalls = 0;
+  int promptCalls = 0;
+
+  @override
+  Stream<TuiGatewayEvent> get events => fixtureEvents.stream;
+  @override
+  bool get isConnected => true;
+  @override
+  Future<void> connectForeground() async {}
+  @override
+  Future<DesktopSessionBinding> resumeExisting(String storedSessionId, {
+    String profile = '', bool omitMessages = false, bool deferHistory = false,
+  }) async => DesktopSessionBinding(runtimeSessionId: 'runtime-media', storedSessionId: storedSessionId, created: false);
+  @override
+  Future<MediaAttachmentResult> attachMediaBytes({required String sessionId, required String filename, required List<int> bytes}) async {
+    mediaCalls++;
+    throw const MediaAttachException(MediaAttachFailure.notSupportedByServer);
+  }
+  @override
+  Future<void> submitPrompt(String runtimeSessionId, String text) async { promptCalls++; }
 }
 
 class _SubmissionGateway
@@ -18239,6 +18265,57 @@ void main() {
     for (var frame = 0; frame < 10; frame++) {
       await tester.pump(const Duration(milliseconds: 50));
     }
+  });
+
+  testWidgets('unsupported media refusal keeps composer text and audio chip visible', (tester) async {
+    final temp = Directory.systemTemp.createTempSync('chat-media-refusal-');
+    addTearDown(() => removeTestDir(temp));
+    final file = File('${temp.path}/recording.mp3')..writeAsBytesSync([1, 2, 3]);
+    const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+    TestWidgetsFlutterBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(pathProvider, (call) async => temp.path);
+    addTearDown(() => TestWidgetsFlutterBinding.instance.defaultBinaryMessenger.setMockMethodCallHandler(pathProvider, null));
+    final attachment = AttachmentDraft(localId: 'audio-refusal', type: AttachmentType.document,
+      name: 'recording.mp3', mimeType: 'audio/mpeg', sizeBytes: 3, localPath: file.path);
+    secureStore[ChatDraftStore.keyForTesting('conn-test', 'sess-test', profile: 'default')] = jsonEncode({
+      'savedAt': DateTime.now().millisecondsSinceEpoch, 'text': 'keep my message',
+      'attachments': [attachment.toJson()],
+    });
+    final gateway = _UnsupportedMediaGateway(_conn());
+    addTearDown(() => gateway.fixtureEvents.close());
+    await pumpChat(tester, desktopGateway: gateway);
+    await _pumpUntilRealWork(tester, () => find.text('recording.mp3').evaluate().isNotEmpty);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'keep my message');
+    await tester.tap(find.byKey(const ValueKey('send')));
+    await _pumpUntilRealWork(tester, () => gateway.mediaCalls > 0);
+    await tester.pump(const Duration(milliseconds: 800));
+    expect(gateway.mediaCalls, 1);
+    expect(gateway.promptCalls, 0);
+    expect(tester.widget<TextField>(find.byType(TextField)).controller!.text, 'keep my message');
+    final chip = find.byKey(const ValueKey('attachment-card-audio-refusal'));
+    expect(chip, findsOneWidget);
+    expect(find.descendant(of: chip, matching: find.text('recording.mp3')), findsOneWidget);
+    expect(find.textContaining('Este servidor no acepta audio ni video'), findsOneWidget);
+  });
+
+  testWidgets('media picker rejects over 64 MiB before upload', (tester) async {
+    final temp = Directory.systemTemp.createTempSync('chat-media-limit-');
+    addTearDown(() => removeTestDir(temp));
+    final file = File('${temp.path}/large.mp4');
+    final handle = file.openSync(mode: FileMode.write);
+    handle.setPositionSync(64 * 1024 * 1024);
+    handle.writeByteSync(0);
+    handle.closeSync();
+    FilePickerPlatform.instance = _FakeFilePicker(FilePickerResult([
+      TestPickedFile(name: 'large.mp4', path: file.path, size: 64 * 1024 * 1024 + 1),
+    ]));
+    addTearDown(() => FilePickerPlatform.instance = _FakeFilePicker(null));
+    await pumpChat(tester);
+    await tester.tap(find.byKey(const ValueKey('composer-add')));
+    await tester.pump();
+    tester.widget<MenuItemButton>(find.byType(MenuItemButton).at(2)).onPressed!();
+    await _pumpUntilRealWork(tester, () => find.textContaining('64 MB').evaluate().isNotEmpty);
+    expect(find.textContaining('64 MB'), findsOneWidget);
+    expect(find.text('large.mp4'), findsNothing);
   });
 
   testWidgets('el límite total de adjuntos usa copy de lote, no de archivo', (
