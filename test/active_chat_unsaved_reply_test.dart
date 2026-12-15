@@ -110,6 +110,85 @@ void main() {
   }
 
   test(
+    'two unsaved replies with identical text from different turns both survive '
+    'reconcile and reload',
+    () async {
+      final socket = DesktopChatSocket();
+      addTearDown(socket.close);
+      final serverMessages = <Map<String, dynamic>>[];
+      final chat = chatFor(
+        socket,
+        connectionId: 'conn-unsaved-turns',
+        sessionId: 'sess-unsaved-turns',
+        serverMessages: () => serverMessages,
+      );
+      addTearDown(chat.dispose);
+
+      List<Map<String, dynamic>> replies() => chat.messages
+          .where(
+            (m) =>
+                m['role'] == 'assistant' && m['content'] == 'Respuesta local',
+          )
+          .toList();
+
+      Future<void> sendUnsavedTurn(String prompt, int expected) async {
+        expect(
+          await chat.send(
+            fullText: prompt,
+            model: 'hermes-agent',
+            history: const [],
+          ),
+          isTrue,
+        );
+        socket.emit('message.start');
+        socket.emit('message.complete', const {
+          'text': 'Respuesta local',
+          'status': 'complete',
+          'unsaved': 'disk',
+        });
+        await _waitFor(() => replies().length >= expected);
+      }
+
+      // Same prompt and same reply on two separate turns: they are two turns.
+      await sendUnsavedTurn('repite', 1);
+      await sendUnsavedTurn('repite', 2);
+      expect(replies(), hasLength(2));
+      expect(replies().every((m) => m['unsaved'] == true), isTrue);
+
+      // Same-chat reconcile against a server transcript with only the saved
+      // prompts must keep both local replies.
+      serverMessages.addAll([
+        {'id': 31, 'role': 'user', 'content': 'repite'},
+        {'id': 32, 'role': 'user', 'content': 'repite'},
+      ]);
+      await chat.loadMessages(profile: 'default', passiveOnly: true);
+      expect(replies(), hasLength(2));
+      expect(replies().every((m) => m['unsaved'] == true), isTrue);
+
+      // Reopening the chat restores both local replies from the sidecar.
+      chat.dispose();
+      final reloadSocket = DesktopChatSocket();
+      addTearDown(reloadSocket.close);
+      final reloaded = chatFor(
+        reloadSocket,
+        connectionId: 'conn-unsaved-turns',
+        sessionId: 'sess-unsaved-turns',
+        serverMessages: () => serverMessages,
+      );
+      addTearDown(reloaded.dispose);
+      await reloaded.loadMessages(profile: 'default');
+      final restored = reloaded.messages
+          .where(
+            (m) =>
+                m['role'] == 'assistant' && m['content'] == 'Respuesta local',
+          )
+          .toList();
+      expect(restored, hasLength(2));
+      expect(restored.every((m) => m['unsaved'] == true), isTrue);
+    },
+  );
+
+  test(
     'an unsaved reply keeps its text locally, shows the marker, and survives '
     'reconcile and reload without duplicating the prompt or reply',
     () async {

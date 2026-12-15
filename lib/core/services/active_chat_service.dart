@@ -668,6 +668,14 @@ Map<String, dynamic>? normalizeTranscriptMessageForDisplay(
           (unsaved is String && unsaved.trim().isNotEmpty))) {
     normalized['unsaved'] = true;
   }
+  // The unsaved reply's turn identity survives display normalization: it is
+  // what keeps two distinct turns with identical text from collapsing.
+  final unsavedTurn = message[_unsavedTurnKey];
+  if (unsavedTurn is String &&
+      unsavedTurn.trim().isNotEmpty &&
+      unsavedTurn.length <= 180) {
+    normalized[_unsavedTurnKey] = unsavedTurn.trim();
+  }
   final approvalChoice = message['_approval_choice'];
   if (role == 'assistant' &&
       const {'once', 'session', 'always', 'deny'}.contains(approvalChoice)) {
@@ -2241,6 +2249,26 @@ typedef _UnsavedReplyPair = ({
 String _unsavedReplyTextKey(Object? text) =>
     (text?.toString() ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
 
+/// Stable turn identity of a locally kept unsaved reply (stamped on the
+/// assistant row and on its paired user row). Merges deduplicate by it: reply
+/// text alone collapsed two distinct turns that answered the same way. The
+/// store preserves the same key (`kUnsavedTurnKey`).
+const _unsavedTurnKey = kUnsavedTurnKey;
+
+/// The turn identity of an unsaved reply row, or `''` when the row carries no
+/// turn evidence at all (rows kept before the identity existed).
+String _unsavedReplyTurnKey(Map<String, dynamic> assistant) {
+  final raw = assistant[_unsavedTurnKey];
+  if (raw is String && raw.trim().isNotEmpty && raw.length <= 180) {
+    return raw.trim();
+  }
+  final identity = _transcriptMessageIdentity(assistant);
+  if (identity != null) {
+    return 'id:${identity.messageId ?? ''}#${identity.rowId ?? ''}';
+  }
+  return '';
+}
+
 List<_UnsavedReplyPair> _extractUnsavedReplyPairs(
   List<Map<String, dynamic>> newestFirst,
 ) {
@@ -2271,14 +2299,25 @@ List<Map<String, dynamic>> _mergeUnsavedReplyPairs(
 ) {
   if (pairsNewestFirst.isEmpty) return candidateNewestFirst;
   final result = List<Map<String, dynamic>>.of(candidateNewestFirst);
-  String replyText(Map<String, dynamic> message) => _unsavedReplyTextKey(
-    message['display_content'] ?? message['content'],
-  );
+  String replyText(Map<String, dynamic> message) =>
+      _unsavedReplyTextKey(message['display_content'] ?? message['content']);
+  // A row kept before the turn identity existed only has its own text as
+  // evidence, so it keeps deduplicating by text (never two live rows of it).
+  String turnKeyOrLegacy(Map<String, dynamic> assistant) {
+    final key = _unsavedReplyTurnKey(assistant);
+    return key.isNotEmpty ? key : 'legacy:${replyText(assistant)}';
+  }
+
   for (final pair in pairsNewestFirst.reversed) {
     final replyKey = replyText(pair.assistant);
+    final pairTurnKey = _unsavedReplyTurnKey(pair.assistant);
+    final pairKey = pairTurnKey.isNotEmpty
+        ? pairTurnKey
+        : 'legacy:$replyKey';
     if (result.any(
       (message) =>
-          _isUnsavedReplyRow(message) && replyText(message) == replyKey,
+          _isUnsavedReplyRow(message) &&
+          turnKeyOrLegacy(message) == pairKey,
     )) {
       continue;
     }
@@ -2296,15 +2335,20 @@ List<Map<String, dynamic>> _mergeUnsavedReplyPairs(
         break;
       }
     }
-    final marked = <String, dynamic>{...pair.assistant, 'unsaved': true};
+    final marked = <String, dynamic>{
+      ...pair.assistant,
+      'unsaved': true,
+      if (pairTurnKey.isNotEmpty && pair.assistant[_unsavedTurnKey] is! String)
+        _unsavedTurnKey: pairTurnKey,
+    };
     if (matchedUser >= 0) {
-      final alreadyReplied = result
-          .take(matchedUser)
-          .any(
-            (message) =>
-                message['role'] == 'assistant' &&
-                replyText(message) == replyKey,
-          );
+      final alreadyReplied = result.take(matchedUser).any((message) {
+        if (message['role'] != 'assistant') return false;
+        if (pairTurnKey.isNotEmpty) {
+          return _unsavedReplyTurnKey(message) == pairTurnKey;
+        }
+        return replyText(message) == replyKey;
+      });
       if (alreadyReplied) continue;
       result.insert(matchedUser, marked);
       continue;
@@ -33599,10 +33643,32 @@ class ActiveChat with WidgetsBindingObserver {
         (message) => message['role'] == 'assistant',
       );
       if (replyIndex >= 0) {
+        final existing = _unsavedReplyTurnKey(_messages[replyIndex]);
+        final turnKey = existing.isNotEmpty
+            ? existing
+            : 'local-unsaved-${_wallClockMs()}-'
+                  '${++_localTranscriptProjectionSerial}';
         _messages[replyIndex] = {
           ..._messages[replyIndex],
           'unsaved': true,
+          _unsavedTurnKey: turnKey,
         };
+        // The prompt row of this turn carries the same identity so the pair
+        // travels together through reconcile and the local sidecar.
+        for (
+          var index = replyIndex + 1;
+          index < _messages.length;
+          index++
+        ) {
+          final message = _messages[index];
+          if (message['role'] == 'assistant' ||
+              message['role'] == 'assistant_error') {
+            break;
+          }
+          if (!isRealUserTurn(message)) continue;
+          _messages[index] = {...message, _unsavedTurnKey: turnKey};
+          break;
+        }
       }
     }
     _settlePipelinePlaceholders();

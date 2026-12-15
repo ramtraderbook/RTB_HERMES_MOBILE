@@ -17,6 +17,11 @@ import 'secure_storage.dart';
 import 'session_deletion.dart';
 import 'session_reconciler.dart';
 
+/// Stable turn identity carried by a locally kept unsaved reply
+/// (`message.complete.unsaved`): the store preserves it so merges tell two
+/// distinct turns that answered with identical text apart.
+const String kUnsavedTurnKey = '_unsavedTurnId';
+
 final class _SanitizedTranscript {
   final List<Map<String, dynamic>> messages;
   final bool truncated;
@@ -620,6 +625,12 @@ class LocalTranscriptStore {
         (unsaved == true ||
             (unsaved is String && unsaved.trim().isNotEmpty))) {
       sanitized['unsaved'] = true;
+    }
+    final unsavedTurnKey = message[kUnsavedTurnKey];
+    if (unsavedTurnKey is String &&
+        unsavedTurnKey.trim().isNotEmpty &&
+        unsavedTurnKey.length <= 180) {
+      sanitized[kUnsavedTurnKey] = unsavedTurnKey.trim();
     }
     final displayKind = role == 'user' ? effectiveUserDisplayKind(message) : '';
     if (cacheableDisplayKinds.contains(displayKind)) {

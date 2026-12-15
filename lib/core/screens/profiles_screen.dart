@@ -27,6 +27,7 @@ import '../bots/data/profile_lifecycle.dart';
 import '../bots/ui/profile/profile_hub_screen.dart';
 import '../bots/ui/profile/profile_rename_sheet.dart';
 import '../design/modal.dart' show HermesAction, showHermesMenu, showHermesDialogRoute;
+import '../design/tokens.dart' show HermesRadius;
 import '../models/agent_profile.dart';
 import '../services/active_profile_scope.dart';
 import '../services/bot_roster_store.dart';
@@ -481,7 +482,9 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                           padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
                           decoration: BoxDecoration(
                             color: colors.surface,
-                            borderRadius: BorderRadius.circular(16),
+                            borderRadius: BorderRadius.circular(
+                              HermesRadius.row,
+                            ),
                             border: Border.all(color: colors.warning),
                           ),
                           child: Column(

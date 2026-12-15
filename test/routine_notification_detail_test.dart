@@ -254,6 +254,31 @@ void main() {
     expect(row['text'], 'Falló · Session result');
   });
 
+  test('a delivery failure alerts even with no material preview', () async {
+    // Completed execution, nothing delivered and no session preview: the old
+    // rule suppressed it because execution.ok ignored delivery_outcome.
+    final row = await notify(status: 'completed', delivery: 'failed');
+    expect(row['title'], 'RTB-FLOW data');
+    expect(row['text'], 'Falló · Entrega fallida');
+    expect(row['alert'], isNotNull);
+  });
+
+  test('a delivery failure passes the failures-only mode', () async {
+    await prefs.setString('notif_cron_mode_v1', 'failuresOnly');
+    final row = await notify(status: 'completed', delivery: 'failed');
+    expect(row['title'], 'RTB-FLOW data');
+    expect(row['text'], 'Falló · Entrega fallida');
+  });
+
+  test('failures-only keeps suppressing a delivered run', () async {
+    await prefs.setString('notif_cron_mode_v1', 'failuresOnly');
+    await discovery.discoverCronRuns(service, prefs, [connection]);
+    dashboard.status = 'completed';
+    dashboard.deliveryOutcome = 'delivered';
+    await discovery.discoverCronRuns(service, prefs, [connection]);
+    expect(sink.posts, isEmpty);
+  });
+
   for (final hasHistory in [false, true]) {
     test(
       'bound session summary takes precedence over history ($hasHistory)',

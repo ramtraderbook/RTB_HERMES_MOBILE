@@ -445,9 +445,17 @@ class CronExecutionSnapshot {
     'queued',
   }.contains(deliveryOutcome?.trim().toLowerCase());
 
+  /// The scheduler could not hand the result to its destination
+  /// (`delivery_outcome: failed`, Hermes 0.20+): a delivery failure is a
+  /// failure for alerting, for the per-job/failures-only policy and for the
+  /// notification copy, even when the execution itself completed.
+  bool get deliveryFailed =>
+      CronRunOutcome.deliveryStateOf(deliveryOutcome) ==
+      CronDeliveryState.failed;
+
   bool get terminal =>
       const {'completed', 'failed', 'unknown'}.contains(status);
-  bool get ok => status == 'completed';
+  bool get ok => status == 'completed' && !deliveryFailed;
 
   Map<String, dynamic> toJson() => {
     'jobKey': jobKey,
