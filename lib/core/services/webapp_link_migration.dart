@@ -20,6 +20,7 @@ class PreferencesWebappDismissalStore implements WebappDismissalStore {
 WebappLinkMigration productionWebappLinkMigration(
   ConnectionManager manager, {
   Future<bool> Function(Uri)? probe,
+  Future<bool> Function(Uri, SavedConnection)? verifyAuthenticated,
   Future<void> Function(String)? reconnect,
   bool Function(String)? hasRetainedChats,
 }) => WebappLinkMigration(
@@ -35,6 +36,16 @@ WebappLinkMigration productionWebappLinkMigration(
       client.close();
     }
   },
+  verify: (id, uri) async {
+    final conn = manager.resolveActiveConnection();
+    if (conn == null || conn.id != id ||
+        webappCandidateFor(conn.dashboardUri ?? Uri.parse(conn.effectiveDashboardUrl)) != uri) {
+      return false;
+    }
+    if (verifyAuthenticated != null) return verifyAuthenticated(uri, conn);
+    final secrets = await manager.getDashboardSecrets(id);
+    return verifyWebappAuthenticated(uri, conn, secrets);
+  },
   updateUrl: (id, uri) async {
     final conn = manager.resolveActiveConnection();
     if (conn == null || conn.id != id ||
@@ -45,6 +56,26 @@ WebappLinkMigration productionWebappLinkMigration(
     if (reconnect != null) await reconnect(id);
   },
 );
+
+/// Checks the protected status endpoint with the saved Dashboard credentials.
+Future<bool> verifyWebappAuthenticated(
+  Uri candidate,
+  SavedConnection connection,
+  DashboardSecrets secrets,
+) async {
+  final client = DashboardClient.forConnection(
+    connection.copyWith(dashboardUrl: candidate.toString()),
+    secrets: secrets,
+  );
+  try {
+    await client.apiGetWithin('status', timeout: const Duration(seconds: 10));
+    return true;
+  } catch (_) {
+    return false;
+  } finally {
+    client.close();
+  }
+}
 
 /// Returns the corresponding Webapp URL for a supported Dashboard URL.
 Uri? webappCandidateFor(Uri dashboard) {
@@ -71,11 +102,13 @@ class WebappLinkMigration {
     required this.store,
     required this.probe,
     required this.updateUrl,
+    this.verify,
     this.hasRetainedChats,
   });
 
   final WebappDismissalStore store;
   final Future<bool> Function(Uri) probe;
+  final Future<bool> Function(String connectionId, Uri candidate)? verify;
   final Future<void> Function(String connectionId, Uri newUrl) updateUrl;
   final bool Function(String connectionId)? hasRetainedChats;
   bool restartRequired = false;
@@ -97,7 +130,7 @@ class WebappLinkMigration {
     final candidate = webappCandidateFor(url);
     if (candidate == null) return false;
     try {
-      if (!await probe(candidate)) return false;
+      if (!await (verify?.call(connectionId, candidate) ?? probe(candidate))) return false;
     } catch (_) {
       return false;
     }

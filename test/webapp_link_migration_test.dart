@@ -1,8 +1,12 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/services/webapp_link_migration.dart';
+
+class _RealHttp extends HttpOverrides {}
 
 class MemoryDismissals implements WebappDismissalStore {
   final ids = <String>{};
@@ -86,7 +90,7 @@ void main() {
     await manager.upsertConnection(original);
     await manager.setActiveConnection('a');
     var reconnects = 0;
-    final service = productionWebappLinkMigration(manager, probe: (_) async => true, reconnect: (_) async { reconnects++; });
+    final service = productionWebappLinkMigration(manager, probe: (_) async => true, verifyAuthenticated: (_, _) async => true, reconnect: (_) async { reconnects++; });
     await service.dismiss('a');
     expect(await productionWebappLinkMigration(manager, probe: (_) async => true).offerFor('a', dashboard), isNull);
     await service.reoffer('a');
@@ -95,6 +99,62 @@ void main() {
     expect(manager.getConnections().single.apiKey, 'key');
     expect(reconnects, 1);
   });
+
+  test('production acceptance requires authenticated verification', () async {
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final manager = await ConnectionManager.create(await SharedPreferences.getInstance());
+    addTearDown(manager.dispose);
+    await manager.upsertConnection(SavedConnection(id: 'a', label: 'A', host: 'example.ts.net', port: 443, apiKey: 'key', dashboardUrl: dashboard.toString()));
+    await manager.setActiveConnection('a');
+    var authorized = false;
+    var probes = 0;
+    var verifications = 0;
+    final service = productionWebappLinkMigration(manager,
+      probe: (_) async { probes++; return true; },
+      verifyAuthenticated: (uri, conn) async {
+        expect(uri, candidate);
+        expect(conn.id, 'a');
+        verifications++;
+        return authorized;
+      });
+    expect(await service.offerFor('a', dashboard), candidate);
+    expect(await service.offerFor('a', dashboard), candidate);
+    expect(await service.accept('a', dashboard), isFalse);
+    expect(manager.getConnections().single.dashboardUrl, dashboard.toString());
+    authorized = true;
+    expect(await service.accept('a', dashboard), isTrue);
+    expect(manager.getConnections().single.dashboardUrl, candidate.toString());
+    expect(probes, 1);
+    expect(verifications, 2);
+  });
+
+  test('authenticated verifier rejects 401 and accepts 200 with saved token', () => HttpOverrides.runZoned(() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var authorized = false;
+    var requests = 0;
+    server.listen((request) async {
+      expect(request.uri.path, '/api/status');
+      expect(request.headers.value('x-hermes-session-token'), 'saved-token');
+      requests++;
+      request.response.statusCode = authorized ? 200 : 401;
+      request.response.write('{}');
+      await request.response.close();
+    });
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final manager = await ConnectionManager.create(await SharedPreferences.getInstance());
+    addTearDown(manager.dispose);
+    await manager.setDashboardSecrets('a', sessionToken: 'saved-token');
+    final secrets = await manager.getDashboardSecrets('a');
+    final uri = Uri.parse('http://127.0.0.1:${server.port}');
+    final conn = SavedConnection(id: 'a', label: 'A', host: '127.0.0.1', port: server.port, apiKey: 'key', dashboardAuthMode: AuthMode.sessionToken);
+    expect(await verifyWebappAuthenticated(uri, conn, secrets), isFalse);
+    authorized = true;
+    expect(await verifyWebappAuthenticated(uri, conn, secrets), isTrue);
+    expect(requests, greaterThanOrEqualTo(2));
+  }, createHttpClient: _RealHttp().createHttpClient));
 
   test('existing persistence updates dashboard URL in place preserving credentials', () async {
     SharedPreferences.setMockInitialValues({});
