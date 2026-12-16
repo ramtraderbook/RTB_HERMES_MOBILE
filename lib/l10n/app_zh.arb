@@ -3757,6 +3757,7 @@
   "vw1215LoadFailed": "无法读取文件。",
   "vw1215ViewSource": "查看源代码",
   "vw1215ViewRendered": "查看文档",
+  "vwHtmlLinkConfirmTitle": "打开此链接？",
   "vw1215LinkOpenFailed": "无法打开链接。",
   "mp1215SavedToMemory": "已保存到记忆",
   "mp1215SavedToProfile": "已保存到你的配置文件",

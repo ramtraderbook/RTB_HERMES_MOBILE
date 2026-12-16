@@ -34,6 +34,7 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 class ArtifactHtmlNavigationPolicy {
   ArtifactHtmlNavigationPolicy({
     Future<bool> Function(Uri uri)? launchExternal,
+    this.confirmExternal,
     DateTime Function()? clock,
     this.tapWindow = const Duration(milliseconds: 1200),
   }) : _launchExternal = launchExternal ?? launchArtifactLinkExternally,
@@ -46,10 +47,17 @@ class ArtifactHtmlNavigationPolicy {
   /// still attributed to that tap.
   final Duration tapWindow;
 
-  DateTime? _lastTap;
+  /// When set, even a tapped web link must be approved before leaving the app.
+  final Future<bool> Function(Uri uri)? confirmExternal;
 
-  /// Called for every pointer-up inside the WebView.
-  void registerUserTap() => _lastTap = _clock();
+  DateTime? _lastTap;
+  bool _confirming = false;
+
+  void registerUserTap() {
+    if (!_confirming) _lastTap = _clock();
+  }
+
+  void clearUserTap() => _lastTap = null;
 
   bool _consumeTap() {
     final tap = _lastTap;
@@ -66,7 +74,7 @@ class ArtifactHtmlNavigationPolicy {
     // consumes it so a later scripted navigation cannot reuse it.
     final userTap = request.isMainFrame && _consumeTap();
     final uri = Uri.tryParse(request.url);
-    if (userTap && uri != null && isExternalWebLink(uri)) {
+    if (userTap && !_confirming && uri != null && isExternalWebLink(uri)) {
       unawaited(_launch(uri));
     }
     return NavigationDecision.prevent;
@@ -74,6 +82,16 @@ class ArtifactHtmlNavigationPolicy {
 
   Future<void> _launch(Uri uri) async {
     try {
+      final confirm = confirmExternal;
+      if (confirm != null) {
+        _confirming = true;
+        try {
+          if (!await confirm(uri)) return;
+        } finally {
+          _confirming = false;
+          clearUserTap();
+        }
+      }
       await _launchExternal(uri);
     } catch (error) {
       debugPrint(
@@ -246,6 +264,19 @@ Future<void> configureArtifactWebView(
     await settings.setMixedContentNeverAllow();
     await settings.setMediaPlaybackRequiresUserGesture(true);
     await settings.refuseFileChooser();
+  }
+}
+
+/// Answers guest dialogs without showing untrusted text in a native prompt.
+Future<void> silenceArtifactHtmlDialogs(WebViewController controller) async {
+  try {
+    await controller.setOnJavaScriptAlertDialog((_) async {});
+    await controller.setOnJavaScriptConfirmDialog((_) async => false);
+    await controller.setOnJavaScriptTextInputDialog((_) async => '');
+  } on UnimplementedError {
+    // Platform implementations without dialog hooks (e.g. test WebViews).
+    // Both shipped WebView implementations support these hooks.
+    if (controller.platform is AndroidWebViewController) rethrow;
   }
 }
 

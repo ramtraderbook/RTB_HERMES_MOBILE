@@ -163,7 +163,7 @@ void main() {
       expect(find.byType(BottomSheet), findsNothing);
     });
 
-    testWidgets('a tapped link opens once in the external browser, no sheet', (
+    testWidgets('a tapped link requires confirmation before it opens', (
       tester,
     ) async {
       await tester.pumpWidget(
@@ -171,21 +171,36 @@ void main() {
       );
       await settle(tester);
 
-      await tester.tap(
-        find.byKey(const ValueKey('fake-platform-webview')),
-        warnIfMissed: false,
-      );
-      final decision = await webPlatform.last.navigationDelegate!.request(
-        'https://example.com/docs',
-      );
-      await settle(tester);
+      Future<void> tapLink() async {
+        await tester.tap(
+          find.byKey(const ValueKey('fake-platform-webview')),
+          warnIfMissed: false,
+        );
+        expect(
+          await webPlatform.last.navigationDelegate!.request(
+            'https://example.com/docs',
+          ),
+          NavigationDecision.prevent,
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('¿Abrir este enlace?'), findsOneWidget);
+        expect(find.text('example.com\nhttps://example.com/docs'), findsOneWidget);
+        expect(launcher.launches, isEmpty);
+      }
 
-      expect(decision, NavigationDecision.prevent);
+      await tapLink();
+      await tester.tap(find.text('Cancelar'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Abrir este enlace?'), findsNothing);
+      expect(launcher.launches, isEmpty);
+
+      await tapLink();
+      await tester.tap(find.text('Abrir'));
+      await tester.pumpAndSettle();
+      expect(find.text('¿Abrir este enlace?'), findsNothing);
       expect(launcher.launches, [
         ('https://example.com/docs', PreferredLaunchMode.externalApplication),
       ]);
-      expect(find.byType(BottomSheet), findsNothing);
-      expect(find.byType(AlertDialog), findsNothing);
       expect(webPlatform.last.loadedHtml, hasLength(1));
     });
 

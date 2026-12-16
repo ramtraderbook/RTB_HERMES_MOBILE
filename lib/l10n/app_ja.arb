@@ -3757,6 +3757,7 @@
   "vw1215LoadFailed": "ファイルを読み込めませんでした。",
   "vw1215ViewSource": "ソースコードを表示",
   "vw1215ViewRendered": "文書を表示",
+  "vwHtmlLinkConfirmTitle": "このリンクを開きますか？",
   "vw1215LinkOpenFailed": "リンクを開けませんでした。",
   "mp1215SavedToMemory": "メモリに保存しました",
   "mp1215SavedToProfile": "プロファイルに保存しました",

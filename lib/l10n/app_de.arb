@@ -3757,6 +3757,7 @@
   "vw1215LoadFailed": "Die Datei konnte nicht gelesen werden.",
   "vw1215ViewSource": "Quelltext anzeigen",
   "vw1215ViewRendered": "Dokument anzeigen",
+  "vwHtmlLinkConfirmTitle": "Diesen Link öffnen?",
   "vw1215LinkOpenFailed": "Der Link konnte nicht geöffnet werden.",
   "mp1215SavedToMemory": "Im Speicher gespeichert",
   "mp1215SavedToProfile": "In deinem Profil gespeichert",

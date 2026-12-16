@@ -7006,6 +7006,7 @@
   "vw1215LoadFailed": "No se ha podido leer el archivo.",
   "vw1215ViewSource": "Ver código fuente",
   "vw1215ViewRendered": "Ver documento",
+  "vwHtmlLinkConfirmTitle": "¿Abrir este enlace?",
   "vw1215LinkOpenFailed": "No se ha podido abrir el enlace.",
   "mp1215SavedToMemory": "Guardado en memoria",
   "mp1215SavedToProfile": "Guardado en tu perfil",

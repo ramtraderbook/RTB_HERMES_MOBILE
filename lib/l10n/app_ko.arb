@@ -3757,6 +3757,7 @@
   "vw1215LoadFailed": "파일을 읽지 못했습니다.",
   "vw1215ViewSource": "소스 코드 보기",
   "vw1215ViewRendered": "문서 보기",
+  "vwHtmlLinkConfirmTitle": "이 링크를 열까요?",
   "vw1215LinkOpenFailed": "링크를 열지 못했습니다.",
   "mp1215SavedToMemory": "메모리에 저장됨",
   "mp1215SavedToProfile": "내 프로필에 저장됨",
