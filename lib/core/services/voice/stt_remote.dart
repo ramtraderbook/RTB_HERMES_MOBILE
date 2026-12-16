@@ -20,11 +20,13 @@ import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:record/record.dart';
+import 'package:web_socket_channel/io.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:web_socket_channel/status.dart' as ws_status;
 
 import '../../utils/transport_privacy.dart';
 import 'stt_engine.dart';
+import 'stt_upgrade_http_client.dart';
 import 'voice_latency_trace.dart';
 
 @visibleForTesting
@@ -311,9 +313,30 @@ class ServerSttEngine implements SttEngine {
     }
   }
 
+  static Future<WebSocketChannel> _openChannel(
+    Uri uri,
+    Duration readyTimeout,
+  ) async {
+    final client = SttUpgradeHttpClient();
+    try {
+      final channel = IOWebSocketChannel.connect(
+        uri,
+        connectTimeout: readyTimeout,
+        customClient: client,
+      );
+      await channel.ready;
+      // The upgraded socket is detached from the HTTP client.
+      client.close();
+      return channel;
+    } catch (_) {
+      // Abort the HTTP request rather than waiting on an unconnected sink.
+      client.close(force: true);
+      rethrow;
+    }
+  }
+
   Future<_SttChannel> _connectLegacy(Duration readyTimeout) async {
-    final legacy = WebSocketChannel.connect(_legacyUri);
-    await legacy.ready.timeout(readyTimeout);
+    final legacy = await _openChannel(_legacyUri, readyTimeout);
     return (channel: legacy, stream: legacy.stream, firstMessage: null);
   }
 
@@ -334,13 +357,7 @@ class ServerSttEngine implements SttEngine {
   /// reintenta UNA vez con el token en la query (comportamiento anterior a
   /// este cambio) — fallback documentado para servidores viejos.
   Future<_SttChannel> _connectWithAuth(Duration readyTimeout) async {
-    final ch = WebSocketChannel.connect(_uri);
-    try {
-      await ch.ready.timeout(readyTimeout);
-    } catch (_) {
-      await _closeQuietly(ch);
-      rethrow;
-    }
+    final ch = await _openChannel(_uri, readyTimeout);
     if (token.isEmpty) {
       // Sin token no hay nada que autenticar: comportamiento igual que
       // antes, sin handshake extra.
