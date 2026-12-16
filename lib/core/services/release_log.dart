@@ -5,8 +5,11 @@
 // READ_LOGS (o un informe de errores) puede leer. Muchas líneas citan el
 // texto de una excepción, y ese texto lleva URLs con credenciales, IPs de la
 // red del usuario o direcciones de correo. En release cada línea pasa por
-// [redactLogLine] antes de imprimirse; en debug no se toca nada.
+// [redactLogLine] antes de imprimirse. En debug y profile se conservan las
+// URLs para diagnóstico, pero se ocultan sus credenciales de query.
 import 'package:flutter/foundation.dart';
+
+import '../utils/url_log_sanitizer.dart';
 
 final RegExp _url = RegExp(r'\b[a-zA-Z][a-zA-Z0-9+.-]*://[^\s<>"]+');
 final RegExp _mail = RegExp(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}');
@@ -21,9 +24,10 @@ final RegExp _hasLetter = RegExp(r'[A-Za-z]');
 /// Longitud máxima de una línea de log en release.
 const int kReleaseLogMaxChars = 320;
 
-/// Quita de [line] URLs, correos, IPs y tokens largos y la acorta.
+/// Quita de [line] credenciales de query, URLs, correos, IPs y tokens largos
+/// y la acorta.
 String redactLogLine(String line) {
-  var out = line
+  var out = sanitizeUrlForLog(line)
       .replaceAll(_url, '<url>')
       .replaceAll(_mail, '<email>')
       .replaceAll(_ipv6, '<ip>')
@@ -39,19 +43,20 @@ String redactLogLine(String line) {
 }
 
 DebugPrintCallback? _original;
+DebugPrintCallback? _redactingPrint;
 
-/// En release, envuelve `debugPrint` para que toda línea pase por
-/// [redactLogLine]. Idempotente; con `release: false` restaura el original.
+/// Envuelve `debugPrint` sin encadenar envoltorios al reinstalarlo. En release
+/// aplica [redactLogLine]; en debug y profile solo aplica [sanitizeUrlForLog].
 void installReleaseLogRedaction({bool release = kReleaseMode}) {
-  final original = _original ??= debugPrint;
-  if (!release) {
-    debugPrint = original;
-    return;
+  final original = identical(debugPrint, _redactingPrint)
+      ? _original!
+      : debugPrint;
+  _original = original;
+  final redact = release ? redactLogLine : sanitizeUrlForLog;
+  void redactingPrint(String? message, {int? wrapWidth}) {
+    original(message == null ? null : redact(message), wrapWidth: wrapWidth);
   }
-  debugPrint = (String? message, {int? wrapWidth}) {
-    original(
-      message == null ? null : redactLogLine(message),
-      wrapWidth: wrapWidth,
-    );
-  };
+
+  _redactingPrint = redactingPrint;
+  debugPrint = redactingPrint;
 }

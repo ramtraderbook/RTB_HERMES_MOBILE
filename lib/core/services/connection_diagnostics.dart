@@ -13,6 +13,7 @@ import 'origin_bound_http_client.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../utils/transport_privacy.dart';
+import '../utils/url_log_sanitizer.dart';
 import 'connection_manager.dart';
 
 /// Persiste una matriz recién comprobada únicamente cuando el diagnóstico se
@@ -199,7 +200,7 @@ class DiagnosticsReport {
         b.writeln('  - $s');
       }
     }
-    return b.toString();
+    return sanitizeUrlForLog(b.toString());
   }
 }
 
@@ -271,8 +272,10 @@ class ConnectionDiagnostics {
       return ProbeResult(
         name: name,
         status: ProbeStatus.tlsError,
-        detail: strings?.connDiagTlsInvalid(e.message) ??
-            'certificado TLS inválido: ${e.message}',
+        detail: sanitizeUrlForLog(
+          strings?.connDiagTlsInvalid(e.message) ??
+              'certificado TLS inválido: ${e.message}',
+        ),
       );
     } on SocketException catch (e) {
       final msg = e.message.toLowerCase();
@@ -296,10 +299,14 @@ class ConnectionDiagnostics {
       return ProbeResult(
         name: name,
         status: ProbeStatus.error,
-        detail: e.message,
+        detail: sanitizeUrlForLog(e.message),
       );
     } catch (e) {
-      return ProbeResult(name: name, status: ProbeStatus.error, detail: '$e');
+      return ProbeResult(
+        name: name,
+        status: ProbeStatus.error,
+        detail: sanitizeUrlForLog(e.toString()),
+      );
     }
   }
 
@@ -345,7 +352,11 @@ class ConnectionDiagnostics {
     if (!status.isOnline) return results;
     if (version != null) {
       results.add(
-        ProbeResult(name: 'version', status: ProbeStatus.ok, detail: version!),
+        ProbeResult(
+          name: 'version',
+          status: ProbeStatus.ok,
+          detail: sanitizeUrlForLog(version!),
+        ),
       );
     }
 
@@ -378,9 +389,9 @@ class ConnectionDiagnostics {
           status: authError != null && authError.contains('login')
               ? ProbeStatus.authRequired
               : ProbeStatus.authInvalid,
-          detail: authError ??
-              strings?.connDiagAuthHint ??
-              'revisa el usuario y la contraseña',
+          detail: authError == null
+              ? strings?.connDiagAuthHint ?? 'revisa el usuario y la contraseña'
+              : sanitizeUrlForLog(authError),
         ),
       );
       return results;
