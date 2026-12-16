@@ -7413,19 +7413,15 @@ class _ChatScreenState extends State<ChatScreen>
       if (loader != null) {
         rows = await loader();
       } else {
-        final warm = SharedGatewayPool.instance.acquireIfConnected(
-          widget.connection,
-        );
-        if (warm != null) {
-          try {
-            rows = await warm.client.pickerUsage(
-              profile: profile,
-              connectedOnly: true,
-            );
-          } finally {
-            warm.release();
+        // Wait for the inventory winner: a warm socket is not evidence that
+        // the sheet used it, and its absence must not cause a REST fallback.
+        await _modelOptionsFuture;
+        if (!isCurrent()) return;
+        if (_modelSource == _ModelSource.dashboard) {
+          // An injected catalog has no corresponding real REST inventory.
+          if (widget.modelPickerFallbacks?[ModelPickerSource.dashboard] != null) {
+            return;
           }
-        } else {
           final client = DashboardClient.lazy(widget.connection);
           try {
             rows = await client.getModelOptions(
@@ -7434,6 +7430,19 @@ class _ChatScreenState extends State<ChatScreen>
             );
           } finally {
             client.close();
+          }
+        } else {
+          final warm = SharedGatewayPool.instance.acquireIfConnected(
+            widget.connection,
+          );
+          if (warm == null) return;
+          try {
+            rows = await warm.client.pickerUsage(
+              profile: profile,
+              connectedOnly: true,
+            );
+          } finally {
+            warm.release();
           }
         }
       }

@@ -2354,6 +2354,10 @@ class _UnsupportedMediaGateway extends TuiGatewayClient {
   Stream<TuiGatewayEvent> get events => fixtureEvents.stream;
   @override
   bool get isConnected => true;
+  // This fixture represents one stable server connection, even if unrelated
+  // background connection attempts advance the inherited socket generation.
+  @override
+  int get connectionGeneration => 0;
   @override
   Future<void> connectForeground() async {}
   @override
@@ -18338,6 +18342,13 @@ void main() {
   testWidgets('media picker rejects over 64 MiB before upload', (tester) async {
     final temp = Directory.systemTemp.createTempSync('chat-media-limit-');
     addTearDown(() => removeTestDir(temp));
+    const pathProvider = MethodChannel('plugins.flutter.io/path_provider');
+    TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(pathProvider, (call) async => temp.path);
+    addTearDown(
+      () => TestWidgetsFlutterBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(pathProvider, null),
+    );
     final file = File('${temp.path}/large.mp4');
     final handle = file.openSync(mode: FileMode.write);
     handle.setPositionSync(64 * 1024 * 1024);

@@ -49,6 +49,11 @@ const _knownMethodDrift = <String, String>{
       'room file upload published by the newer upstream contract '
       '(apps/shared/src/gateway-contract.openrpc.json); this snapshot '
       'predates it. Only called when groups.capabilities lists it',
+  'media.attach_bytes':
+      'published by the newer upstream contract (Hermes 1.0.4, '
+      'build/hermes-1.0.4/contract.diff:26032-26070 `method("media.attach_bytes", '
+      'params=MediaAttachBytesParams, result=AttachedMediaResult)`: queues '
+      'base64 audio or video for the next turn); this snapshot predates it',
 };
 
 /// Event types Console branches on that the contract does not publish.
