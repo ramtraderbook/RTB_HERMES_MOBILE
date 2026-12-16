@@ -2662,7 +2662,8 @@ class DashboardClient {
       changed = true;
       final name = match.group(1)!;
       final value = match.group(2)!;
-      if (value.isEmpty || value == 'deleted') {
+      // Hermes clears a refused session with name="" and Max-Age=0.
+      if (value.isEmpty || value == '""' || value == 'deleted') {
         updated.remove(name);
       } else {
         updated[name] = value;
@@ -3164,9 +3165,50 @@ class DashboardClient {
     }
   }
 
+  /// Verifies standalone mode on the same origin and returns only the exact
+  /// page token accepted by `/api/auth/me`. A native or cookie session must
+  /// use a ticket, and the public mode probe carries no credential.
+  Future<DashboardWebSocketAuth?> _verifiedLoopbackSocketAuth() async {
+    if (_hasNativeEnvelope || _hasSessionCredential(_cookies) ||
+        _hasWebappSession) {
+      return null;
+    }
+    final epoch = credentialEpoch;
+    final client = _http.within(const Duration(seconds: 10));
+    try {
+      final status = await client.get(Uri.parse('$_baseUrl/api/status'));
+      if (status.statusCode != 200) return null;
+      final mode = jsonDecode(status.body);
+      if (mode is! Map || mode['auth_required'] != false) return null;
+      final token = await _getToken(allowShared: false);
+      if (token == null || token.isEmpty || epoch != credentialEpoch) {
+        return null;
+      }
+      final basic = _basicAuthHeader;
+      final me = await client.get(
+        Uri.parse('$_baseUrl/api/auth/me'),
+        headers: {
+          'X-Hermes-Session-Token': token,
+          'Content-Type': 'application/json',
+          'Authorization': ?basic,
+        },
+      );
+      if (me.statusCode != 200 || epoch != credentialEpoch) return null;
+      final identity = jsonDecode(me.body);
+      if (identity is! Map || identity['provider'] != 'loopback') return null;
+      return DashboardWebSocketAuth(
+        queryName: 'token',
+        credential: token,
+        headers: {'Authorization': ?basic},
+      );
+    } on Exception {
+      return null;
+    }
+  }
+
   /// Resuelve la autenticación que espera `/api/ws`, el mismo endpoint usado
-  /// por Hermes Desktop. Prefiere tickets de 30 s en Dashboards con login y
-  /// degrada al token de sesión únicamente para instalaciones heredadas.
+  /// por Hermes Desktop. Prefiere tickets de 30 s y solo usa el token de
+  /// sesión en instalaciones heredadas o en un Dashboard local verificado.
   Future<DashboardWebSocketAuth> webSocketAuth() async {
     try {
       final ticket = await mintWsTicket();
@@ -3197,7 +3239,13 @@ class DashboardClient {
         credential: token,
         headers: headers,
       );
-    } on DashboardWebSocketAuthException {
+    } on DashboardWebSocketAuthException catch (error) {
+      // A standalone Dashboard can accept the page token for REST but have
+      // no OAuth session from which to mint a ticket (HTTP 401, not 403).
+      if (error.statusCode == 401) {
+        final auth = await _verifiedLoopbackSocketAuth();
+        if (auth != null) return auth;
+      }
       rethrow;
     } on DashboardAuthException {
       rethrow;

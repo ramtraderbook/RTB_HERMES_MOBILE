@@ -2065,6 +2065,11 @@ class TuiGatewayClient
   /// epoch) or press Retry ([connectForeground]).
   int? _authLatchEpoch;
 
+  // Outside simple-connect, only the socket's own redial stands down after
+  // repeated refusals. Owner connects and explicit Retry can still dial.
+  static const int _authRefusalsBeforeLatch = 3;
+  ({int epoch, int count})? _idleRedialRefusals;
+
   bool get _authLatched =>
       _authLatchEpoch != null && _authLatchEpoch == _dashboard.credentialEpoch;
 
@@ -2240,6 +2245,7 @@ class TuiGatewayClient
     if (_connected) return;
     final refused = _authRejected || _authLatchEpoch != null;
     _authLatchEpoch = null;
+    _idleRedialRefusals = null;
     _authRejected = false;
     if (refused) _link.notify();
     if (_backgroundParked || _parked) return;
@@ -2529,10 +2535,14 @@ class TuiGatewayClient
   /// ([_cancelRedial]) and bump the socket generation, so no loss is noted
   /// for a socket they retired.
   void _armOwnRedial(Duration delay) {
+    final refusals = _idleRedialRefusals;
     if (_backgroundParked ||
         !redialWhenIdle ||
         !_hasBeenUp ||
         _authLatched ||
+        (refusals != null &&
+            refusals.epoch == _dashboard.credentialEpoch &&
+            refusals.count >= _authRefusalsBeforeLatch) ||
         _redialTimer != null) {
       return;
     }
@@ -2628,6 +2638,14 @@ class TuiGatewayClient
       );
       _relayCloseCode = null;
       _authRejected = isDashboardAuthRejection(error);
+      if (!_dashboard.simpleConnect && dialEpoch == _dashboard.credentialEpoch) {
+        final previous = _idleRedialRefusals;
+        _idleRedialRefusals = _authRejected
+            ? (epoch: dialEpoch, count: previous?.epoch == dialEpoch
+                ? previous!.count + 1
+                : 1)
+            : null;
+      }
       _serverStarting =
           _dashboard.simpleConnect && isServerStartingError(error);
       _authLatchEpoch = _authRejected && _dashboard.simpleConnect
@@ -2641,6 +2659,7 @@ class TuiGatewayClient
     }
     // A ticket the Dashboard issued proves the credential is accepted again.
     _authRejected = false;
+    _idleRedialRefusals = null;
     _serverStarting = false;
     _authLatchEpoch = null;
     final uri = _webSocketUri(auth);
