@@ -23,7 +23,10 @@ const _credentialKeys = {
 };
 
 final _logWord = RegExp(r'[^\s<>"]+');
-final _parameterPair = RegExp(r'(^|&)([^&=]+)=[^&]+');
+final _queryPair = RegExp(r'(^|&)([^&=]+)=[^&]+');
+// Fragment routes can embed several sets of parameters. Keep every separator
+// so one pair never hides another, even in a malformed or nested fragment.
+final _fragmentPair = RegExp(r'(^|[?&#;])([^?&#;=]+)=[^?&#;]*');
 
 /// Masks credentials in URL queries, fragment queries and key=value fragments,
 /// including scheme-less paths and URLs embedded in exception messages.
@@ -39,34 +42,23 @@ String sanitizeUrlForLog(String text) {
     final cleanAddress = query < 0
         ? address
         : '${address.substring(0, query + 1)}'
-              '${_maskParameterValues(address.substring(query + 1))}';
+              '${_maskParameterValues(address.substring(query + 1), _queryPair)}';
     if (fragment < 0) return cleanAddress;
     final anchor = word.substring(fragment + 1);
-    final anchorQuery = anchor.indexOf('?');
-    if (anchorQuery >= 0) {
-      final route = anchor.substring(0, anchorQuery);
-      // A question mark in a bare parameter value is not a route delimiter.
-      if (!route.contains('=') && !route.contains('&')) {
-        return '$cleanAddress#$route?'
-            '${_maskParameterValues(anchor.substring(anchorQuery + 1))}';
-      }
-    }
-    return '$cleanAddress#${_maskParameterValues(anchor)}';
+    return '$cleanAddress#${_maskParameterValues(anchor, _fragmentPair)}';
   });
 }
 
-String _maskParameterValues(String parameters) => parameters.replaceAllMapped(
-  _parameterPair,
-  (pair) {
-    final name = pair[2]!;
-    String decoded;
-    try {
-      decoded = Uri.decodeQueryComponent(name).toLowerCase();
-    } on FormatException {
-      return pair[0]!;
-    } on ArgumentError {
-      return pair[0]!;
-    }
-    return _credentialKeys.contains(decoded) ? '${pair[1]}$name=***' : pair[0]!;
-  },
-);
+String _maskParameterValues(String parameters, RegExp pattern) =>
+    parameters.replaceAllMapped(pattern, (pair) {
+      final name = pair[2]!;
+      String decoded;
+      try {
+        decoded = Uri.decodeQueryComponent(name).toLowerCase();
+      } on FormatException {
+        return pair[0]!;
+      } on ArgumentError {
+        return pair[0]!;
+      }
+      return _credentialKeys.contains(decoded) ? '${pair[1]}$name=***' : pair[0]!;
+    });

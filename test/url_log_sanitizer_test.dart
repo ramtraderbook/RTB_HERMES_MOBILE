@@ -59,6 +59,26 @@ void main() {
     });
   }
 
+  test('redacts credentials after a second fragment delimiter', () {
+    debugPrint('redirect https://host/#/chat?view=1#token=sample');
+    expect(lines, ['redirect https://host/#/chat?view=1#token=***']);
+  });
+
+  test('decodes fragment keys for matching without rewriting them', () {
+    debugPrint('https://host/#/chat?%74OkEn=sample#%61ccess_token=next');
+    expect(lines, ['https://host/#/chat?%74OkEn=***#%61ccess_token=***']);
+  });
+
+  test('keeps routes and non-credential pairs between fragment queries', () {
+    debugPrint('/chat?view=all#ticket=first?/details?view=1&token=last#tail');
+    expect(lines, ['/chat?view=all#ticket=***?/details?view=1&token=***#tail']);
+  });
+
+  test('treats semicolons as delimiters only in the fragment', () {
+    debugPrint('/chat?view=a;token=label#/view;state=keep;TOKEN=sample;tab=1');
+    expect(lines, ['/chat?view=a;token=label#/view;state=keep;TOKEN=***;tab=1']);
+  });
+
   test('preserves fragments, ordering and non-secret query parameters', () {
     debugPrint(
       '/v1/ws?TiCkEt=a%26b%3Dc%23d&limit=5&%61ccess_token=a+b&'
