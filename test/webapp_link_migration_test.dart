@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -155,6 +156,73 @@ void main() {
       expect(service.restartRequired, isTrue);
       await expectSavedConnection(newUrl);
       expect(reconnects, [(id, newUrl), (id, newUrl)]);
+    });
+  }
+
+  const userUrl = 'https://other.example.net';
+  for (final (name, edit, expected) in <(
+    String,
+    SavedConnection? Function(SavedConnection),
+    List<(String, String, String?)>,
+  )>[
+    (
+      'restores the previous URL without overwriting a concurrent label edit',
+      (current) => current.copyWith(label: 'Renamed'),
+      [('a', 'Renamed', dashboard.toString())],
+    ),
+    (
+      'keeps a concurrent URL edit',
+      (current) => current.copyWith(dashboardUrl: userUrl),
+      [('a', 'A', userUrl)],
+    ),
+    ('does not resurrect a concurrently deleted connection', (_) => null, []),
+  ]) {
+    test('a failed reconnect $name', () async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final manager = await ConnectionManager.create(prefs);
+      addTearDown(manager.dispose);
+      const id = 'a';
+      await manager.upsertConnection(SavedConnection(
+        id: id, label: 'A', host: dashboard.host, port: dashboard.port,
+        apiKey: 'key', useHttps: true, dashboardUrl: dashboard.toString(),
+      ));
+      await manager.setActiveConnection(id);
+      final reconnectStarted = Completer<String>();
+      final finishReconnect = Completer<void>();
+      final service = productionWebappLinkMigration(
+        manager,
+        verifyAuthenticated: (_, _) async => WebappLinkResult.switched,
+        reconnect: (id) async {
+          reconnectStarted.complete(id);
+          await finishReconnect.future;
+          throw const SocketException('reconnect failed');
+        },
+        hasRetainedChats: (_) => true,
+      );
+
+      final result = service.acceptWithResult(id, dashboard);
+      try {
+        expect(await reconnectStarted.future, id);
+        final current = manager.getConnections().single;
+        expect(current.dashboardUrl, candidate.toString());
+        final edited = edit(current);
+        if (edited == null) {
+          await manager.deleteConnection(id);
+        } else {
+          await manager.upsertConnection(edited.copyWith(apiKey: ''));
+        }
+      } finally {
+        finishReconnect.complete();
+      }
+
+      expect(await result, WebappLinkResult.network);
+      expect(service.restartRequired, isFalse);
+      expect(
+        manager.getConnections().map((c) => (c.id, c.label, c.dashboardUrl)),
+        expected,
+      );
     });
   }
 
