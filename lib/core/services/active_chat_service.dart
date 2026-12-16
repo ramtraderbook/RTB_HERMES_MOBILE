@@ -319,9 +319,17 @@ const _legacyRecoveryPartialProjectionKey = '_legacyRecoveryPartialProjection';
 bool _isRecoverablePromptSessionRejection(Object error) =>
     error is TuiGatewayRpcError &&
     error.method == 'prompt.submit' &&
-    ((error.code == 4001 &&
-            (error.reason == null || error.reason == 'not_found')) ||
-        error.code == 4007);
+    switch (error.code) {
+      4001 => error.reason == 'not_found' ||
+          (error.reason == null &&
+              error.message.trim().toLowerCase() == 'session not found'),
+      // Legacy Hermes uses 4007 for other refusals too. Only this diagnostic
+      // explicitly says that the submit was refused and should be retried.
+      4007 => error.reason == null &&
+          error.message.trim().toLowerCase() ==
+              'session no longer live; retry resume',
+      _ => false,
+    };
 
 bool _isKnownPromptAdmissionRejection(Object error) =>
     error is TuiGatewayRpcError &&
@@ -395,9 +403,9 @@ bool activeChatPassiveActivityRequestStillCurrent({
 
 /// remote-live: whether a viewer that lost its socket while following
 /// another surface's turn rejoins the runtime after its recovery resume.
-/// A canonical session or a legacy runtime rebound on this socket can
-/// continue delivering live frames. Only viewers that attach on load and
-/// have no ownership conflict may follow the running turn.
+/// A canonical session or a legacy runtime with a proven contiguous replay
+/// on this socket can continue delivering live frames. Only viewers that
+/// attach on load and have no ownership conflict may follow the running turn.
 /// Note: `attachDesktopRuntimeOnLoad` is true for every chat in production,
 /// read-only connections included, so this does NOT keep read-only viewers
 /// from rejoining; only an ownership conflict does (comment-only fix, review
@@ -25738,10 +25746,15 @@ class ActiveChat with WidgetsBindingObserver {
     debugPrint('[active-chat] snapshot recovery start');
     // REVISION-4 BAJO 5: Hermes is asked once per loop, not every round.
     var verdictAsked = false;
+    int? legacyBindingAtTransportLoss;
     while (_canRecoverTurn(turnEpoch)) {
+      final retryDelay = _desktopRecoveryDelayForAttempt(attempt);
       final delay = _atLeastGatewayBackoff(
         gateway,
-        _desktopRecoveryDelayForAttempt(attempt),
+        retryDelay == Duration.zero &&
+                legacyBindingAtTransportLoss == _desktopTransportLosses
+            ? _desktopRecoveryFallbackDelay
+            : retryDelay,
       );
       attempt++;
       debugPrint('[active-chat] snapshot recovery attempt $attempt');
@@ -25811,6 +25824,11 @@ class ActiveChat with WidgetsBindingObserver {
         // REVISION-4 A: the socket is back; the loop reconciles the turn.
         if (gateway.isConnected) {
           _publishTransportState(ChatTransportState.connected);
+          // A binding-only answer cannot prove recovery. Keep the connection
+          // and roster checks, but don't resume again for the same loss.
+          if (legacyBindingAtTransportLoss == _desktopTransportLosses) {
+            continue;
+          }
         }
         if (gateway is! HermesDesktopSessionLifecycleGateway &&
             gateway is! HermesDesktopRecoverySessionLifecycleGateway) {
@@ -25861,6 +25879,7 @@ class ActiveChat with WidgetsBindingObserver {
           debugPrint(
             '[active-chat] snapshot recovery gave up kind=legacy_binding attempts=$attempt',
           );
+          legacyBindingAtTransportLoss = _desktopTransportLosses;
           _degradeLegacyTurnRecovery(turnEpoch, originalError);
           continue;
         }
@@ -29110,7 +29129,8 @@ class ActiveChat with WidgetsBindingObserver {
     canonicalSessions:
         gateway is TuiGatewayClient && gateway.usesCanonicalSessions,
     legacyRuntimeRebound:
-        gateway is TuiGatewayClient && !gateway.usesCanonicalSessions,
+        gateway is TuiGatewayClient &&
+        gateway.hasContiguousLegacyReplay(snapshot.runtimeSessionId),
     attachesRuntimeOnLoad: _attachDesktopRuntimeOnLoad,
     ownershipConflict: mutationsBlockedByOwnershipConflict,
   );

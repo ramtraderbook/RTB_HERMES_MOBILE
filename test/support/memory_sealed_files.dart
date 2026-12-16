@@ -18,8 +18,10 @@ class MemorySealedFileIo implements SealedFileIo {
   static final Map<String, MemorySealedFileIo> families = {};
 
   /// Every family of [SealedLocalFiles] in memory again, with no hook.
-  static void install() {
+  /// Clear files as well when the next test will use a fresh key store.
+  static void install({bool clearFiles = false}) {
     for (final io in families.values) {
+      if (clearFiles) io.files.clear();
       io.resetHooks();
     }
     SealedLocalFiles.ioForTesting = (family, _) => of(family);

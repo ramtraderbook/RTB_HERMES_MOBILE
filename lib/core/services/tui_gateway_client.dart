@@ -2034,6 +2034,7 @@ class TuiGatewayClient
     _runtimeReaders.remove(runtime);
     _retireWatchdogRuntime(runtime);
     _withheldTurnEnds.remove(runtime);
+    _contiguousLegacyReplay.remove(runtime);
     _replayCoordinator.forget(runtime);
     final generation = _socketGeneration;
     _releasedRuntimes
@@ -2115,6 +2116,7 @@ class TuiGatewayClient
   int _lossNotedGeneration = -1;
 
   final ReplayCoordinator _replayCoordinator = ReplayCoordinator();
+  final Set<String> _contiguousLegacyReplay = {};
   bool _replayInFlight = false;
   static const int _maxConcurrentReplayRequests = 4;
   String? _replayEpoch;
@@ -2276,6 +2278,14 @@ class TuiGatewayClient
 
   /// Runtimes that skipped a truncated replay and must catch up from history.
   Stream<String> get replayHistoryGaps => _replayHistoryGaps.stream;
+
+  /// Whether this socket proved that the legacy runtime's event stream
+  /// continued from its previous watermark, without skipping any frames.
+  bool hasContiguousLegacyReplay(String runtime) =>
+      _connected &&
+      !_sessionAuthority.isCanonical &&
+      _contiguousLegacyReplay.contains(runtime) &&
+      !_replayCoordinator.isQuarantined(runtime);
 
   @override
   bool get isConnected => _connected;
@@ -2741,6 +2751,7 @@ class TuiGatewayClient
       }
       _capabilityCache.resetForReconnect();
       _relayCloseCode = null;
+      _contiguousLegacyReplay.clear();
       _connected = true;
       _connectedAt = _now();
       TrafficCounter.instance.socketOpened(again: _hasBeenUp);
@@ -3531,8 +3542,12 @@ class TuiGatewayClient
                   replayed: true,
                 );
               }
-              if (skippedWindow && !_replayHistoryGaps.isClosed) {
-                _replayHistoryGaps.add(entry.key);
+              if (skippedWindow) {
+                if (!_replayHistoryGaps.isClosed) {
+                  _replayHistoryGaps.add(entry.key);
+                }
+              } else {
+                _contiguousLegacyReplay.add(entry.key);
               }
             }
           } catch (_) {

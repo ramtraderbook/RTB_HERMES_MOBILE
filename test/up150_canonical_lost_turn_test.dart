@@ -218,7 +218,7 @@ void main() {
           },
         );
   });
-  tearDown(MemorySealedFileIo.install);
+  tearDown(() => MemorySealedFileIo.install(clearFiles: true));
 
   Future<void> withServer(
     Future<void> Function(CanonicalAuthorityServer server) body,

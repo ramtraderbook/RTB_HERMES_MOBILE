@@ -7,6 +7,7 @@ import 'package:hermes_android/core/models/project_files.dart';
 import 'package:hermes_android/core/services/desktop_control_gateway.dart';
 import 'package:hermes_android/core/theme/app_theme.dart';
 import 'package:hermes_android/core/utils/chat_file_path_policy.dart';
+import 'package:hermes_android/core/widgets/artifact_viewer/artifact_html_policy.dart';
 import 'package:hermes_android/core/widgets/artifact_viewer/artifact_viewer_screen.dart';
 import 'package:hermes_android/core/widgets/chat/chat_file_loader.dart';
 import 'package:hermes_android/core/widgets/chat/chat_file_viewer_screen.dart';
@@ -170,12 +171,14 @@ void main() {
         findsOneWidget,
         reason: name,
       );
-      // Same isolation as a delivered file: no network, no bridge, nothing
-      // loaded from a URL or from disk.
+      // Same isolation as a delivered file: no network or disk loads, and
+      // only HTML gets the guarded channel for confirming tapped links.
       final web = webPlatform.last;
       expect(web.loadedHtml, hasLength(1), reason: name);
       expect(web.loadedHtml.single, contains("default-src 'none'"));
-      expect(web.javaScriptChannels, isEmpty, reason: name);
+      expect(web.javaScriptChannels, [
+        if (name == 'page.html') ArtifactHtmlLinkBridge.channelName,
+      ], reason: name);
       expect(web.loadedFiles, isEmpty, reason: name);
       expect(web.loadedRequests, isEmpty, reason: name);
       // The source is one touch away.
@@ -558,7 +561,7 @@ void main() {
       expect(find.byKey(const ValueKey('artifact-viewer-webview')), findsOne);
       final web = webPlatform.last;
       expect(web.loadedHtml.single, contains("default-src 'none'"));
-      expect(web.javaScriptChannels, isEmpty);
+      expect(web.javaScriptChannels, [ArtifactHtmlLinkBridge.channelName]);
       expect(web.loadedRequests, isEmpty);
     });
 

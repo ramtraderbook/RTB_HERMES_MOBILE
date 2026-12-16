@@ -103,6 +103,7 @@ Future<_Rig> _legacyRig(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   final secure = <String, String>{};
+  const secureStorage = MethodChannel('plugins.it_nomads.com/flutter_secure_storage');
   setUp(() {
     LocalConversationCleanupFence.resetForTesting();
     TurnOutboxStore.resetSerializationForTesting();
@@ -110,7 +111,7 @@ void main() {
     secure.clear();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(
-          const MethodChannel('plugins.it_nomads.com/flutter_secure_storage'),
+          secureStorage,
           (call) async {
             final args = (call.arguments as Map).cast<String, dynamic>();
             switch (call.method) {
@@ -127,7 +128,11 @@ void main() {
           },
         );
   });
-  tearDown(MemorySealedFileIo.install);
+  tearDown(() {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(secureStorage, null);
+    MemorySealedFileIo.install(clearFiles: true);
+  });
 
   group('M3 re-bind the session Hermes let go (legacy)', () {
     Future<void> withLegacy(
@@ -190,6 +195,28 @@ void main() {
         expect(rig.events, isNot(contains(ActiveChatEvent.error)));
       }),
     );
+
+    for (final (code, message) in [
+      (4001, 'permission denied'),
+      (4007, 'session not found'),
+    ]) {
+      test(
+        'unmarked prompt rejection $code does not rebind or resend',
+        () => withLegacy((server) async {
+          final rig = await _legacyRig(server);
+          final resumes = server.calls('session.resume').length;
+          server.failNextSubmit = (code: code, message: message);
+
+          expect(await rig.send('B'), isFalse);
+
+          expect(submitTargets(server), [LegacyTuiGatewayServer.runtime]);
+          expect(server.calls('session.resume'), hasLength(resumes));
+          expect(server.submitLog, isEmpty);
+          expect(rig.chat.state, ChatPipelineState.failed);
+          expect(rig.chat.desktopRuntimeSessionId, isNull);
+        }),
+      );
+    }
 
     test(
       'Stop on a runtime id Hermes re-minted: re-attached through the '

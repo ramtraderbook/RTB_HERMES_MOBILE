@@ -194,7 +194,7 @@ void main() {
           },
         );
   });
-  tearDown(MemorySealedFileIo.install);
+  tearDown(() => MemorySealedFileIo.install(clearFiles: true));
 
   group('M2 prompt.submit written, reply lost (legacy)', () {
     test(

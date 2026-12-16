@@ -69,7 +69,7 @@ void main() {
           },
         );
   });
-  tearDown(MemorySealedFileIo.install);
+  tearDown(() => MemorySealedFileIo.install(clearFiles: true));
 
   for (final missed in [false, true]) {
     test(
