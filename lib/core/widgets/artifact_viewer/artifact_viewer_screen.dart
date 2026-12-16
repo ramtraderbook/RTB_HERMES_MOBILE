@@ -5,7 +5,6 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'package:flutter/gestures.dart' show kPrimaryButton, kTouchSlop;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:highlight/highlight.dart' show highlight, Node;
@@ -638,9 +637,8 @@ class _HtmlArtifactViewState extends State<_HtmlArtifactView> {
   late final _watch = widget.rendererWatch;
   WebViewController? _controller;
   ArtifactHtmlNavigationPolicy? _policy;
+  ArtifactHtmlLinkBridge? _linkBridge;
   Future<void> _pending = Future<void>.value();
-  int? _tapPointer;
-  Offset? _tapStart;
 
   @override
   void initState() {
@@ -669,7 +667,9 @@ class _HtmlArtifactViewState extends State<_HtmlArtifactView> {
       );
       _controller = controller;
       _policy = policy;
-      _pending = _configureAndLoad(controller, policy);
+      final linkBridge = widget.svg ? null : ArtifactHtmlLinkBridge();
+      _linkBridge = linkBridge;
+      _pending = _configureAndLoad(controller, policy, linkBridge);
     } catch (_) {
       _dropController();
     }
@@ -680,7 +680,7 @@ class _HtmlArtifactViewState extends State<_HtmlArtifactView> {
     _controller = null;
     _policy?.clearUserTap();
     _policy = null;
-    _clearPointer();
+    _linkBridge = null;
     if (controller != null) _watch?.forget(controller);
   }
 
@@ -714,40 +714,10 @@ class _HtmlArtifactViewState extends State<_HtmlArtifactView> {
     return accepted && _isCurrent(controller);
   }
 
-  void _clearPointer() {
-    _tapPointer = null;
-    _tapStart = null;
-  }
-
-  void _pointerDown(PointerDownEvent event) {
-    _policy?.clearUserTap();
-    final singlePrimary =
-        _tapPointer == null && event.buttons == kPrimaryButton;
-    _tapPointer = singlePrimary ? event.pointer : null;
-    _tapStart = singlePrimary ? event.position : null;
-  }
-
-  bool _withinTapSlop(PointerEvent event) {
-    final start = _tapStart;
-    return start != null && (event.position - start).distance < kTouchSlop;
-  }
-
-  void _pointerMove(PointerMoveEvent event) {
-    if (event.pointer == _tapPointer && !_withinTapSlop(event)) {
-      _tapStart = null;
-    }
-  }
-
-  void _pointerUp(PointerUpEvent event) {
-    if (widget.svg || (event.pointer == _tapPointer && _withinTapSlop(event))) {
-      _policy?.registerUserTap();
-    }
-    _clearPointer();
-  }
-
   Future<void> _configureAndLoad(
     WebViewController controller,
     ArtifactHtmlNavigationPolicy policy,
+    ArtifactHtmlLinkBridge? linkBridge,
   ) async {
     try {
       await configureArtifactWebView(
@@ -761,8 +731,17 @@ class _HtmlArtifactViewState extends State<_HtmlArtifactView> {
               },
       );
       if (!_isCurrent(controller)) return;
-      if (!widget.svg) {
+      if (linkBridge != null) {
         await silenceArtifactHtmlDialogs(controller);
+        if (!_isCurrent(controller)) return;
+        await controller.addJavaScriptChannel(
+          ArtifactHtmlLinkBridge.channelName,
+          onMessageReceived: (message) {
+            if (!_isCurrent(controller)) return;
+            final href = linkBridge.reportedHref(message.message);
+            if (href != null) policy.registerLinkClick(href);
+          },
+        );
         if (!_isCurrent(controller)) return;
         // Install after the navigation delegate, before any guest scripts run.
         await _watch?.watch(controller, () => _fail(controller));
@@ -781,10 +760,15 @@ class _HtmlArtifactViewState extends State<_HtmlArtifactView> {
         scripts ? JavaScriptMode.unrestricted : JavaScriptMode.disabled,
       );
       if (!_isCurrent(controller)) return;
+      _policy?.clearUserTap();
       await controller.loadHtmlString(
         widget.svg
             ? buildGuardedSvgHtml(widget.html)
-            : buildGuardedArtifactHtml(widget.html, scriptsEnabled: scripts),
+            : buildGuardedArtifactHtml(
+                widget.html,
+                scriptsEnabled: scripts,
+                linkBridge: _linkBridge,
+              ),
       );
     } catch (_) {
       _fail(controller);
@@ -809,16 +793,15 @@ class _HtmlArtifactViewState extends State<_HtmlArtifactView> {
         onRetry: () => setState(_start),
       );
     }
+    final webView = WebViewWidget(
+      key: const ValueKey('artifact-viewer-webview'),
+      controller: controller,
+    );
+    if (!widget.svg) return webView;
     return Listener(
       behavior: HitTestBehavior.translucent,
-      onPointerDown: widget.svg ? null : _pointerDown,
-      onPointerMove: widget.svg ? null : _pointerMove,
-      onPointerUp: _pointerUp,
-      onPointerCancel: (_) => _clearPointer(),
-      child: WebViewWidget(
-        key: const ValueKey('artifact-viewer-webview'),
-        controller: controller,
-      ),
+      onPointerUp: (_) => _policy?.registerUserTap(),
+      child: webView,
     );
   }
 }

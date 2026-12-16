@@ -222,6 +222,23 @@ void main() {
     expect(controller.loadedRequests, isEmpty);
   });
 
+  testWidgets('a non-link tap does not authorize a navigation prompt', (
+    tester,
+  ) async {
+    await _open(tester);
+    final controller = web.last;
+    await tester.tapAt(tester.getCenter(find.byKey(_webView)));
+    expect(
+      await controller.navigationDelegate!.request('https://example.com/docs'),
+      NavigationDecision.prevent,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Open this link?'), findsNothing);
+    expect(launcher.launches, isEmpty);
+    expect(controller.loadedHtml, hasLength(1));
+    expect(controller.loadedRequests, isEmpty);
+  });
+
   testWidgets('SVG still opens a tapped web link without HTML confirmation', (
     tester,
   ) async {

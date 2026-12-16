@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -14,9 +15,9 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 /// * blocks every main-frame navigation (meta refresh, `location.href`,
 ///   `window.open`, `target=_blank`, form posts) — the WebView never leaves
 ///   the initial document;
-/// * hands an `http(s)` URL to the external browser only when the navigation
-///   follows a real tap inside the WebView ([registerUserTap]); scripted or
-///   timed navigations are dropped silently and never launch anything;
+/// * offers to open an `http(s)` URL only when the main-frame request matches
+///   the href reported by the trusted HTML click listener; other requests are
+///   dropped silently. The script-disabled SVG viewer keeps its tap behavior;
 /// * never launches non-web schemes (`file:`, `intent:`, `javascript:`,
 ///   `data:`, `content:` …);
 /// * wraps the document in a Content-Security-Policy that denies every
@@ -25,9 +26,9 @@ import 'package:webview_flutter_android/webview_flutter_android.dart';
 ///   `window.open` to a no-op.
 ///
 /// Inline JavaScript runs by default, with the same trust model as Desktop's
-/// `<iframe sandbox="allow-scripts">` (no same-origin): the WebView exposes no
-/// JavaScript channel, has file/content access off, cannot fetch anything
-/// (CSP), cannot navigate, cannot open windows and cannot launch `intent:` or
+/// `<iframe sandbox="allow-scripts">` (no same-origin): the WebView has only
+/// an authenticated link-click channel, disables file/content access, cannot
+/// fetch anything (CSP), cannot navigate, cannot open windows or launch `intent:` or
 /// any other non-web scheme. A script can at most redraw its own document, so
 /// asking the user to opt in only added friction without adding protection.
 /// JavaScript is still disabled while the WebView is configured and for SVG.
@@ -43,37 +44,45 @@ class ArtifactHtmlNavigationPolicy {
   final Future<bool> Function(Uri uri) _launchExternal;
   final DateTime Function() _clock;
 
-  /// How long after a pointer-up inside the WebView a navigation request is
-  /// still attributed to that tap.
+  /// How long a click report can authorize a matching navigation request.
   final Duration tapWindow;
 
   /// When set, even a tapped web link must be approved before leaving the app.
   final Future<bool> Function(Uri uri)? confirmExternal;
 
-  DateTime? _lastTap;
+  ({DateTime at, Uri? href})? _lastTap;
   bool _confirming = false;
 
+  void registerLinkClick(String href) {
+    clearUserTap();
+    final uri = Uri.tryParse(href);
+    if (!_confirming && uri != null && isExternalWebLink(uri)) {
+      _lastTap = (at: _clock(), href: uri);
+    }
+  }
+
+  /// Retains pointer-based authorization for callers outside the HTML
+  /// artifact viewer, including its script-disabled SVG image path.
   void registerUserTap() {
-    if (!_confirming) _lastTap = _clock();
+    if (!_confirming) _lastTap = (at: _clock(), href: null);
   }
 
   void clearUserTap() => _lastTap = null;
 
-  bool _consumeTap() {
+  bool _consumeTap(Uri? uri) {
     final tap = _lastTap;
-    _lastTap = null;
-    if (tap == null) return false;
-    final elapsed = _clock().difference(tap);
+    clearUserTap();
+    if (tap == null || (tap.href != null && tap.href != uri)) return false;
+    final elapsed = _clock().difference(tap.at);
     return !elapsed.isNegative && elapsed <= tapWindow;
   }
 
   /// Navigation-delegate callback. Always prevents the navigation; the only
   /// possible side effect is opening a tapped web link externally.
   NavigationDecision onNavigationRequest(NavigationRequest request) {
-    // Each tap authorises at most one launch, and any main-frame request
-    // consumes it so a later scripted navigation cannot reuse it.
-    final userTap = request.isMainFrame && _consumeTap();
+    // Any main-frame request consumes the click, matched or not.
     final uri = Uri.tryParse(request.url);
+    final userTap = request.isMainFrame && _consumeTap(uri);
     if (userTap && !_confirming && uri != null && isExternalWebLink(uri)) {
       unawaited(_launch(uri));
     }
@@ -139,18 +148,67 @@ const String _windowOpenLock =
     '{value:function(){return null;},writable:true,enumerable:true,'
     'configurable:false});}catch(e){}})();</script>';
 
+/// Authenticates click reports: guest scripts can call the channel directly,
+/// so the listener keeps a per-document secret outside the guest DOM.
+final class ArtifactHtmlLinkBridge {
+  static const channelName = 'ArtifactLinkClick';
+
+  String? _prefix;
+
+  String? reportedHref(String message) {
+    final prefix = _prefix;
+    if (prefix == null || !message.startsWith(prefix)) return null;
+    return message.substring(prefix.length);
+  }
+
+  String _newDocumentListener() {
+    final random = Random.secure();
+    final nonce = base64UrlEncode(List.generate(16, (_) => random.nextInt(256)));
+    final prefix = '$nonce:';
+    _prefix = prefix;
+    // Install first, remove the script carrying the secret, and capture the
+    // native APIs before guest code can replace them. The composed path finds
+    // the anchor even when the click target is a child of the link.
+    return '''<script>(function(){
+      document.currentScript.remove();
+      const send = $channelName.postMessage.bind($channelName);
+      const prefix = ${jsonEncode(prefix)};
+      const call = Function.prototype.call.bind(Function.prototype.call);
+      const path = Event.prototype.composedPath;
+      const href = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'href').get;
+      window.addEventListener('click', function(event){
+        if (!event.isTrusted) return;
+        const nodes = call(path, event);
+        for (let i = 0; i < nodes.length; i++) {
+          let url;
+          try { url = call(href, nodes[i]); } catch (_) { continue; }
+          send(prefix + url);
+          return;
+        }
+        send(prefix);
+      }, true);
+    })();</script>''';
+  }
+}
+
 final RegExp _leadingDoctype = RegExp(
   r'^\s*<!doctype[^>]*>',
   caseSensitive: false,
 );
 
-/// Wraps [html] with the guard CSP (and the `window.open` lock when scripts
-/// are on), keeping a leading `<!doctype>` first so standards mode survives.
-String buildGuardedArtifactHtml(String html, {required bool scriptsEnabled}) {
+/// Wraps [html] with the guard CSP and, when scripts are enabled, installs the
+/// window lock and optional click listener before any guest scripts run.
+/// A leading `<!doctype>` stays first so standards mode survives.
+String buildGuardedArtifactHtml(
+  String html, {
+  required bool scriptsEnabled,
+  ArtifactHtmlLinkBridge? linkBridge,
+}) {
   final csp = artifactContentSecurityPolicy(scriptsEnabled: scriptsEnabled);
   final guard =
       '<meta http-equiv="Content-Security-Policy" content="$csp">'
-      '${scriptsEnabled ? _windowOpenLock : ''}';
+      '${scriptsEnabled ? _windowOpenLock : ''}'
+      '${scriptsEnabled ? linkBridge?._newDocumentListener() ?? '' : ''}';
   final doctype = _leadingDoctype.firstMatch(html);
   if (doctype == null) return '$guard$html';
   return '${doctype.group(0)}$guard${html.substring(doctype.end)}';

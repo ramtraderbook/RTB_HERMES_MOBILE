@@ -58,7 +58,7 @@ void main() {
     test(
       'a tapped http(s) link opens externally and never navigates',
       () async {
-        policy.registerUserTap();
+        policy.registerLinkClick('https://example.com/docs');
         expect(nav('https://example.com/docs'), NavigationDecision.prevent);
         await Future<void>.delayed(Duration.zero);
         expect(launched, [Uri.parse('https://example.com/docs')]);
@@ -85,7 +85,7 @@ void main() {
     );
 
     test('file:///etc/passwd in an iframe or main frame is blocked', () async {
-      policy.registerUserTap();
+      policy.registerLinkClick('file:///etc/passwd');
       expect(
         nav('file:///etc/passwd', mainFrame: false),
         NavigationDecision.prevent,
@@ -105,7 +105,7 @@ void main() {
         'tel:123',
         'https:///no-host',
       ]) {
-        policy.registerUserTap();
+        policy.registerLinkClick(url);
         expect(nav(url), NavigationDecision.prevent, reason: url);
       }
       await Future<void>.delayed(Duration.zero);
@@ -113,7 +113,7 @@ void main() {
     });
 
     test('a stale tap does not authorise a later scripted redirect', () async {
-      policy.registerUserTap();
+      policy.registerLinkClick('https://evil.example/late');
       now = now.add(const Duration(seconds: 5));
       expect(nav('https://evil.example/late'), NavigationDecision.prevent);
       await Future<void>.delayed(Duration.zero);
@@ -121,18 +121,29 @@ void main() {
     });
 
     test('one tap authorises at most one launch', () async {
-      policy.registerUserTap();
-      nav('https://example.com/a');
-      nav('https://evil.example/chained');
+      policy.registerLinkClick('https://example.com/a');
+      expect(nav('https://example.com/a'), NavigationDecision.prevent);
+      expect(nav('https://example.com/a'), NavigationDecision.prevent);
       await Future<void>.delayed(Duration.zero);
       expect(launched, [Uri.parse('https://example.com/a')]);
     });
 
-    test('a subframe request consumes nothing and launches nothing', () async {
-      policy.registerUserTap();
-      nav('https://ads.example/frame', mainFrame: false);
+    test('a different path cannot reuse a click on the same host', () async {
+      policy.registerLinkClick('https://example.com/docs');
+      expect(nav('https://example.com/other'), NavigationDecision.prevent);
+      expect(nav('https://example.com/docs'), NavigationDecision.prevent);
       await Future<void>.delayed(Duration.zero);
       expect(launched, isEmpty);
+    });
+
+    test('a subframe request consumes nothing and launches nothing', () async {
+      const url = 'https://example.com/docs';
+      policy.registerLinkClick(url);
+      expect(nav(url, mainFrame: false), NavigationDecision.prevent);
+      expect(launched, isEmpty);
+      expect(nav(url), NavigationDecision.prevent);
+      await Future<void>.delayed(Duration.zero);
+      expect(launched, [Uri.parse(url)]);
     });
 
     test('default launcher uses the external browser', () async {

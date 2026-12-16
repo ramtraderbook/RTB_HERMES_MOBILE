@@ -52,6 +52,13 @@ void main() {
     });
   }
 
+  for (final name in ['ticket', 'token', 'access_token']) {
+    test('redacts $name in a hash-router query without changing the route', () {
+      debugPrint('redirect https://host/#/chat?$name=sample&x=1');
+      expect(lines, ['redirect https://host/#/chat?$name=***&x=1']);
+    });
+  }
+
   test('preserves fragments, ordering and non-secret query parameters', () {
     debugPrint(
       '/v1/ws?TiCkEt=a%26b%3Dc%23d&limit=5&%61ccess_token=a+b&'
@@ -59,7 +66,7 @@ void main() {
     );
     expect(lines, [
       '/v1/ws?TiCkEt=***&limit=5&%61ccess_token=***&'
-          'ticket=***&format=raw#view?ticket=fragment',
+          'ticket=***&format=raw#view?ticket=***',
     ]);
   });
 
@@ -76,10 +83,10 @@ void main() {
 
   test('plain fragments and paths without credentials are unchanged', () {
     debugPrint('see https://example.test/a#section or /a#state=keep');
-    debugPrint('https://example.test/path&token=filename#view?ticket=section');
+    debugPrint('https://example.test/path&token=filename#view?tab=section');
     expect(lines, [
       'see https://example.test/a#section or /a#state=keep',
-      'https://example.test/path&token=filename#view?ticket=section',
+      'https://example.test/path&token=filename#view?tab=section',
     ]);
   });
 

@@ -89,6 +89,17 @@ void main() {
     }
   }
 
+  void reportTrustedLink(FakeWebViewController web, String url) {
+    // The fake does not execute JavaScript. Reproduce the message the injected
+    // listener sends, using this document's prefix from the rendered fixture.
+    final prefix = RegExp(r'const prefix = "([A-Za-z0-9_=-]+:)";')
+        .firstMatch(web.loadedHtml.single)!
+        .group(1)!;
+    web.channelHandlers[ArtifactHtmlLinkBridge.channelName]!(
+      JavaScriptMessage(message: '$prefix$url'),
+    );
+  }
+
   group('HTML', () {
     const malicious =
         '<!doctype html><html><head>'
@@ -120,9 +131,15 @@ void main() {
         html.indexOf('Object.defineProperty(window,"open"'),
         allOf(isNonNegative, lessThan(html.indexOf('location.href'))),
       );
-      // Lock-down happens before the load and never exposes a bridge.
+      // Configure only the click bridge, and install its listener before
+      // guest scripts can replace any of the browser APIs it uses.
       expect(web.javaScriptModes.first, JavaScriptMode.disabled);
-      expect(web.javaScriptChannels, isEmpty);
+      expect(web.javaScriptChannels, [ArtifactHtmlLinkBridge.channelName]);
+      expect(html, contains('document.currentScript.remove()'));
+      expect(
+        html.indexOf('if (!event.isTrusted) return;'),
+        allOf(isNonNegative, lessThan(html.indexOf('location.href'))),
+      );
       expect(web.loadedFiles, isEmpty);
       expect(web.loadedRequests, isEmpty);
       expect(settings.fileAccessOff, 1);
@@ -144,7 +161,11 @@ void main() {
         host(viewer('page.html', 'text/html', text(malicious))),
       );
       await settle(tester);
-      final delegate = webPlatform.last.navigationDelegate!;
+      final web = webPlatform.last;
+      final delegate = web.navigationDelegate!;
+      web.channelHandlers[ArtifactHtmlLinkBridge.channelName]!(
+        const JavaScriptMessage(message: 'https://evil.example/refresh'),
+      );
 
       for (final url in [
         'https://evil.example/refresh',
@@ -172,14 +193,11 @@ void main() {
       await settle(tester);
 
       Future<void> tapLink() async {
-        await tester.tap(
-          find.byKey(const ValueKey('fake-platform-webview')),
-          warnIfMissed: false,
-        );
+        final web = webPlatform.last;
+        const url = 'https://example.com/docs';
+        reportTrustedLink(web, url);
         expect(
-          await webPlatform.last.navigationDelegate!.request(
-            'https://example.com/docs',
-          ),
+          await web.navigationDelegate!.request(url),
           NavigationDecision.prevent,
         );
         await tester.pumpAndSettle();
@@ -215,11 +233,12 @@ void main() {
         'javascript:alert(1)',
         'data:text/html,x',
       ]) {
-        await tester.tap(
-          find.byKey(const ValueKey('fake-platform-webview')),
-          warnIfMissed: false,
+        final web = webPlatform.last;
+        reportTrustedLink(web, url);
+        expect(
+          await web.navigationDelegate!.request(url),
+          NavigationDecision.prevent,
         );
-        await webPlatform.last.navigationDelegate!.request(url);
       }
       await settle(tester);
       expect(launcher.launches, isEmpty);
@@ -273,7 +292,8 @@ void main() {
       expect(identical(reopened, first), isFalse);
       expect(reopened.loadedHtml, hasLength(1));
       expect(reopened.javaScriptMode, JavaScriptMode.unrestricted);
-      expect(reopened.javaScriptChannels, isEmpty);
+      expect(reopened.javaScriptChannels, [ArtifactHtmlLinkBridge.channelName]);
+      expect(reopened.loadedHtml.single, isNot(first.loadedHtml.single));
     });
 
     testWidgets('SVG renders as an image with no scripts toggle', (
@@ -293,6 +313,7 @@ void main() {
       await settle(tester);
       final web = webPlatform.last;
       expect(web.javaScriptMode, JavaScriptMode.disabled);
+      expect(web.javaScriptChannels, isEmpty);
       expect(web.loadedHtml.single, contains('data:image/svg+xml;base64,'));
       expect(
         find.byKey(const ValueKey('artifact-viewer-scripts-toggle')),
