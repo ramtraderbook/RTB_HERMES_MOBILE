@@ -1901,6 +1901,8 @@ class TuiGatewayClient
   StreamSubscription<dynamic>? _subscription;
   final StreamController<TuiGatewayEvent> _events =
       StreamController<TuiGatewayEvent>.broadcast();
+  final StreamController<String> _replayHistoryGaps =
+      StreamController<String>.broadcast();
   final Map<int, _PendingRpc> _pending = {};
   final Map<String, _OpenServerRequest> _openServerRequests = {};
   // Approval queue `request_id` → JSON-RPC server request id (`srq-…`).
@@ -2256,6 +2258,9 @@ class TuiGatewayClient
 
   @override
   Stream<TuiGatewayEvent> get events => _events.stream;
+
+  /// Runtimes that skipped a truncated replay and must catch up from history.
+  Stream<String> get replayHistoryGaps => _replayHistoryGaps.stream;
 
   @override
   bool get isConnected => _connected;
@@ -3483,9 +3488,11 @@ class TuiGatewayClient
               _replayCoordinator.abandonTransaction(entry.key);
               continue;
             }
+            var skippedWindow = false;
             final decision = _replayCoordinator.validateReplay(
               entry.key,
               result,
+              onSkippedWindow: () => skippedWindow = true,
             );
             if (decision is ReplayBatchRetireTransport) {
               _handleMalformedFrame(generation, channel);
@@ -3508,6 +3515,9 @@ class TuiGatewayClient
                   channel,
                   replayed: true,
                 );
+              }
+              if (skippedWindow && !_replayHistoryGaps.isClosed) {
+                _replayHistoryGaps.add(entry.key);
               }
             }
           } catch (_) {
@@ -12157,6 +12167,7 @@ class TuiGatewayClient
     _closed = true;
     await _disconnectTransport('client_dispose');
     if (!_events.isClosed) await _events.close();
+    if (!_replayHistoryGaps.isClosed) await _replayHistoryGaps.close();
     _link.notify();
   }
 }

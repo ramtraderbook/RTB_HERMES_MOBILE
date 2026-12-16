@@ -305,7 +305,11 @@ final class ReplayCoordinator {
     return ReplayLiveDisposition.dispatch;
   }
 
-  ReplayBatchDecision validateReplay(String runtime, Object? result) {
+  ReplayBatchDecision validateReplay(
+    String runtime,
+    Object? result, {
+    void Function()? onSkippedWindow,
+  }) {
     final transaction = _transactions[runtime];
     if (transaction == null || transaction.closed) {
       return const ReplayBatchQuarantine('replay transaction is not current');
@@ -348,6 +352,7 @@ final class ReplayCoordinator {
       _transactions.remove(runtime);
       final watermark = cursor;
       _recordWatermark(runtime, watermark);
+      onSkippedWindow?.call();
       return ReplayBatchCommit(const <SessionGatewayEvent>[], newer, watermark);
     }
     final decision = ReplayBatchProof.validate(

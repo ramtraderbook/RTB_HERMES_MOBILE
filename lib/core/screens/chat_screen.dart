@@ -12818,6 +12818,9 @@ class _ChatScreenState extends State<ChatScreen>
       // Stopped on its way out: the Stop that was pressed already says it.
       return _sendRefused('stopped');
     }
+    if (delivery.current.state == PreparedTurnState.ambiguous) {
+      return _sendRefused('deliveryUnconfirmed', notice: str?.chaAmbiguousRestored);
+    }
     return _sendRefused('notAccepted', notice: str?.chaSendNotSentRetry);
   }
 

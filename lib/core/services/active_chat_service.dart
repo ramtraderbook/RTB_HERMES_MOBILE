@@ -314,12 +314,15 @@ const _legacyRecoveryPartialProjectionKey = '_legacyRecoveryPartialProjection';
 bool _isRecoverablePromptSessionRejection(Object error) =>
     error is TuiGatewayRpcError &&
     error.method == 'prompt.submit' &&
-    error.code == 4001;
+    ((error.code == 4001 &&
+            (error.reason == null || error.reason == 'not_found')) ||
+        error.code == 4007);
 
 bool _isKnownPromptAdmissionRejection(Object error) =>
     error is TuiGatewayRpcError &&
     error.method == 'prompt.submit' &&
     (error.code == 4001 ||
+        error.code == 4007 ||
         (error.code == 4090 &&
             (error.reason == _sessionNotOwnedReason ||
                 error.reason == _maxConcurrentSessionsReason ||
@@ -387,11 +390,9 @@ bool activeChatPassiveActivityRequestStillCurrent({
 
 /// remote-live: whether a viewer that lost its socket while following
 /// another surface's turn rejoins the runtime after its recovery resume.
-/// Only a snapshot that still runs a turn, on a canonical connection (its
-/// session ledger admits every frame after the snapshot cut; a legacy replay
-/// socket withholds the frames of a rebound running runtime, so a rejoin
-/// there would cycle watchdog → loss → resume for the whole turn), and only
-/// for a chat that owns a runtime on load and has no ownership conflict.
+/// A canonical session or a legacy runtime rebound on this socket can
+/// continue delivering live frames. Only viewers that attach on load and
+/// have no ownership conflict may follow the running turn.
 /// Note: `attachDesktopRuntimeOnLoad` is true for every chat in production,
 /// read-only connections included, so this does NOT keep read-only viewers
 /// from rejoining; only an ownership conflict does (comment-only fix, review
@@ -400,11 +401,12 @@ bool activeChatPassiveActivityRequestStillCurrent({
 bool activeChatViewerRejoinsRunningForeignTurn({
   required bool snapshotRunning,
   required bool canonicalSessions,
+  bool legacyRuntimeRebound = false,
   required bool attachesRuntimeOnLoad,
   required bool ownershipConflict,
 }) =>
     snapshotRunning &&
-    canonicalSessions &&
+    (canonicalSessions || legacyRuntimeRebound) &&
     attachesRuntimeOnLoad &&
     !ownershipConflict;
 
@@ -5428,6 +5430,8 @@ class ActiveChat with WidgetsBindingObserver {
   bool? _turnIdempotencySupported;
   bool _turnIdempotencyInvalid = false;
   StreamSubscription<TuiGatewayEvent>? _desktopEventSubscription;
+  StreamSubscription<String>? _replayGapSubscription;
+  bool _replayGapReadInFlight = false;
   int? _desktopTerminalSequence;
   int? _desktopTerminalTransportGeneration;
   Object? _desktopTerminalProducerChannel;
@@ -14256,6 +14260,7 @@ class ActiveChat with WidgetsBindingObserver {
     required int limit,
     required int offset,
     bool olderDisplayPage = false,
+    bool compactedDisplayLookahead = true,
   }) async {
     final owner = profile.trim();
     final requireCurrent = _captureProfileTranscriptRead();
@@ -14287,7 +14292,9 @@ class ActiveChat with WidgetsBindingObserver {
           offset: offset,
         );
         requireCurrent();
-        return _withCompactedDisplayLookahead(page);
+        return compactedDisplayLookahead
+            ? _withCompactedDisplayLookahead(page)
+            : page;
       } on Object catch (error) {
         requireCurrent();
         if (!profileRoutes(owner) ||
@@ -21919,6 +21926,10 @@ class ActiveChat with WidgetsBindingObserver {
     final expectedServerSessionId = serverSessionId;
     final expectedProfile = _storedSessionProfile;
 
+    // The legacy RPC definitely refused the submission before admission.
+    // Rebind normally; an idle resume cannot prove a deferred live replay.
+    final legacyRebind = gateway is TuiGatewayClient &&
+        !gateway.usesCanonicalSessions;
     final DesktopSessionSnapshot snapshot;
     try {
       snapshot = await _resumeDesktopSessionForRecovery(
@@ -21926,7 +21937,7 @@ class ActiveChat with WidgetsBindingObserver {
         durableId,
         profile: profile,
         legacyModel: model,
-        deferRuntimeCommit: true,
+        deferRuntimeCommit: !legacyRebind,
       );
     } catch (_) {
       return null;
@@ -21934,7 +21945,8 @@ class ActiveChat with WidgetsBindingObserver {
 
     final authoritativeRuntimeId = snapshot.runtimeSessionId;
     final sameRuntimeCanBeRematerialized =
-        error is TuiGatewayRpcError && error.code == 4001;
+        error is TuiGatewayRpcError &&
+        (error.code == 4001 || error.code == 4007);
     if (!_canRecoverTurn(turnEpoch) ||
         expectedSessionEpoch != _desktopSessionEpoch ||
         expectedBindEpoch != _desktopBindEpoch ||
@@ -21950,7 +21962,9 @@ class ActiveChat with WidgetsBindingObserver {
       return null;
     }
 
-    if (!_commitDesktopRecoverySnapshot(gateway, snapshot)) return null;
+    if (!legacyRebind && !_commitDesktopRecoverySnapshot(gateway, snapshot)) {
+      return null;
+    }
     _desktopStoredSessionId = snapshot.storedSessionId;
     _desktopStoredSessionKnownMissing = false;
     if (authoritativeRuntimeId != rejectedRuntimeId) {
@@ -23361,13 +23375,12 @@ class ActiveChat with WidgetsBindingObserver {
       // (use-prompt-actions/submit.ts:1151-1154).
       final target = dispatchTarget;
       final writtenBefore = writtenBeforeDispatch;
-      if (target != null &&
+      final replyLost = target != null &&
           writtenBefore != null &&
           gateway is TuiGatewayClient &&
           gateway.promptSubmitsWrittenFor(target) > writtenBefore &&
-          !(error is TuiGatewayRpcError && error.code != null)) {
-        _promptSubmitReplyLost = true;
-      }
+          !(error is TuiGatewayRpcError && error.code != null);
+      if (replyLost) _promptSubmitReplyLost = true;
       if (_turnEpoch != turnEpoch || _runTerminal || _disposed) return false;
       // A local pre-submit refusal is not a remote failure/ambiguous ACK and
       // must never enable fallback. Withdraw only this operation's overlay.
@@ -23532,6 +23545,14 @@ class ActiveChat with WidgetsBindingObserver {
         _ownershipConflictGeneration += 1;
         _queueDrainSuspended = true;
       }
+      if (replyLost &&
+          _attachDesktopRuntimeOnLoad &&
+          !queued &&
+          !voicePlaybackInterrupted &&
+          !ownershipConflict &&
+          truncateBeforeUserOrdinal == null) {
+        return _followSubmitWithLostReply(gateway, turnEpoch, error);
+      }
       _activityWatchdogTimer?.cancel();
       _cancelSilentTurnProbe();
       _activityWatchdogTimer = null;
@@ -23554,6 +23575,76 @@ class ActiveChat with WidgetsBindingObserver {
       }
     } finally {
       if (_attachmentStagingEpoch == turnEpoch) _attachmentStagingEpoch = null;
+    }
+  }
+
+  /// A written submit with no reply may be running. Reuse turn recovery;
+  /// never repeat the RPC or claim that a foreign turn proves our send.
+  Future<bool> _followSubmitWithLostReply(
+    HermesDesktopGateway gateway,
+    int turnEpoch,
+    Object error,
+  ) async {
+    final delivery = _activeTurnDelivery;
+    _scheduleDesktopTurnRecovery(
+      gateway,
+      turnEpoch,
+      error,
+      meterReason: 'submit_reply_lost',
+    );
+    final recovery = _desktopTurnRecovery;
+    var settled = recovery == null;
+    final recovered = recovery?.catchError((Object _) {}).whenComplete(() {
+      settled = true;
+    });
+    final deadline = wallNow().add(const Duration(seconds: 30));
+    do {
+      if (!settled && recovered != null) {
+        await Future.any<void>([
+          recovered,
+          Future<void>.delayed(const Duration(seconds: 2)),
+        ]);
+      }
+      if (_disposed || _turnEpoch != turnEpoch) return false;
+      if (_runTerminal &&
+          (state == ChatPipelineState.failed ||
+              state == ChatPipelineState.cancelled)) {
+        return false;
+      }
+      final proven = await _lostReplySubmitProven(delivery);
+      if (_disposed || _turnEpoch != turnEpoch) return false;
+      if (proven) {
+        _submitAckedEpoch = turnEpoch;
+        return true;
+      }
+    } while (!settled && wallNow().isBefore(deadline));
+
+    final following = settled &&
+        _desktopRuntimeSessionId != null &&
+        _usingDesktopGateway &&
+        (state == ChatPipelineState.waiting ||
+            state == ChatPipelineState.streaming ||
+            _turnRegistry.state.turnLive);
+    if (!_runTerminal && !following) {
+      _failRun(lookupStrings(const Locale('es')).chaAmbiguousRestored);
+    }
+    return false;
+  }
+
+  Future<bool> _lostReplySubmitProven(ActiveTurnDelivery? delivery) async {
+    if (delivery == null) return false;
+    try {
+      final chronological = await _loadStoredMessages(
+        _storedSessionProfile,
+      ).timeout(liveTurnProbeTimeout);
+      return ambiguousTurnTranscriptEvidence(
+            delivery.current,
+            chronological,
+            requireRowAfterTurnCreation: true,
+          ) ==
+          AmbiguousRetryEvidence.delivered;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -23649,6 +23740,9 @@ class ActiveChat with WidgetsBindingObserver {
       if (sessionId != serverSessionId) {
         gateway.claimCanonicalOwner(sessionId, this);
       }
+      _replayGapSubscription ??= gateway.replayHistoryGaps.listen(
+        (runtime) => _onReplayHistoryGap(gateway, runtime),
+      );
     }
     _desktopEventSubscription ??= gateway.events.listen(
       _onDesktopEvent,
@@ -23746,6 +23840,39 @@ class ActiveChat with WidgetsBindingObserver {
           _scheduleAutomaticDesktopReattach(gateway);
         }
       },
+    );
+  }
+
+  void _onReplayHistoryGap(TuiGatewayClient gateway, String runtime) {
+    if (_disposed ||
+        !identical(gateway, _desktopGateway) ||
+        runtime.isEmpty ||
+        (runtime != _desktopRuntimeSessionId && runtime != serverSessionId) ||
+        needsInput) {
+      return;
+    }
+    if (isStreaming) {
+      final turnEpoch = _turnEpoch;
+      if (!_silentTurnProbeApplies(turnEpoch) ||
+          (_desktopRuntimeSessionId ?? '').isEmpty) {
+        return;
+      }
+      _silentTurnProbeTimer?.cancel();
+      _silentTurnProbeTimer = null;
+      _silentTurnProbeGeneration += 1;
+      unawaited(_probeSilentTurn(turnEpoch));
+      return;
+    }
+    if (_replayGapReadInFlight ||
+        _recoveryLoopsActive > 0 ||
+        _inPlaceRehydrationInFlight) {
+      return;
+    }
+    _replayGapReadInFlight = true;
+    unawaited(
+      loadMessages(profile: _storedSessionProfile, passiveOnly: true)
+          .catchError((Object _) {})
+          .whenComplete(() => _replayGapReadInFlight = false),
     );
   }
 
@@ -24133,6 +24260,9 @@ class ActiveChat with WidgetsBindingObserver {
             connectionRequestAtResumeStart: connectionRequestAtResumeStart,
           );
           _restorePendingApproval(snapshot);
+          if (followsRunningTurn) {
+            _applyReplyChunksHeldDuringRecovery(runtimeId);
+          }
           if (followsRunningTurn &&
               !needsInput &&
               state == ChatPipelineState.connecting) {
@@ -25290,6 +25420,7 @@ class ActiveChat with WidgetsBindingObserver {
       read = await _loadRecoveryTranscript(
         serverSessionId,
         _storedSessionProfile,
+        provePagedRead: true,
       ).timeout(liveTurnProbeTimeout);
     } catch (_) {
       return null;
@@ -26524,20 +26655,38 @@ class ActiveChat with WidgetsBindingObserver {
   /// incomplete read instead of a false «the message was not stored» verdict.
   Future<RecoveryTranscriptReadResult> _loadRecoveryTranscript(
     String storedId,
-    String profile,
-  ) async {
+    String profile, {
+    bool provePagedRead = false,
+  }) async {
     final gateway = _desktopGateway;
     if (_storedMessageLoader != null ||
-        !(_attachDesktopRuntimeOnLoad ||
-            _allowUnownedDesktopSnapshotForTesting) ||
-        gateway == null ||
-        !gateway.isConnected ||
-        gateway is! HermesDesktopSessionHistoryGateway ||
-        _desktopRuntimeSessionId == null) {
-      // getMessages (the production whole-transcript reader) walks every page
-      // to the end or throws; injected loaders and the one-shot Dashboard read
-      // hand back the whole response without page metadata.
+        (!provePagedRead &&
+            (!(_attachDesktopRuntimeOnLoad ||
+                    _allowUnownedDesktopSnapshotForTesting) ||
+                gateway == null ||
+                !gateway.isConnected ||
+                gateway is! HermesDesktopSessionHistoryGateway ||
+                _desktopRuntimeSessionId == null))) {
       return (messages: await _loadStoredMessages(profile), complete: true);
+    }
+    Future<SessionMessagesPage> readPage(int offset) {
+      if (!provePagedRead) {
+        return _requestStoredMessagesPage(
+          storedSessionId: storedId,
+          profile: profile,
+          limit: 500,
+          offset: offset,
+          allowNativeHistory: false,
+        );
+      }
+      // Delivery proof cannot share a stale read or move the scroll anchor.
+      return _readStoredMessagesRestPage(
+        storedId,
+        profile: profile,
+        limit: 500,
+        offset: offset,
+        compactedDisplayLookahead: false,
+      );
     }
     final pages = <List<Map<String, dynamic>>>[];
     final signatures = <String>{};
@@ -26553,17 +26702,10 @@ class ActiveChat with WidgetsBindingObserver {
     ];
     var offset = 0;
     var complete = false;
-    List<Map<String, dynamic>>? newestPage;
     String? newestPageSignature;
     var newestPageReturned = 0;
     while (true) {
-      final page = await _requestStoredMessagesPage(
-        storedSessionId: storedId,
-        profile: profile,
-        limit: 500,
-        offset: offset,
-        allowNativeHistory: false,
-      );
+      final page = await readPage(offset);
       if (!page.messagesFullyParsed || !page.paginationFullyParsed) {
         throw StateError('Incomplete recovery transcript');
       }
@@ -26578,10 +26720,9 @@ class ActiveChat with WidgetsBindingObserver {
       if (page.limit != 500 || page.offset != offset) {
         throw StateError('Invalid recovery pagination');
       }
-      if (newestPage != null) {
-        _requireRecoveryPageContinuity(newestPage, page.messages);
+      if (pages.isNotEmpty) {
+        _requireRecoveryPageContinuity(pages.last, page.messages);
       } else {
-        newestPage = page.messages;
         newestPageSignature = jsonEncode(page.messages);
         newestPageReturned = page.returned;
       }
@@ -26600,13 +26741,7 @@ class ActiveChat with WidgetsBindingObserver {
       // pages were read: re-read it and demand the same rows. A page that
       // changed means offset pagination was not coherent, and absence in the
       // union is unproven.
-      final head = await _requestStoredMessagesPage(
-        storedSessionId: storedId,
-        profile: profile,
-        limit: 500,
-        offset: 0,
-        allowNativeHistory: false,
-      );
+      final head = await readPage(0);
       if (!head.messagesFullyParsed ||
           !head.paginationFullyParsed ||
           !head.paginationProvided ||
@@ -28837,6 +28972,8 @@ class ActiveChat with WidgetsBindingObserver {
     snapshotRunning: snapshot.running,
     canonicalSessions:
         gateway is TuiGatewayClient && gateway.usesCanonicalSessions,
+    legacyRuntimeRebound:
+        gateway is TuiGatewayClient && !gateway.usesCanonicalSessions,
     attachesRuntimeOnLoad: _attachDesktopRuntimeOnLoad,
     ownershipConflict: mutationsBlockedByOwnershipConflict,
   );
@@ -35770,7 +35907,27 @@ class ActiveChat with WidgetsBindingObserver {
           gateway.connectForeground().then((_) => true),
         );
         if (connected == null || !_stopIsCurrent(stop)) return false;
-        final snapshot = await _stopOperationBeforeDeadline(
+        DesktopRosterBoundRecovery? roster;
+        if (gateway is HermesDesktopRosterBoundRecoveryGateway) {
+          try {
+            roster = await _stopOperationBeforeDeadline(
+              stop,
+              _resumeAdvertisedDesktopSessionForRecovery(
+                gateway,
+                storedSessionId,
+                profile: profile,
+              ),
+            );
+          } catch (error) {
+            if (!_stopIsCurrent(stop)) return false;
+            if (_isDashboardAuthRequired(error)) rethrow;
+          }
+          if (!_stopIsCurrent(stop)) {
+            if (roster != null) _releaseOwnerAttach(gateway, recovery: roster);
+            return false;
+          }
+        }
+        final snapshot = roster?.snapshot ?? await _stopOperationBeforeDeadline(
           stop,
           _resumeDesktopSessionForRecovery(
             gateway,
@@ -35780,8 +35937,18 @@ class ActiveChat with WidgetsBindingObserver {
             deferRuntimeCommit: true,
           ),
         );
-        if (snapshot == null || !_stopIsCurrent(stop)) return false;
-        if (!_commitDesktopRecoverySnapshot(gateway, snapshot)) return false;
+        if (snapshot == null || !_stopIsCurrent(stop)) {
+          if (roster != null) _releaseOwnerAttach(gateway, recovery: roster);
+          return false;
+        }
+        final committed = roster != null
+            ? (gateway as HermesDesktopRosterBoundRecoveryGateway)
+                  .consumeRosterBoundRecovery(roster)
+            : _commitDesktopRecoverySnapshot(gateway, snapshot);
+        if (!committed) {
+          if (roster != null) _releaseOwnerAttach(gateway, recovery: roster);
+          return false;
+        }
         _desktopStoredSessionId = snapshot.storedSessionId;
         _adoptDesktopRuntime(
           snapshot.runtimeSessionId,
@@ -36945,6 +37112,7 @@ class ActiveChat with WidgetsBindingObserver {
     _tokenFlushTimer?.cancel();
     _terminalTimer?.cancel();
     _desktopEventSubscription?.cancel();
+    _replayGapSubscription?.cancel();
     final gateway = _desktopGateway;
     if (gateway is TuiGatewayClient) gateway.releaseCanonicalOwner(this);
     if (gateway is ConnectionLinkSource) {
