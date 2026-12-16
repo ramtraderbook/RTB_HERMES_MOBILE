@@ -17,6 +17,12 @@ Novedades de seguridad, conexión y envío, con mejoras tomadas de la versión 1
 - Si el servidor se reinicia y pierde una respuesta en curso, la app te ofrece descartarla y te pide confirmación.
 - Los mensajes en cola ya no se duplican.
 
+**Archivo y borradores**
+
+- Podés archivar o restaurar varios chats a la vez. La app te pide confirmación y, si alguno falla, queda seleccionado para que puedas reintentar.
+- Podés deslizar un chat para archivarlo si activaste ese gesto. La acción también está disponible con TalkBack.
+- Si un chat archivado tiene un borrador, sigue archivado y conserva el borrador.
+
 **Compatibilidad con Hermes**
 
 - Con la nueva actualización de Hermes, el modelo y el nivel de esfuerzo que muestra la app se actualizan solos.
