@@ -16774,5 +16774,33 @@
   "rtbCronOwnerLine": "Bot: {owner}",
   "@rtbCronPauseTitle": {"placeholders": {"name": {"type": "String"}}},
   "@rtbCronResumeTitle": {"placeholders": {"name": {"type": "String"}}},
-  "@rtbCronOwnerLine": {"placeholders": {"owner": {"type": "String"}}}
+  "@rtbCronOwnerLine": {"placeholders": {"owner": {"type": "String"}}},
+  "rc150LostTurnLine": "Turno perdido en un reinicio",
+  "@rc150LostTurnLine": {
+    "description": "M1: island line for a turn the canonical gateway lost when it restarted mid-turn (admission status unknown). Desktop: 'Turn lost during restart'."
+  },
+  "rc150LostTurnMore": "Hermes se reinició a mitad de este turno y no puede terminarlo. Los mensajes en cola esperan detrás de él: descártalo para que se ejecuten. Su texto no se vuelve a enviar.",
+  "@rc150LostTurnMore": {
+    "description": "M1: expanded explanation of the lost-turn island. Its text is never sent again."
+  },
+  "rc150LostTurnDiscard": "Descartar",
+  "@rc150LostTurnDiscard": {
+    "description": "M1: action that acknowledges the lost turn (prompt.resolve_unknown). Desktop: 'Discard'."
+  },
+  "rc150LostTurnConfirmTitle": "¿Descartar el turno perdido?",
+  "@rc150LostTurnConfirmTitle": {
+    "description": "M1: confirmation dialog title before acknowledging a lost turn."
+  },
+  "rc150LostTurnConfirmBody": "El mensaje perdido no se volverá a enviar. Los mensajes que esperan detrás se ejecutarán ahora.",
+  "@rc150LostTurnConfirmBody": {
+    "description": "M1: confirmation dialog body. The lost text is never resent; the queue behind it runs."
+  },
+  "rc150LostTurnDiscarded": "Turno perdido descartado. Los mensajes en espera se ejecutan ahora.",
+  "@rc150LostTurnDiscarded": {
+    "description": "M1: confirmation after the lost turn was acknowledged. Official app: 'Discarded 1 lost turn. The messages waiting behind it run now.'"
+  },
+  "rc150LostTurnDiscardFailed": "No se pudo descartar. El turno sigue en espera; inténtalo de nuevo.",
+  "@rc150LostTurnDiscardFailed": {
+    "description": "M1: the acknowledgement failed or the server refused it; the turn is still listed."
+  }
 }

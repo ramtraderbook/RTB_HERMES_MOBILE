@@ -10436,5 +10436,12 @@
   "rtbCronTzPreview": "Les prochaines exécutions utilisent le fuseau de la routine ; le serveur les calcule.",
   "rtbCronPauseTitle": "Mettre {name} en pause ?",
   "rtbCronResumeTitle": "Reprendre {name} ?",
-  "rtbCronOwnerLine": "Bot : {owner}"
+  "rtbCronOwnerLine": "Bot : {owner}",
+  "rc150LostTurnLine": "Tour perdu lors d’un redémarrage",
+  "rc150LostTurnMore": "Hermes a redémarré pendant ce tour et ne peut pas le terminer. Les messages en attente sont bloqués derrière lui : abandonnez-le pour qu’ils s’exécutent. Son texte n’est pas renvoyé.",
+  "rc150LostTurnDiscard": "Abandonner",
+  "rc150LostTurnConfirmTitle": "Abandonner le tour perdu ?",
+  "rc150LostTurnConfirmBody": "Le message perdu ne sera pas renvoyé. Les messages en attente derrière lui s’exécutent maintenant.",
+  "rc150LostTurnDiscarded": "Tour perdu abandonné. Les messages en attente s’exécutent maintenant.",
+  "rc150LostTurnDiscardFailed": "Impossible de l’abandonner. Le tour est toujours en attente ; réessayez."
 }

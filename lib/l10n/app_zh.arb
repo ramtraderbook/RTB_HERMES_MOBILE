@@ -10436,5 +10436,12 @@
   "rtbCronTzPreview": "下次运行使用该例行任务的时区，由服务器计算。",
   "rtbCronPauseTitle": "暂停 {name}？",
   "rtbCronResumeTitle": "恢复 {name}？",
-  "rtbCronOwnerLine": "机器人：{owner}"
+  "rtbCronOwnerLine": "机器人：{owner}",
+  "rc150LostTurnLine": "重启时丢失了一个回合",
+  "rc150LostTurnMore": "Hermes 在此回合进行中重启，无法完成它。待发送的消息正排在它后面：放弃它，这些消息就会运行。它的文字不会再次发送。",
+  "rc150LostTurnDiscard": "放弃",
+  "rc150LostTurnConfirmTitle": "放弃丢失的回合？",
+  "rc150LostTurnConfirmBody": "丢失的消息不会再次发送。排在它后面的消息现在会运行。",
+  "rc150LostTurnDiscarded": "已放弃丢失的回合。等待中的消息现在会运行。",
+  "rc150LostTurnDiscardFailed": "无法放弃。该回合仍在等待中，请重试。"
 }

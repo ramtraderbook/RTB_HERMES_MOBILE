@@ -137,6 +137,22 @@ final class CanonicalAdmission {
   }
 }
 
+/// A turn the authority lost across an owner restart: its admission reads
+/// `unknown` and the FIFO behind it is paused until someone acknowledges it
+/// with `prompt.resolve_unknown` (`contracts/canonical.py:72-81`). The input
+/// is never requeued: acknowledging it only lets the queued turns run.
+final class CanonicalLostTurn {
+  final String admissionId;
+  final int executionGeneration;
+  final String text;
+
+  const CanonicalLostTurn({
+    required this.admissionId,
+    required this.executionGeneration,
+    required this.text,
+  });
+}
+
 /// `AdmissionStatus` as `prompt.submit` / `prompt.receipt` answer it. An
 /// acknowledgement proves ADMISSION, never completion.
 final class CanonicalAdmissionReceipt {
@@ -361,6 +377,79 @@ final class CanonicalSessionLedger {
 
   bool isClosed(String admissionId) => _closed.contains(admissionId);
 
+  /// Admissions the authority lost across an owner restart (`unknown`), as
+  /// the last proven snapshot or pending fanout listed them (M1). Each keeps
+  /// its own execution generation: `prompt.resolve_unknown` is fenced by it,
+  /// not by the live one (Desktop `canonical-protocol.ts:574-583`).
+  final Map<String, CanonicalLostTurn> lostTurns =
+      <String, CanonicalLostTurn>{};
+  bool _lostTurnsChanged = false;
+
+  /// True once after [lostTurns] changed; the client tells the chat.
+  bool takeLostTurnsChanged() {
+    final changed = _lostTurnsChanged;
+    _lostTurnsChanged = false;
+    return changed;
+  }
+
+  void _replaceLostTurns(Iterable<CanonicalAdmission> rows) {
+    final next = <String, CanonicalLostTurn>{
+      for (final a in rows)
+        if (a.status == 'unknown' && a.executionGeneration != null)
+          a.admissionId: CanonicalLostTurn(
+            admissionId: a.admissionId,
+            executionGeneration: a.executionGeneration!,
+            text: a.text,
+          ),
+    };
+    final same =
+        next.length == lostTurns.length &&
+        next.entries.every(
+          (e) =>
+              lostTurns[e.key]?.executionGeneration ==
+                  e.value.executionGeneration &&
+              lostTurns[e.key]?.text == e.value.text,
+        );
+    if (same) return;
+    lostTurns
+      ..clear()
+      ..addAll(next);
+    _lostTurnsChanged = true;
+  }
+
+  /// `input_id` (the client's `submission_id`) of every pending admission,
+  /// as the last proven snapshot or pending fanout listed them: an own send
+  /// whose reply was lost is proven admitted when its id is listed (M2).
+  final Set<String> pendingInputIds = <String>{};
+
+  void _replacePendingInputs(Iterable<CanonicalAdmission> rows) {
+    pendingInputIds
+      ..clear()
+      ..addAll(
+        rows.where((row) => row.status != 'terminal' && row.inputId.isNotEmpty)
+            .map((row) => row.inputId),
+      );
+  }
+
+  /// The acknowledgement of [admissionId] committed.
+  void forgetLostTurn(String admissionId) {
+    if (lostTurns.remove(admissionId) != null) _lostTurnsChanged = true;
+  }
+
+  /// The pending rows of a proven `session.info` fanout. A malformed list
+  /// changes nothing: the card is never retired on an unproven read.
+  void _notePendingFanout(Object? pending) {
+    if (pending is! List) return;
+    final List<CanonicalAdmission> rows;
+    try {
+      rows = pending.map(CanonicalAdmission.parse).toList();
+    } on FormatException {
+      return;
+    }
+    _replaceLostTurns(rows);
+    _replacePendingInputs(rows);
+  }
+
   void _close(String admissionId) {
     if (_closed.contains(admissionId)) return;
     _closed.add(admissionId);
@@ -408,6 +497,8 @@ final class CanonicalSessionLedger {
         maxGeneration = p.executionGeneration;
       }
     }
+    _replaceLostTurns(snapshot.pending);
+    _replacePendingInputs(snapshot.pending);
     // The snapshot is the authority on what is still pending: an admission
     // that is no longer listed has started or finished.
     final listed = {for (final a in snapshot.pending) a.admissionId};
@@ -494,6 +585,20 @@ final class CanonicalSessionLedger {
       _close(receipt.admissionId);
       return;
     }
+    if (receipt.status == 'unknown') {
+      // Lost across an owner restart (an exact retry of a turn that was
+      // running then): it will never stream, and it holds the FIFO until it
+      // is acknowledged. Not followed; listed as lost.
+      if (generation != null && !lostTurns.containsKey(receipt.admissionId)) {
+        lostTurns[receipt.admissionId] = CanonicalLostTurn(
+          admissionId: receipt.admissionId,
+          executionGeneration: generation,
+          text: '',
+        );
+        _lostTurnsChanged = true;
+      }
+      return;
+    }
     // A late acknowledgement of a turn whose terminal was already applied
     // must not make the chat follow a finished admission again.
     if (isClosed(receipt.admissionId)) return;
@@ -547,6 +652,11 @@ final class CanonicalSessionLedger {
       return CanonicalFrameDisposition.snapshotRequired;
     }
     watermark = sequence;
+    // The pending fanout is judged on its own: it names the whole FIFO, so a
+    // frame stamped with another turn's admission still proves it.
+    if (event.type == 'session.info') {
+      _notePendingFanout(event.payload['pending']);
+    }
     final disposition = _attribute(event, envelope);
     if (disposition == CanonicalFrameDisposition.dispatch) autoReattaches = 0;
     return disposition;

@@ -187,6 +187,7 @@ import '../widgets/chat_connection_recovery_row.dart';
 import '../widgets/hermes_notice.dart';
 import '../widgets/inline_message_editor.dart';
 import '../widgets/island.dart';
+import '../widgets/lost_turn_notice.dart';
 import '../widgets/user_server_attachment_card.dart';
 import 'foreground_conversation_reader.dart';
 import '../services/voice/client_direct_voice_routes.dart';
@@ -9488,6 +9489,35 @@ class _ChatScreenState extends State<ChatScreen>
         ),
       );
     }
+    // M1: a turn the gateway lost in a restart holds the server queue.
+    final chat = _chat;
+    final lostTurns = chat.lostTurns;
+    if (lostTurns.isNotEmpty) {
+      final turn = lostTurns.first;
+      events.add(
+        lostTurnIslandEvent(
+          str: str,
+          turns: lostTurns,
+          onDiscard: chat.canDiscardLostTurns
+              ? () => unawaited(
+                  confirmAndDiscardLostTurn(
+                    context,
+                    turn: turn,
+                    discard: (id) {
+                      if (_disposed || !identical(chat, _chat)) {
+                        throw StateError('The confirmed chat has changed');
+                      }
+                      return chat.discardLostTurn(
+                        id,
+                        expectedGeneration: turn.executionGeneration,
+                      );
+                    },
+                  ),
+                )
+              : null,
+        ),
+      );
+    }
     if (_chat.dashboardAuthNoticeVisible) {
       events.add(
         dashboardSignInEvent(
@@ -12200,8 +12230,46 @@ class _ChatScreenState extends State<ChatScreen>
       }
       entries.add(_WholeChatListEntry(sourcePlan));
     }
+    _drawLegacyQueuedRowBehindLiveReply(entries, messages);
     _listEntriesProjection = projection;
     return _listEntries = List<_ChatListEntry>.unmodifiable(entries);
+  }
+
+  /// A standalone (legacy) owner's queued follow-up is stored one row behind
+  /// the live reply, which the stream, the host and the deltas address as the
+  /// newest row (`messages.first`). Desktop draws the queued row after that
+  /// reply, so only the visual order of the entries changes here: the rows,
+  /// their indexes and the service projection stay as they are. Only rows the
+  /// resume snapshot produced (`desktopQueuedFromSnapshotKey`) move; a
+  /// canonical redirect keeps its own row and position.
+  void _drawLegacyQueuedRowBehindLiveReply(
+    List<_ChatListEntry> entries,
+    List<Map<String, dynamic>> messages,
+  ) {
+    if (messages.length < 2) return;
+    final head = messages[0];
+    final queued = messages[1];
+    if (head['role'] != 'assistant' ||
+        queued['_desktopAcceptedQueued'] != true ||
+        queued[desktopQueuedFromSnapshotKey] != true) {
+      return;
+    }
+    bool isQueuedEntry(_ChatListEntry entry) {
+      final plan = entry.sourcePlan;
+      return plan is ChatUserTurnUnitPlan &&
+          plan.primaryMessageIndex == 1 &&
+          plan.supplementMessageIndexes.isEmpty;
+    }
+
+    bool isHeadEntry(_ChatListEntry entry) {
+      final plan = entry.sourcePlan;
+      return plan is ChatMessageUnitPlan && plan.messageIndex == 0;
+    }
+
+    final at = entries.indexWhere(isQueuedEntry);
+    if (at <= 0 || !entries.take(at).every(isHeadEntry)) return;
+    final moved = entries.removeAt(at);
+    entries.insert(0, moved);
   }
 
   _AssistantRenderPlan? _assistantRenderPlanFor(Map<String, dynamic> message) {

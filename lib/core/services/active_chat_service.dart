@@ -130,13 +130,18 @@ import 'delegation_control.dart';
 import 'connection_status.dart' show ConnectionLinkSource;
 import 'live_turn_probe.dart';
 import 'session_turn_registry.dart';
-import 'session_authority.dart' show SessionAuthorityCapability;
+import 'session_authority.dart'
+    show CanonicalLostTurn, SessionAuthorityCapability;
 import 'tui_gateway_client.dart';
 import 'attachment_uploader.dart';
 import 'turn_keepalive_hold.dart';
 import 'turn_outbox_store.dart';
 import 'stream_segments.dart';
 import 'traffic_counter.dart';
+
+/// Marks a queued row projected from a legacy resume snapshot, for visual
+/// ordering after the live reply without moving the reply's service index.
+const String desktopQueuedFromSnapshotKey = '_desktopQueuedFromSnapshot';
 
 /// Hermes Desktop espera hasta cinco segundos a que el turno interrumpido deje
 /// de estar busy antes de entregar la corrección capturada por barge-in.
@@ -839,6 +844,12 @@ Map<String, dynamic>? normalizeTranscriptMessageForDisplay(
     normalized['display_metadata'] = metadata;
   }
 
+  if (role == 'user' &&
+      DesktopSessionReconciler.isQueuedPromptPlaceholderMetadata(
+        message['display_metadata'],
+      )) {
+    normalized[queuedPromptPlaceholderKey] = true;
+  }
   final generatedImages = _generatedImageMetadataOf(message);
   if (generatedImages.isNotEmpty) {
     normalized[_generatedImagesMetadataKey] = generatedImages;
@@ -864,6 +875,8 @@ Map<String, dynamic>? normalizeTranscriptMessageForDisplay(
       '_desktopInterim',
       '_desktopInterimPublic',
       '_desktopAcceptedQueued',
+      desktopQueuedFromSnapshotKey,
+      queuedPromptPlaceholderKey,
       _awaitingDurableTurnRecoveryKey,
       responseGroupStartKey,
       'partial',
@@ -5228,6 +5241,64 @@ class ActiveChat with WidgetsBindingObserver {
     final gateway = _desktopGateway as Object?;
     return gateway is HermesMessageReactionGateway &&
         gateway.messageReactionsAvailable;
+  }
+
+  /// Turns the canonical authority lost across a restart of its owner (M1):
+  /// they hold the server queue until acknowledged. Empty off the canonical
+  /// wire.
+  List<CanonicalLostTurn> get lostTurns {
+    final gateway = _desktopGateway as Object?;
+    final id = _desktopStoredSessionId ?? _desktopRuntimeSessionId;
+    if (gateway is! HermesLostTurnGateway ||
+        id == null ||
+        _desktopRuntimeSessionId == null) {
+      return const <CanonicalLostTurn>[];
+    }
+    return gateway.lostTurnsFor(id);
+  }
+
+  /// Whether this chat may acknowledge a lost turn: it writes, and it
+  /// releases the queued turns behind it (review 3 F1-2).
+  bool get canDiscardLostTurns =>
+      !connection.readOnly && !mutationsBlockedByOwnershipConflict;
+
+  /// Acknowledges one lost turn (`prompt.resolve_unknown`) so the queued
+  /// turns behind it run. Never resends its text. Throws when the authority
+  /// refused (the card is re-read; the person may try again), and on a
+  /// read-only connection, which never sends it.
+  Future<void> discardLostTurn(
+    String admissionId, {
+    int? expectedGeneration,
+  }) async {
+    if (!canDiscardLostTurns) {
+      throw const TuiGatewayRpcError(
+        'prompt.resolve_unknown',
+        'Lost turns cannot be discarded in read-only mode',
+        code: 403,
+      );
+    }
+    final gateway = _desktopGateway as Object?;
+    final id = _desktopStoredSessionId ?? _desktopRuntimeSessionId;
+    if (gateway is! HermesLostTurnGateway ||
+        id == null ||
+        _desktopRuntimeSessionId == null) {
+      throw const TuiGatewayRpcError(
+        'prompt.resolve_unknown',
+        'Lost turns are unavailable on this connection',
+        code: -32601,
+      );
+    }
+    if (expectedGeneration != null &&
+        !lostTurns.any((turn) =>
+            turn.admissionId == admissionId &&
+            turn.executionGeneration == expectedGeneration)) {
+      throw StateError('The confirmed lost turn has changed');
+    }
+    try {
+      await gateway.discardLostTurn(id, admissionId);
+    } finally {
+      if (!_disposed) _emit(ActiveChatEvent.queueChanged);
+    }
   }
 
   bool _reactionProbeRunning = false;
@@ -23168,10 +23239,21 @@ class ActiveChat with WidgetsBindingObserver {
         }
         submissionAttempted = true;
         final delivery = _activeTurnDelivery;
+        // M2: on the canonical authority every prompt.submit carries a
+        // `submission_id`, deduplicated per principal and session
+        // (`_admission_store.py:73-89`). It is the outbox turn id, so an
+        // explicit Retry of an unconfirmed send (same composer batch, same id)
+        // replays the original admission instead of admitting a second turn,
+        // as Desktop's retained prepared submission does (submit.ts:485-512).
+        final canonicalIdentity =
+            !voicePlaybackInterrupted &&
+            delivery != null &&
+            gateway is TuiGatewayClient &&
+            gateway.usesCanonicalSessions;
         final idempotentGateway =
             !voicePlaybackInterrupted &&
                 delivery != null &&
-                await _canUseTurnIdempotency(gateway)
+                (canonicalIdentity || await _canUseTurnIdempotency(gateway))
             ? gateway as HermesDesktopIdempotentGateway
             : null;
         // Without the capability the turn goes out as before: the metadata
@@ -23214,7 +23296,9 @@ class ActiveChat with WidgetsBindingObserver {
                   .submitInterruptedPrompt(targetRuntimeId, promptText);
             }
           } else if (idempotentGateway != null) {
-            idempotentSubmission = true;
+            // The canonical identity is not the `turn_idempotency` capability:
+            // a failure on it must not invalidate that capability.
+            idempotentSubmission = !canonicalIdentity;
             final ack = queued && gateway is HermesDesktopQueuedPromptGateway
                 ? surfaceGateway != null
                       ? await surfaceGateway
@@ -23545,6 +23629,14 @@ class ActiveChat with WidgetsBindingObserver {
         _ownershipConflictGeneration += 1;
         _queueDrainSuspended = true;
       }
+      if (error is TuiGatewayRpcError &&
+          error.method == 'prompt.submit' &&
+          error.reason == 'admission_unknown' &&
+          gateway is TuiGatewayClient && gateway.usesCanonicalSessions) {
+        _submitAckedEpoch = turnEpoch;
+        await _closeEndedTurnWithoutError(turnEpoch);
+        return true;
+      }
       if (replyLost &&
           _attachDesktopRuntimeOnLoad &&
           !queued &&
@@ -23633,6 +23725,14 @@ class ActiveChat with WidgetsBindingObserver {
 
   Future<bool> _lostReplySubmitProven(ActiveTurnDelivery? delivery) async {
     if (delivery == null) return false;
+    final gateway = _desktopGateway;
+    if (gateway is TuiGatewayClient &&
+        gateway.canonicalAdmissionListed(
+          _desktopStoredSessionId ?? serverSessionId,
+          delivery.current.clientTurnId,
+        )) {
+      return true;
+    }
     try {
       final chronological = await _loadStoredMessages(
         _storedSessionProfile,
@@ -27321,6 +27421,14 @@ class ActiveChat with WidgetsBindingObserver {
   }
 
   void _onDesktopEvent(TuiGatewayEvent event) {
+    if (event.type == TuiGatewayClient.lostTurnsChangedEvent) {
+      if (!_disposed &&
+          (event.sessionId == _desktopStoredSessionId ||
+              event.sessionId == _desktopRuntimeSessionId)) {
+        _emit(ActiveChatEvent.queueChanged);
+      }
+      return;
+    }
     if (event.type == 'model_catalog.changed') {
       // Global broadcast with no session (ChangeSignalPayload): Hermes 1.0.4
       // replaced a profile's cached model catalog manifest. The desktop
@@ -31542,6 +31650,7 @@ class ActiveChat with WidgetsBindingObserver {
         'role': 'user',
         'content': next,
         '_desktopAcceptedQueued': true,
+        desktopQueuedFromSnapshotKey: true,
         '_clientTurnId': ?_desktopAcceptedQueuedClientTurnId,
         '_desktopSnapshotKind': 'queued',
         '_desktopSnapshotKey':

@@ -10436,5 +10436,12 @@
   "rtbCronTzPreview": "Die nächsten Läufe nutzen die Zeitzone der Routine; der Server berechnet sie.",
   "rtbCronPauseTitle": "{name} pausieren?",
   "rtbCronResumeTitle": "{name} fortsetzen?",
-  "rtbCronOwnerLine": "Bot: {owner}"
+  "rtbCronOwnerLine": "Bot: {owner}",
+  "rc150LostTurnLine": "Zug bei Neustart verloren",
+  "rc150LostTurnMore": "Hermes wurde mitten in diesem Zug neu gestartet und kann ihn nicht beenden. Wartende Nachrichten stehen dahinter: Verwirf ihn, damit sie ausgeführt werden. Sein Text wird nicht erneut gesendet.",
+  "rc150LostTurnDiscard": "Verwerfen",
+  "rc150LostTurnConfirmTitle": "Verlorenen Zug verwerfen?",
+  "rc150LostTurnConfirmBody": "Die verlorene Nachricht wird nicht erneut gesendet. Die dahinter wartenden Nachrichten werden jetzt ausgeführt.",
+  "rc150LostTurnDiscarded": "Verlorener Zug verworfen. Die wartenden Nachrichten werden jetzt ausgeführt.",
+  "rc150LostTurnDiscardFailed": "Verwerfen nicht möglich. Der Zug wartet weiter; versuche es erneut."
 }

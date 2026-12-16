@@ -15349,5 +15349,12 @@
   "rtbCronTzPreview": "As próximas execuções usam o fuso da rotina; o servidor as calcula.",
   "rtbCronPauseTitle": "Pausar {name}?",
   "rtbCronResumeTitle": "Retomar {name}?",
-  "rtbCronOwnerLine": "Bot: {owner}"
+  "rtbCronOwnerLine": "Bot: {owner}",
+  "rc150LostTurnLine": "Turno perdido num reinício",
+  "rc150LostTurnMore": "O Hermes reiniciou a meio deste turno e não o consegue terminar. As mensagens em fila esperam atrás dele: descarte-o para que sejam executadas. O texto não é enviado de novo.",
+  "rc150LostTurnDiscard": "Descartar",
+  "rc150LostTurnConfirmTitle": "Descartar o turno perdido?",
+  "rc150LostTurnConfirmBody": "A mensagem perdida não será enviada de novo. As mensagens que esperam atrás dela são executadas agora.",
+  "rc150LostTurnDiscarded": "Turno perdido descartado. As mensagens em espera são executadas agora.",
+  "rc150LostTurnDiscardFailed": "Não foi possível descartar. O turno continua em espera; tente novamente."
 }

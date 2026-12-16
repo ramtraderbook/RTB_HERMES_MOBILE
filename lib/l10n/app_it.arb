@@ -10436,5 +10436,12 @@
   "rtbCronTzPreview": "Le prossime esecuzioni usano il fuso della routine; le calcola il server.",
   "rtbCronPauseTitle": "Mettere in pausa {name}?",
   "rtbCronResumeTitle": "Riprendere {name}?",
-  "rtbCronOwnerLine": "Bot: {owner}"
+  "rtbCronOwnerLine": "Bot: {owner}",
+  "rc150LostTurnLine": "Turno perso durante un riavvio",
+  "rc150LostTurnMore": "Hermes si è riavviato durante questo turno e non può completarlo. I messaggi in coda aspettano dietro di lui: scartalo perché vengano eseguiti. Il suo testo non viene inviato di nuovo.",
+  "rc150LostTurnDiscard": "Scarta",
+  "rc150LostTurnConfirmTitle": "Scartare il turno perso?",
+  "rc150LostTurnConfirmBody": "Il messaggio perso non verrà inviato di nuovo. I messaggi in attesa dietro di lui vengono eseguiti ora.",
+  "rc150LostTurnDiscarded": "Turno perso scartato. I messaggi in attesa vengono eseguiti ora.",
+  "rc150LostTurnDiscardFailed": "Impossibile scartarlo. Il turno è ancora in attesa; riprova."
 }

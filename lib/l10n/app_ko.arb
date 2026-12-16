@@ -10436,5 +10436,12 @@
   "rtbCronTzPreview": "다음 실행은 루틴의 시간대를 사용하며 서버가 계산합니다.",
   "rtbCronPauseTitle": "{name}을(를) 일시 중지할까요?",
   "rtbCronResumeTitle": "{name}을(를) 다시 시작할까요?",
-  "rtbCronOwnerLine": "봇: {owner}"
+  "rtbCronOwnerLine": "봇: {owner}",
+  "rc150LostTurnLine": "재시작 중 차례를 잃었습니다",
+  "rc150LostTurnMore": "이 차례 도중에 Hermes가 다시 시작되어 끝낼 수 없습니다. 전송 대기 중인 메시지가 그 뒤에서 기다리고 있습니다. 버리면 실행됩니다. 이 텍스트는 다시 보내지 않습니다.",
+  "rc150LostTurnDiscard": "버리기",
+  "rc150LostTurnConfirmTitle": "잃어버린 차례를 버릴까요?",
+  "rc150LostTurnConfirmBody": "잃어버린 메시지는 다시 보내지 않습니다. 뒤에서 기다리는 메시지가 지금 실행됩니다.",
+  "rc150LostTurnDiscarded": "잃어버린 차례를 버렸습니다. 기다리던 메시지가 지금 실행됩니다.",
+  "rc150LostTurnDiscardFailed": "버리지 못했습니다. 차례가 아직 대기 중입니다. 다시 시도하세요."
 }

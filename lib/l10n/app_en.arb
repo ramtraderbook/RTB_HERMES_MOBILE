@@ -13527,5 +13527,12 @@
   "rtbCronTzPreview": "Next runs use the routine's timezone; the server computes them.",
   "rtbCronPauseTitle": "Pause {name}?",
   "rtbCronResumeTitle": "Resume {name}?",
-  "rtbCronOwnerLine": "Bot: {owner}"
+  "rtbCronOwnerLine": "Bot: {owner}",
+  "rc150LostTurnLine": "Turn lost during restart",
+  "rc150LostTurnMore": "Hermes restarted mid-turn and cannot finish this one. Queued messages wait behind it: discard it so they run. Its text is not sent again.",
+  "rc150LostTurnDiscard": "Discard",
+  "rc150LostTurnConfirmTitle": "Discard the lost turn?",
+  "rc150LostTurnConfirmBody": "The lost message will not be sent again. The messages waiting behind it run now.",
+  "rc150LostTurnDiscarded": "Discarded the lost turn. The messages waiting behind it run now.",
+  "rc150LostTurnDiscardFailed": "Couldn't discard it. The turn is still waiting; try again."
 }

@@ -447,6 +447,20 @@ abstract class HermesDesktopGateway {
   Future<void> close();
 }
 
+/// Turns the canonical authority lost across an owner restart (M1). Only a
+/// canonical connection has them; Desktop's queue card offers the same
+/// Discard (`apps/desktop/src/app/chat/composer/discard-lost-prompt.ts`).
+abstract class HermesLostTurnGateway {
+  /// The `unknown` admissions of [sessionId] as the current connection last
+  /// proved them (snapshot or pending fanout). Empty when not canonical or
+  /// not attached.
+  List<CanonicalLostTurn> lostTurnsFor(String sessionId);
+
+  /// `prompt.resolve_unknown` for one listed lost turn, with that row's own
+  /// execution generation. Never resends its text.
+  Future<void> discardLostTurn(String sessionId, String admissionId);
+}
+
 /// User-action connect (send, Retry, Stop): skips a reconnect backoff on the
 /// real client; legacy fakes only implement [HermesDesktopGateway.connect].
 extension HermesDesktopGatewayForeground on HermesDesktopGateway {
@@ -1729,6 +1743,7 @@ class TuiGatewayClient
         HermesDesktopConfiguredSessionLifecycleGateway,
         HermesDesktopLifecycleGateway,
         HermesDesktopIdempotentGateway,
+        HermesLostTurnGateway,
         HermesDesktopTransportProbeGateway,
         HermesDesktopQueuedPromptGateway,
         HermesDesktopRewindResolverGateway,
@@ -4626,6 +4641,113 @@ class TuiGatewayClient
     return ledger != null && ledger.isReady && ledger.trackedAdmission != null;
   }
 
+  @override
+  List<CanonicalLostTurn> lostTurnsFor(String sessionId) {
+    if (!_sessionAuthority.isCanonical) return const <CanonicalLostTurn>[];
+    final ledger = _canonicalLedgers[sessionId.trim()];
+    // Only a proven, current cut: a card whose Discard cannot work is never
+    // shown.
+    if (ledger == null || !ledger.isReady || !_connected) {
+      return const <CanonicalLostTurn>[];
+    }
+    return List<CanonicalLostTurn>.unmodifiable(ledger.lostTurns.values);
+  }
+
+  @override
+  Future<void> discardLostTurn(String sessionId, String admissionId) async {
+    const method = 'prompt.resolve_unknown';
+    if (_connection.readOnly) {
+      throw const TuiGatewayRpcError(
+        method,
+        'Lost turns cannot be discarded in read-only mode',
+        code: 403,
+      );
+    }
+    final id = sessionId.trim();
+    final ledger = _canonicalLedgers[id];
+    final lost = ledger != null && ledger.isReady
+        ? ledger.lostTurns[admissionId]
+        : null;
+    if (!_sessionAuthority.isCanonical || ledger == null || lost == null) {
+      // Desktop refuses the same way (`canonical-protocol.ts:428-433`).
+      throw const TuiGatewayRpcError(
+        method,
+        'Admission is not an unknown lost turn; reopen the session before '
+        'acknowledging',
+      );
+    }
+    final generation = _socketGeneration;
+    final channel = _channel;
+    final Map<String, dynamic> result;
+    try {
+      result = await _requestConnected(method, {
+        'session_id': id,
+        'admission_id': admissionId,
+        // The lost row's own generation; the live one may be newer.
+        'execution_generation': lost.executionGeneration,
+        if (ledger.profile.isNotEmpty) 'profile': ledger.profile,
+      });
+    } on TuiGatewayRpcError catch (error) {
+      if (error.reason == 'stale_generation' &&
+          generation == _socketGeneration &&
+          identical(_canonicalLedgers[id], ledger)) {
+        // The row moved after it was read: re-read it from a fresh snapshot
+        // (the card follows), never guess a generation. No automatic retry:
+        // the person acts again on what the authority lists now.
+        reattachCanonicalForOwner(id);
+      }
+      rethrow;
+    }
+    final ref = result['ref'];
+    if (ref is! Map ||
+        ref['session_id'] != id ||
+        result['admission_id'] != admissionId ||
+        result['status'] != 'terminal') {
+      throw const TuiGatewayRpcError(
+        method,
+        'Canonical admission receipt destination mismatch',
+        origin: CompressionFailureOrigin.malformed,
+      );
+    }
+    if (generation == _socketGeneration &&
+        identical(_canonicalLedgers[id], ledger)) {
+      ledger.forgetLostTurn(admissionId);
+      _announceLostTurns(ledger, generation, channel);
+    }
+  }
+
+  /// M2: the authority lists a pending admission submitted under [inputId]
+  /// (`submission_id`) in the last proven cut of [sessionId].
+  bool canonicalAdmissionListed(String sessionId, String inputId) {
+    if (!_connected || !_sessionAuthority.isCanonical || inputId.isEmpty) {
+      return false;
+    }
+    final ledger = _canonicalLedgers[sessionId.trim()];
+    return ledger != null &&
+        ledger.isReady &&
+        ledger.pendingInputIds.contains(inputId);
+  }
+
+  /// Event the chat hears when the lost turns of a session changed.
+  static const String lostTurnsChangedEvent = 'canonical.lost_turns';
+
+  void _announceLostTurns(
+    CanonicalSessionLedger ledger,
+    int generation,
+    Object? channel,
+  ) {
+    if (!ledger.takeLostTurnsChanged() || _events.isClosed) return;
+    _events.add(
+      TuiGatewayEvent(
+        type: lostTurnsChangedEvent,
+        sessionId: ledger.sessionId,
+        transportGeneration: generation,
+        producerChannel: channel,
+        payload: const <String, dynamic>{},
+      ),
+    );
+  }
+
   /// The owner gave a deferred snapshot up without adopting it.
   void releaseCanonicalAdoption(DesktopSessionSnapshot snapshot) {
     final token = _adoptionTokens[snapshot];
@@ -4727,6 +4849,7 @@ class TuiGatewayClient
     _canonicalSessionProfiles[id] = profile.trim();
     _canonicalSubscriptionGeneration[id] = generation;
     if (deferDispatch) _adoptionTokens[typed] = ledger.adoptionToken;
+    _announceLostTurns(ledger, generation, channel);
     return typed;
   }
 
@@ -4767,7 +4890,9 @@ class TuiGatewayClient
   ) {
     final ledger = _canonicalLedgers[event.sessionId];
     if (ledger == null) return; // never attached on this connection
-    switch (ledger.judge(event)) {
+    final disposition = ledger.judge(event);
+    _announceLostTurns(ledger, generation, channel);
+    switch (disposition) {
       case CanonicalFrameDisposition.dispatch:
         _dispatchCanonicalEvent(event, generation, channel);
       case CanonicalFrameDisposition.drop:
@@ -4938,21 +5063,40 @@ class TuiGatewayClient
         : _newCanonicalSubmissionId();
     final queued = params['queued'] == true;
     final generation = _socketGeneration;
-    final result = await _requestConnected(
-      method,
-      CanonicalWire.submit(
-        sessionId: session,
-        text: text,
-        submissionId: submission,
-        profile: ledger.profile,
-        queued: queued,
-        extra: {
-          ...params,
-          if (stagedImages.isNotEmpty) 'attachments': stagedImages,
-        },
-      ),
-      timeout: promptSubmitRpcTimeout,
-    );
+    final Map<String, dynamic> result;
+    try {
+      result = await _requestConnected(
+        method,
+        CanonicalWire.submit(
+          sessionId: session,
+          text: text,
+          submissionId: submission,
+          profile: ledger.profile,
+          queued: queued,
+          extra: {
+            ...params,
+            if (stagedImages.isNotEmpty) 'attachments': stagedImages,
+          },
+        ),
+        timeout: promptSubmitRpcTimeout,
+      );
+    } on TuiGatewayRpcError catch (error) {
+      // Only a request-ID conflict proves this submission already exists.
+      if (error.reason != 'admission_conflict' ||
+          error.data['field'] != 'request_id' ||
+          params['client_turn_id'] is! String ||
+          generation != _socketGeneration ||
+          !identical(_canonicalLedgers[session], ledger)) {
+        rethrow;
+      }
+      return <String, dynamic>{
+        'accepted': true,
+        'client_turn_id': submission,
+        'server_turn_id': submission,
+        'state': 'terminal',
+        'duplicate': true,
+      };
+    }
     if (result['voice_stopped'] == true) {
       throw _canonicalUnsupported(method, 'voice stop is not a turn');
     }
@@ -4969,6 +5113,7 @@ class TuiGatewayClient
     if (generation == _socketGeneration &&
         identical(_canonicalLedgers[session], ledger)) {
       ledger.noteReceipt(receipt, queued: queued);
+      _announceLostTurns(ledger, generation, _channel);
     }
     if (receipt.status != 'unknown' && generation == _socketGeneration) {
       _canonicalStagedFileRefs.remove(session.trim());

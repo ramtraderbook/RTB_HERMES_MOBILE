@@ -26,6 +26,7 @@ import 'package:hermes_android/core/widgets/floating_chat_header.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'in_memory_compression_restore_storage.dart';
 import 'test_api_client.dart';
 
 final a11yConnection = SavedConnection(
@@ -398,6 +399,19 @@ Future<void> pumpA11yProfiles(
 
 final class A11yDesktopGateway
     implements HermesDesktopGateway, HermesDesktopSessionLifecycleGateway {
+  A11yDesktopGateway({this.resumePayload});
+
+  final Map<String, dynamic>? resumePayload;
+  int resumeCalls = 0;
+
+  void emit(String type, Map<String, dynamic> payload) {
+    _events.add(TuiGatewayEvent(
+      type: type,
+      sessionId: 'runtime-a11y',
+      payload: payload,
+    ));
+  }
+
   final StreamController<TuiGatewayEvent> _events =
       StreamController<TuiGatewayEvent>.broadcast();
 
@@ -428,11 +442,23 @@ final class A11yDesktopGateway
     String profile = '',
     bool omitMessages = false,
     bool deferHistory = false,
-  }) async => DesktopSessionSnapshot(
-    runtimeSessionId: 'runtime-a11y',
-    storedSessionId: storedSessionId,
-    created: false,
-  );
+  }) async {
+    resumeCalls++;
+    final payload = resumePayload;
+    if (payload != null) {
+      return DesktopSessionSnapshot.fromJson(
+        {...payload, 'session_id': 'runtime-a11y', 'session_key': storedSessionId},
+        requestedStoredSessionId: storedSessionId,
+        created: false,
+        method: 'session.resume',
+      );
+    }
+    return DesktopSessionSnapshot(
+      runtimeSessionId: 'runtime-a11y',
+      storedSessionId: storedSessionId,
+      created: false,
+    );
+  }
 
   @override
   Future<DesktopSessionSnapshot> createForFirstSubmit({
@@ -473,6 +499,8 @@ Future<void> pumpA11yChat(
   double textScale = 2,
   // The reader's own size (Ajustes → Aspecto), over the app density.
   double? textSizeFactor,
+  A11yDesktopGateway? desktopGateway,
+  void Function(ActiveChat)? onChat,
 }) async {
   tester.platformDispatcher.localesTestValue = const [Locale('en')];
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
@@ -485,9 +513,12 @@ Future<void> pumpA11yChat(
     await prefs.setDouble(FontSizeService.prefsKey, textSizeFactor);
   }
   final secureStorage = SecureStorage();
-  final activeChats = ActiveChatService();
+  final gateway = desktopGateway ?? A11yDesktopGateway();
+  final reopening = gateway.resumePayload != null;
+  final activeChats = ActiveChatService(
+    compressionRestoreStore: reopening ? testCompressionRestoreStore() : null,
+  );
   addTearDown(activeChats.dispose);
-  final gateway = A11yDesktopGateway();
   final chat = activeChats.attach(
     connection: a11yConnection,
     sessionId: a11ySession().id,
@@ -495,10 +526,18 @@ Future<void> pumpA11yChat(
     api: A11yApiClient(),
     desktopGateway: gateway,
     disableForegroundKeepAlive: true,
+    initialStoredSessionId: reopening ? a11ySession().id : null,
+    allowUnownedDesktopSnapshotForTesting: reopening,
+    storedMessageLoader: reopening
+        ? (_, _) async => throw StateError('This viewer only has a snapshot')
+        : null,
   );
-  chat
-    ..internalMessagesForTesting = a11yTranscript()
-    ..messagesLoaded = true;
+  if (!reopening) {
+    chat
+      ..internalMessagesForTesting = a11yTranscript()
+      ..messagesLoaded = true;
+  }
+  onChat?.call(chat);
 
   await tester.pumpWidget(
     HermesApp(
@@ -523,8 +562,11 @@ Future<void> pumpA11yChat(
 
   Navigator.of(tester.element(find.byType(Navigator).first)).push(
     MaterialPageRoute(
-      builder: (_) =>
-          ChatScreen(connection: a11yConnection, session: a11ySession()),
+      builder: (_) => ChatScreen(
+        connection: a11yConnection,
+        session: a11ySession(),
+        initialStoredSessionId: reopening ? a11ySession().id : null,
+      ),
     ),
   );
   await tester.pump();

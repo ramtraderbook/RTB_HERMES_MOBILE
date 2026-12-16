@@ -10436,5 +10436,12 @@
   "rtbCronTzPreview": "次回の実行はルーティンのタイムゾーンで、サーバーが計算します。",
   "rtbCronPauseTitle": "{name} を一時停止しますか？",
   "rtbCronResumeTitle": "{name} を再開しますか？",
-  "rtbCronOwnerLine": "ボット: {owner}"
+  "rtbCronOwnerLine": "ボット: {owner}",
+  "rc150LostTurnLine": "再起動でターンが失われました",
+  "rc150LostTurnMore": "このターンの途中で Hermes が再起動したため、完了できません。送信待ちのメッセージはこのターンの後ろで待っています。破棄すると実行されます。このテキストは再送信されません。",
+  "rc150LostTurnDiscard": "破棄",
+  "rc150LostTurnConfirmTitle": "失われたターンを破棄しますか？",
+  "rc150LostTurnConfirmBody": "失われたメッセージは再送信されません。後ろで待っているメッセージが今すぐ実行されます。",
+  "rc150LostTurnDiscarded": "失われたターンを破棄しました。待機中のメッセージが今すぐ実行されます。",
+  "rc150LostTurnDiscardFailed": "破棄できませんでした。ターンはまだ待機中です。もう一度お試しください。"
 }
