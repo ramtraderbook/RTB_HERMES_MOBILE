@@ -101,6 +101,63 @@ void main() {
     expect(reconnects, 1);
   });
 
+  for (final savedUrl in [dashboard.toString(), null]) {
+    test('a failed reconnect restores the ${savedUrl == null ? 'implicit' : 'explicit'} URL', () async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      final prefs = await SharedPreferences.getInstance();
+      final manager = await ConnectionManager.create(prefs);
+      addTearDown(manager.dispose);
+      const id = 'a';
+      final original = SavedConnection(
+        id: id, label: 'A', host: dashboard.host, port: dashboard.port,
+        apiKey: 'key', useHttps: true, dashboardUrl: savedUrl,
+        dashboardAuthMode: AuthMode.basicAuth,
+      );
+      await manager.upsertConnection(original);
+      await manager.setDashboardSecrets(id, username: 'user', password: 'pass');
+      await manager.setActiveConnection(id);
+      final oldUrl = Uri.parse(original.effectiveDashboardUrl);
+      final newUrl = webappCandidateFor(oldUrl).toString();
+      final reconnects = <(String, String?)>[];
+      var failReconnect = true;
+      final service = productionWebappLinkMigration(
+        manager,
+        verifyAuthenticated: (_, _) async => WebappLinkResult.switched,
+        reconnect: (id) async {
+          reconnects.add((id, manager.getConnections().single.dashboardUrl));
+          if (failReconnect) throw const SocketException('reconnect failed');
+        },
+        hasRetainedChats: (_) => true,
+      );
+
+      Future<void> expectSavedConnection(String? url) async {
+        final reloaded = await ConnectionManager.create(prefs);
+        try {
+          final saved = reloaded.getConnections().single;
+          expect(saved.id, id);
+          expect(saved.dashboardUrl, url);
+          expect(saved.apiKey, 'key');
+          expect(saved.dashboardAuthMode, AuthMode.basicAuth);
+          final secrets = await reloaded.getDashboardSecrets(id);
+          expect(secrets.username, 'user');
+          expect(secrets.password, 'pass');
+        } finally {
+          reloaded.dispose();
+        }
+      }
+
+      expect(await service.acceptWithResult(id, oldUrl), WebappLinkResult.network);
+      expect(service.restartRequired, isFalse);
+      await expectSavedConnection(savedUrl);
+      failReconnect = false;
+      expect(await service.acceptWithResult(id, oldUrl), WebappLinkResult.switched);
+      expect(service.restartRequired, isTrue);
+      await expectSavedConnection(newUrl);
+      expect(reconnects, [(id, newUrl), (id, newUrl)]);
+    });
+  }
+
   test('production acceptance requires authenticated verification', () async {
     SharedPreferences.setMockInitialValues({});
     FlutterSecureStorage.setMockInitialValues({});

@@ -53,8 +53,15 @@ WebappLinkMigration productionWebappLinkMigration(
         webappCandidateFor(conn.dashboardUri ?? Uri.parse(conn.effectiveDashboardUrl)) != uri) {
       throw StateError('Active connection changed');
     }
-    await manager.upsertConnection(conn.copyWith(dashboardUrl: uri.toString()));
-    if (reconnect != null) await reconnect(id);
+    // A URL-only upsert leaves credentials in secure storage untouched.
+    final previous = conn.copyWith(apiKey: '');
+    await manager.upsertConnection(previous.copyWith(dashboardUrl: uri.toString()));
+    try {
+      if (reconnect != null) await reconnect(id);
+    } catch (_) {
+      await manager.upsertConnection(previous);
+      rethrow;
+    }
   },
 );
 
