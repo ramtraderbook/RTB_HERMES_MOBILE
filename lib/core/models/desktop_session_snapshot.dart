@@ -232,6 +232,17 @@ class DesktopSessionSnapshot {
       }
     }
 
+    var info = DesktopSessionRuntimeInfo.fromJson(infoJson);
+    if (method == 'session.resume') {
+      // Some resume replies include the resolved route alongside the snapshot.
+      // Values inside `info` take precedence when both are present.
+      info = info.withModelConfig(
+        model: info.model ?? _nonEmptyString(json['model']),
+        provider: info.provider ?? _nonEmptyString(json['provider']),
+        reasoningEffort:
+            info.reasoningEffort ?? _nonEmptyString(json['reasoning_effort']),
+      );
+    }
     return DesktopSessionSnapshot(
       runtimeSessionId: runtimeSessionId,
       storedSessionId: storedSessionId,
@@ -260,7 +271,7 @@ class DesktopSessionSnapshot {
       status: _nonEmptyString(json['status']),
       startedAt: _epochSeconds(json['started_at']),
       turnStartedAt: _epochSeconds(json['turn_started_at']),
-      info: DesktopSessionRuntimeInfo.fromJson(json['info']),
+      info: info,
       pendingClarify: _stringKeyedMap(json['pending_clarify']),
       pendingClarifyProvided: json.containsKey('pending_clarify'),
       pendingApproval: _stringKeyedMap(json['pending_approval']),
@@ -629,10 +640,27 @@ class DesktopSessionRuntimeInfo {
   });
 
   DesktopSessionRuntimeInfo withUsage(DesktopUsageStats value) =>
-      DesktopSessionRuntimeInfo(
-        model: model,
-        provider: provider,
-        reasoningEffort: reasoningEffort,
+      _copyWith(usage: value);
+
+  DesktopSessionRuntimeInfo withModelConfig({
+    String? model,
+    String? provider,
+    String? reasoningEffort,
+  }) => _copyWith(
+    model: model,
+    provider: provider,
+    reasoningEffort: reasoningEffort,
+  );
+
+  DesktopSessionRuntimeInfo _copyWith({
+    String? model,
+    String? provider,
+    String? reasoningEffort,
+    DesktopUsageStats? usage,
+  }) => DesktopSessionRuntimeInfo(
+        model: model ?? this.model,
+        provider: provider ?? this.provider,
+        reasoningEffort: reasoningEffort ?? this.reasoningEffort,
         serviceTier: serviceTier,
         fast: fast,
         yolo: yolo,
@@ -652,7 +680,7 @@ class DesktopSessionRuntimeInfo {
         releaseDate: releaseDate,
         updateBehind: updateBehind,
         updateCommand: updateCommand,
-        usage: value,
+        usage: usage ?? this.usage,
         profileName: profileName,
         mcpServerCount: mcpServerCount,
         configWarning: configWarning,

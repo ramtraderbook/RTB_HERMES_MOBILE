@@ -8041,6 +8041,29 @@ class TuiGatewayClient
     }
   }
 
+  Future<Map<String, dynamic>> _requestModelOptions(
+    Map<String, dynamic> params, {
+    required bool connectedOnly,
+    Duration timeout = const Duration(seconds: 120),
+  }) async {
+    const method = 'model.options';
+    Future<Map<String, dynamic>> request() => _requestOptionalCapability(
+      DesktopGatewayCapability.modelOptions,
+      method,
+      params,
+      connectedOnly: connectedOnly,
+      timeout: timeout,
+    );
+    try {
+      return await request();
+    } on TuiGatewayRpcError catch (error) {
+      if (error.code != 4064 || !params.containsKey('session_id')) rethrow;
+      // Session-scoped callers already omit profile so Hermes can resolve
+      // the owner. Never guess a different profile when retrying a refusal.
+      return request();
+    }
+  }
+
   @override
   Future<DesktopModelCatalog> modelOptions(
     String runtimeSessionId, {
@@ -8051,9 +8074,7 @@ class TuiGatewayClient
     final runtime = _validatedRuntimeId(method, runtimeSessionId);
     final Map<String, dynamic> result;
     try {
-      result = await _requestOptionalCapability(
-        DesktopGatewayCapability.modelOptions,
-        method,
+      result = await _requestModelOptions(
         {
           'session_id': runtime,
           'explicit_only': true,
@@ -8177,12 +8198,10 @@ class TuiGatewayClient
     const method = 'model.options';
     final owner = profile.trim();
     final runtime = runtimeSessionId.trim();
-    final result = await _requestOptionalCapability(
-      DesktopGatewayCapability.modelOptions,
-      method,
+    final result = await _requestModelOptions(
       {
         if (runtime.isNotEmpty) 'session_id': runtime,
-        if (owner.isNotEmpty && owner != 'default')
+        if (runtime.isEmpty && owner.isNotEmpty && owner != 'default')
           ..._petParams(owner, method: method),
         'explicit_only': true,
         'include_unconfigured': false,

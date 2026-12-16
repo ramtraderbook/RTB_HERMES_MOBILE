@@ -30,6 +30,11 @@ const _knownMethodDrift = <String, String>{
   'turn.status':
       'idempotent turn probe of the exclusive-submit extension; Console '
       'treats a missing method as "unknown" and falls back',
+  // Upstream lists this under `x-canonical-methods`, not `methods`.
+  // This fixture predates that section; Console sends it only on the canonical wire.
+  'prompt.resolve_unknown':
+      'canonical-only (x-canonical-methods): acknowledges a turn lost in an '
+      'owner restart (M1); sent only on the canonical wire',
   'bot_delivery.list':
       'teammate delivery status published by the newer upstream contract '
       '(tui_gateway/contracts/groups_bot_relay.py); this snapshot predates '
@@ -96,6 +101,10 @@ final _knownEventDrift = <String, String>{
       'ChangeSignalPayload)`: a global change signal broadcast when a '
       'profile\'s cached model catalog manifest is replaced, so an open model '
       'picker re-reads model.options); this snapshot predates it',
+  'session.updated':
+      'published on the session stream for deferred picks by newer Hermes '
+      '(build/hermes-next/contract.diff:1131,1151-1152); this snapshot '
+      'predates it',
   'mcp.setup':
       'blocking-prompt family of older gateways '
       '(global_activity_aggregate._blockingPromptFamily); no longer sent',

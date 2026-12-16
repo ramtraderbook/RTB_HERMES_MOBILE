@@ -20107,7 +20107,9 @@ class ActiveChat with WidgetsBindingObserver {
       _modelCatalogCache.write(connection.id, profile, catalog);
       return catalog;
     } on TuiGatewayRpcError catch (error) {
-      if (error.code == 4007 || error.code == -32601) return null;
+      if (error.code == 4007 || error.code == -32601 || error.code == 4064) {
+        return null;
+      }
       // A passive read whose socket dropped meanwhile fails closed.
       if (connectedOnly &&
           error.failureKind == TuiGatewayRpcFailureKind.connectionLost) {
@@ -27475,6 +27477,10 @@ class ActiveChat with WidgetsBindingObserver {
       return;
     }
     if (event.sessionId != runtimeId) return;
+    if (event.type == 'session.updated') {
+      _applyDesktopSessionModelUpdate(event.payload);
+      return;
+    }
     if (event.type == 'preview.open' || event.type == 'preview.close') {
       // desktop_preview open/close for this chat's connection and session;
       // the bridge opens, offers or closes as Desktop routes them.
@@ -28728,6 +28734,29 @@ class ActiveChat with WidgetsBindingObserver {
         _runTerminal &&
         (_isCausallyAfterDesktopTerminal(event) ||
             _isLiveSuccessorStartOnCurrentSocket(event));
+  }
+
+  void _applyDesktopSessionModelUpdate(Map<String, dynamic> payload) {
+    // Deferred picks can include the original request under `payload` even
+    // when it needs confirmation. Only project the committed route and any
+    // reported effective effort, never the requested selection.
+    final refused = payload['status'] == 'refused';
+    final update = DesktopSessionRuntimeInfo.fromJson({
+      'model': payload['committed_model'] ?? (refused ? null : payload['model']),
+      'provider':
+          payload['committed_provider'] ?? (refused ? null : payload['provider']),
+      if (!refused) 'reasoning_effort': payload['reasoning_effort'],
+    });
+    if (update.model == null && update.reasoningEffort == null) return;
+    final configChanged = _observeSessionConfigInfo(update);
+    final next = _desktopRuntimeInfo.withModelConfig(
+      model: update.model,
+      provider: update.model == null ? null : update.provider,
+      reasoningEffort: update.reasoningEffort,
+    );
+    final infoChanged = next != _desktopRuntimeInfo;
+    if (infoChanged) _desktopRuntimeInfo = next;
+    if (configChanged || infoChanged) _emit(ActiveChatEvent.sessionInfo);
   }
 
   void _applyDesktopSessionInfo(Map<String, dynamic> payload) {

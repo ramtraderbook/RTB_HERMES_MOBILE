@@ -92,6 +92,10 @@ class CanonicalAuthorityServer {
   int attachResumeRequiredRefusals = 0;
   int? mediaErrorCode;
 
+  final Map<String, dynamic> sessionInfo = {};
+  final Map<String, dynamic> resumeModelFields = {};
+  int modelOptionsRefusals = 0;
+
   /// Distinguish references staged on different socket connections.
   bool connectionScopedAttachmentPaths = false;
 
@@ -141,7 +145,8 @@ class CanonicalAuthorityServer {
     'execution_generation': generation,
     'pending': [for (final p in pending) Map<String, dynamic>.of(p)],
     'prompts': [for (final p in prompts) Map<String, dynamic>.of(p)],
-    'info': {'desktop_protocol': 'hermes-gateway-v1'},
+    'info': {'desktop_protocol': 'hermes-gateway-v1', ...sessionInfo},
+    ...resumeModelFields,
   };
 
   // ---- event production (SessionEvents.publish) -----------------------
@@ -504,6 +509,16 @@ class CanonicalAuthorityServer {
       }
     }
     switch (method) {
+      case 'model.options':
+        if (modelOptionsRefusals > 0) {
+          modelOptionsRefusals -= 1;
+          return _error(id, 4064, 'Session and requested profile do not match');
+        }
+        return ok({
+          'providers': [
+            {'slug': 'session-provider', 'models': ['session-model']},
+          ],
+        });
       case 'session.resume':
         if (!params.keys.every(_resumeKeys.contains)) {
           return _error(id, 4001, 'invalid_params');
