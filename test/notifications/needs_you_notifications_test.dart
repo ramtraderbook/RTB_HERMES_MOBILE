@@ -27,6 +27,17 @@ List<Map<Object?, Object?>> actionsOf(Map<String, Object?> card) => [
   for (final a in card['actions']! as List) a as Map<Object?, Object?>,
 ];
 
+Map<String, Object?> publicFieldsOf(Map<String, Object?> card) =>
+    Map.fromEntries(card.entries.where((e) => e.key.startsWith('public')));
+
+const publicNeedsYou = {
+  'publicTitle': 'Hermes',
+  'publicConversationTitle': 'Hermes',
+  'publicIsGroup': false,
+  'publicShortcut': false,
+  'publicText': 'Te necesita',
+};
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   sqfliteFfiInit();
@@ -113,14 +124,12 @@ void main() {
       expect(actions.first.containsKey('choices'), isFalse);
     });
 
-    test('lock screen: who, and that it waits; never the question', () {
+    test('lock screen: no chat name, question, choices or shortcut', () {
       final card = build();
-      expect(card['publicTitle'], 'Hermes');
-      expect(card['publicText'], 'Te necesita');
-      expect(
-        '${card['publicTitle']}${card['publicText']}',
-        isNot(contains('Sonnet')),
-      );
+      expect(publicFieldsOf(card), publicNeedsYou);
+      expect(card['isGroup'], isTrue);
+      expect(card['conversationId'], 'chat-1');
+      expect(card['conversationTitle'], 'Arreglar el modelo de reserva');
     });
 
     test('not answerable from the tray: it only opens the chat', () {
@@ -289,13 +298,9 @@ void main() {
       expect(payload.route, NotificationActionRoute.chat);
       expect(payload.sessionId, 'sess-1');
       expect(payload.requestId, 'req-1');
-      // Lock screen: only who.
-      expect(card['publicTitle'], 'Hermes');
-      expect(card['publicText'], 'Te necesita');
-      expect(
-        '${card['publicTitle']}${card['publicText']}',
-        isNot(contains('rm -rf')),
-      );
+      expect(publicFieldsOf(card), publicNeedsYou);
+      expect(card['isGroup'], isTrue);
+      expect(card['conversationTitle'], 'Diseño de píldora de estados');
     });
 
     test('a read-only connection can only open it', () async {
@@ -311,6 +316,32 @@ void main() {
       await approval();
       expect(sink.posts.single['text'], 'Hermes te necesita');
       expect(sink.posts.single.toString(), isNot(contains('rm -rf')));
+    });
+
+    test('App Lock forced redaction still hides content and actions', () async {
+      await setUpService();
+      // The background listener sets this override while App Lock is enabled.
+      service.forceHideSensitiveContent = true;
+      await approval(command: 'private command');
+      await service.questionPending(
+        connId: 'conn-a',
+        sessionId: 'sess-1',
+        requestId: 'srq-locked',
+        sessionTitle: 'Arreglar el modelo de reserva',
+        question: 'Private question?',
+        choices: const ['Private choice'],
+      );
+      expect(sink.posts, hasLength(2));
+      final [approvalCard, questionCard] = sink.posts;
+      expect(approvalCard['text'], 'Hermes te necesita');
+      expect(questionCard['text'], 'Tiene una pregunta');
+      expect(actionsOf(approvalCard).map((a) => a['id']), ['deny', 'open']);
+      expect(actionsOf(questionCard).map((a) => a['id']), ['open']);
+      expect(sink.posts.toString(), isNot(contains('private command')));
+      expect(sink.posts.toString(), isNot(contains('Private question')));
+      expect(sink.posts.toString(), isNot(contains('Private choice')));
+      expect(publicFieldsOf(approvalCard), publicNeedsYou);
+      expect(publicFieldsOf(questionCard), publicNeedsYou);
     });
 
     test('answered anywhere: the card leaves', () async {

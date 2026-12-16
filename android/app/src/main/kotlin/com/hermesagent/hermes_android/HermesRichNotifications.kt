@@ -945,8 +945,11 @@ internal object HermesRichNotifications {
             // Lock screen: still a conversation (the Bot's state face as the
             // sender), but only the state line — no command or message text.
             val publicText = args.str("publicText") ?: ""
-            val publicStyle = NotificationCompat.MessagingStyle(me).setGroupConversation(isGroup)
-            if (isGroup) publicStyle.setConversationTitle(args.str("conversationTitle"))
+            val publicGroup = (args["publicIsGroup"] as? Boolean) ?: isGroup
+            val publicStyle = NotificationCompat.MessagingStyle(me).setGroupConversation(publicGroup)
+            if (publicGroup) {
+                publicStyle.setConversationTitle(args.str("publicConversationTitle") ?: args.str("conversationTitle"))
+            }
             publicStyle.addMessage(
                 NotificationCompat.MessagingStyle.Message(publicText, System.currentTimeMillis(), lastSender(persons, args)),
             )
@@ -958,11 +961,12 @@ internal object HermesRichNotifications {
                     .setContentText(publicText)
                     .setStyle(publicStyle)
                     .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            args.str("conversationId")?.takeIf { shortcutPushed }?.let {
+            // The shortcut label can contain the private conversation title.
+            args.str("conversationId")?.takeIf { shortcutPushed && args["publicShortcut"] != false }?.let {
                 publicBuilder.setShortcutId(it)
                 publicBuilder.setLocusId(LocusIdCompat(it))
             }
-            (loadBitmap(if (isGroup) args.str("shortcutIconPath") ?: lastIconPath(args) else lastIconPath(args)) ?: glyphBitmap(context))
+            (loadBitmap(if (publicGroup) args.str("shortcutIconPath") ?: lastIconPath(args) else lastIconPath(args)) ?: glyphBitmap(context))
                 ?.let { publicBuilder.setLargeIcon(it) }
             builder.setPublicVersion(publicBuilder.build())
         }

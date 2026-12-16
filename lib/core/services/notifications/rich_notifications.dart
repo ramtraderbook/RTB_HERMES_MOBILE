@@ -622,7 +622,7 @@ class RichNotificationBuilder {
   final NotifL10n t;
 
   /// Approval: time-sensitive conversation card with the offered choices.
-  /// The public (lock-screen) version hides the command.
+  /// The public (lock-screen) version hides the command and conversation.
   Map<String, Object?> approval({
     required String tag,
     required String conversationId,
@@ -680,9 +680,7 @@ class RichNotificationBuilder {
         ).toMap(),
       ],
       'actions': [for (final a in actions) a.toMap()],
-      // Lock screen: who, and that it waits. Never the command.
-      'publicTitle': botName,
-      'publicText': t.publicNeedsYou,
+      ..._publicNeedsYou(botName),
       'openPayload': open.toPayload(),
       'actionPayload': action.encode(),
       'shortcutIconPath': ?(shortcutIconPath ?? botIconPath),
@@ -753,8 +751,7 @@ class RichNotificationBuilder {
           ).toMap(),
         RichAction('open', t.actOpen).toMap(),
       ],
-      'publicTitle': botName,
-      'publicText': t.publicNeedsYou,
+      ..._publicNeedsYou(botName),
       'openPayload': open.toPayload(),
       'actionPayload': ?answerAction?.encode(),
       'shortcutIconPath': ?(shortcutIconPath ?? botIconPath),
@@ -762,6 +759,16 @@ class RichNotificationBuilder {
       'summaryLabel': t.alertsLabel,
     };
   }
+
+  // No group title or shortcut label on the lock screen: both can name
+  // the chat or room. The only copy is who needs attention and that it waits.
+  Map<String, Object?> _publicNeedsYou(String botName) => {
+    'publicTitle': botName,
+    'publicConversationTitle': botName,
+    'publicIsGroup': false,
+    'publicShortcut': false,
+    'publicText': t.publicNeedsYou,
+  };
 
   /// Conversation update (mention, round summary, failure, Bot Chat reply).
   Map<String, Object?> conversation({
