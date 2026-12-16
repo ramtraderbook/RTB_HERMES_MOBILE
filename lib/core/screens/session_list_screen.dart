@@ -7,6 +7,7 @@ import '../services/cold_start_store.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -101,6 +102,8 @@ import '../feedback/feedback_policy.dart';
 
 const sessionLibraryRefreshGap = Duration(seconds: 10);
 
+enum _ArchiveOutcome { synced, localOnly, failed }
+
 /// The least time between two activity reads (`session.active_list` and the
 /// per-row process snapshots) started by `sessions.changed`. The first event
 /// reads at once, so a row that finished goes to rest without waiting for a
@@ -152,7 +155,12 @@ List<Session> mergeRemoteSessionsWithDrafts(
   (String, String) identity(Session session) =>
       (Session.profileOwner(session.profile), session.id);
   final byId = <(String, String), Session>{};
+  final byAlias = <(String, String), Session>{};
   for (final session in authoritative) {
+    final owner = Session.profileOwner(session.profile);
+    for (final alias in session.identityIds) {
+      if (alias != session.id) byAlias.putIfAbsent((owner, alias), () => session);
+    }
     byId[identity(session)] = session.hasLocalDraft
         ? session.copyWith(hasLocalDraft: false)
         : session;
@@ -164,8 +172,17 @@ List<Session> mergeRemoteSessionsWithDrafts(
       byId[key] = authoritativeSession.copyWith(hasLocalDraft: true);
       continue;
     }
-    if (!rescuePersistedDrafts && !draft.hasProvisionalId) continue;
-    byId[key] = draft.copyWith(hasLocalDraft: true);
+    final successor = byAlias[key];
+    if (successor != null) {
+      if (successor.archived || successor.hidden == true) continue;
+      // The old composer owns the text, but visibility follows its lineage.
+      byId[key] = draft.copyWith(
+        hasLocalDraft: true,
+        lineageRootId: successor.logicalId,
+      );
+    } else if (rescuePersistedDrafts || draft.hasProvisionalId) {
+      byId[key] = draft.copyWith(hasLocalDraft: true);
+    }
   }
   return byId.values.toList(growable: false);
 }
@@ -419,6 +436,8 @@ class _SessionListScreenState extends State<SessionListScreen>
   List<Session> _filteredCache = const [];
   SessionCategory _activeCategory = SessionCategory.chats;
   bool _showArchived = false;
+  Set<String>? _selection;
+  bool _bulkArchiving = false;
 
   /// Archive shows the hidden chats instead of the archived ones. Hermes'
   /// listing omits hidden rows and Desktop has no hidden view, so this is
@@ -1393,6 +1412,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     final requestEpoch = ++_searchRequestEpoch;
     final scope = _libraryQuery;
     setState(() {
+      _selection = null;
       _searchResults = null;
       _searching = query.isNotEmpty && _searchesServer;
       _searchExhaustive = query.isEmpty || !_searchesServer;
@@ -1959,18 +1979,24 @@ class _SessionListScreenState extends State<SessionListScreen>
       _archive?.titleForSession(session, strings: Strings.of(context)) ??
       localizedSessionTitle(Strings.of(context), session);
 
+  bool _sameArchiveTarget(Session a, Session b) =>
+      a.logicalId == b.logicalId &&
+      Session.profileOwner(a.profile) == Session.profileOwner(b.profile);
+
   void _replaceSessionArchived(Session session, bool archived) {
-    _sessions = [
-      for (final row in _sessions)
-        if (row.id == session.id) row.copyWith(archived: archived) else row,
-    ];
-    final searchResults = _searchResults;
-    if (searchResults != null) {
-      _searchResults = [
-        for (final row in searchResults)
-          if (row.id == session.id) row.copyWith(archived: archived) else row,
-      ];
+    Session update(Session row) => _sameArchiveTarget(row, session)
+        ? row.copyWith(archived: archived)
+        : row;
+    _sessions = _sessions.map(update).toList();
+    _searchResults = _searchResults?.map(update).toList();
+  }
+
+  Session _archiveTarget(Session session) {
+    if (!session.isDraftOnly) return session;
+    for (final row in [...?_searchResults, ..._sessions]) {
+      if (!row.isDraftOnly && _sameArchiveTarget(row, session)) return row;
     }
+    return session;
   }
 
   Future<void> _setLocalArchived(Session session, bool archived) async {
@@ -2040,75 +2066,193 @@ class _SessionListScreenState extends State<SessionListScreen>
     ).notify(FeedbackKind.routine, Strings.of(context).slRenamed);
   }
 
-  Future<void> _toggleArchive(Session session) async {
-    if (_archive == null) return;
-    final wasArchived = _isArchived(session);
-    final archived = !wasArchived;
-    final repository = _repository;
-
-    // En servidores legacy (o cuando la biblioteca ya tuvo que caer al
-    // Gateway) el archivo sigue siendo una preferencia local explícita.
-    if (repository == null ||
-        _librarySource != SessionLibrarySource.dashboard) {
-      await _setLocalArchived(session, archived);
-      if (!mounted) return;
-      setState(() {});
-      _showArchiveResult(archived, localOnly: true);
+  Future<void> _toggleArchive(Session row) async {
+    final session = _archiveTarget(row);
+    if (_archive == null ||
+        _pendingArchiveByLogicalId.containsKey(session.logicalId)) {
       return;
     }
+    final archived = !_isArchived(session);
+    final outcome = await _applyArchive(
+      session,
+      archived,
+      repository: _archiveRepository,
+      profile: widget.connManager.activeProfileFor(widget.connection.id),
+    );
+    if (!mounted) return;
+    if (outcome == _ArchiveOutcome.failed) {
+      await _reportArchiveFailure(Strings.of(context).slArchiveSyncFailed);
+    } else {
+      _showArchiveResult(
+        archived,
+        localOnly: outcome == _ArchiveOutcome.localOnly,
+      );
+    }
+  }
 
+  SessionRepository? get _archiveRepository =>
+      _librarySource == SessionLibrarySource.dashboard ? _repository : null;
+
+  Future<_ArchiveOutcome> _applyArchive(
+    Session session,
+    bool archived, {
+    required SessionRepository? repository,
+    required String? profile,
+  }) async {
     setState(() {
       _pendingArchiveByLogicalId[session.logicalId] = archived;
       _listRevision++;
     });
     try {
-      await repository.setArchived(
-        session,
-        archived,
-        profile: widget.connManager.activeProfileFor(widget.connection.id),
-      );
-      // El servidor pasa a ser autoritativo. Retiramos cualquier bandera local
-      // legacy para que un desarchivo remoto no quede tapado por ella.
+      if (repository == null) {
+        await _setLocalArchived(session, archived);
+        return _ArchiveOutcome.localOnly;
+      }
+      try {
+        await repository.setArchived(session, archived, profile: profile);
+      } on DashboardHttpException catch (error) {
+        final unsupported = error.statusCode == 404 || error.statusCode == 405;
+        if (!unsupported || (!archived && session.archived)) rethrow;
+        await _setLocalArchived(session, archived);
+        return _ArchiveOutcome.localOnly;
+      }
+      // The server is authoritative after a confirmed write. Clear the legacy
+      // overlay so it cannot hide a later remote restore.
       await _archive!.unarchiveSession(session);
       if (archived) await _archive!.unpinSession(session);
-      if (!mounted) return;
-      setState(() {
-        _replaceSessionArchived(session, archived);
-        _pendingArchiveByLogicalId.remove(session.logicalId);
-        _listRevision++;
-      });
-      _showArchiveResult(archived, localOnly: false);
-    } on DashboardHttpException catch (error) {
-      final unsupported = error.statusCode == 404 || error.statusCode == 405;
-      if (unsupported && (archived || !session.archived)) {
-        await _setLocalArchived(session, archived);
-        if (!mounted) return;
+      if (mounted) _replaceSessionArchived(session, archived);
+      return _ArchiveOutcome.synced;
+    } catch (_) {
+      // A timeout is ambiguous; report no success until the list is reread.
+      return _ArchiveOutcome.failed;
+    } finally {
+      if (mounted) {
         setState(() {
           _pendingArchiveByLogicalId.remove(session.logicalId);
           _listRevision++;
         });
-        _showArchiveResult(archived, localOnly: true);
-        return;
       }
-      await _rollbackArchiveChange(session);
-    } catch (_) {
-      // Un timeout es ambiguo: nunca afirmamos éxito. Quitamos el optimismo y
-      // refrescamos para observar el valor realmente persistido en el servidor.
-      await _rollbackArchiveChange(session);
     }
   }
 
-  Future<void> _rollbackArchiveChange(Session session) async {
-    if (!mounted) return;
-    setState(() {
-      _pendingArchiveByLogicalId.remove(session.logicalId);
-      _listRevision++;
-    });
+  Future<void> _reportArchiveFailure(String message) async {
     await _fetchSessions(showLoader: false);
     if (!mounted) return;
-    AppFeedback.of(
+    AppFeedback.of(context).notify(FeedbackKind.error, message);
+  }
+
+  Map<String, Session> get _selectableSessions =>
+      _hiddenView || _loading || _error != null
+      ? const {}
+      : {
+          for (final row in _filteredSessions)
+            if (!_isHidden(row) &&
+                !_pendingArchiveByLogicalId.containsKey(row.logicalId))
+              row.logicalId: _archiveTarget(row),
+        };
+
+  void _endSelection() {
+    if (_selection != null && !_bulkArchiving) {
+      setState(() => _selection = null);
+    }
+  }
+
+  void _toggleSelected(Session session) {
+    final selection = _selection;
+    if (selection == null || _bulkArchiving) return;
+    setState(() {
+      if (!selection.remove(session.logicalId)) selection.add(session.logicalId);
+    });
+  }
+
+  Future<void> _archiveSelected() async {
+    final selection = _selection;
+    if (selection == null || _archive == null || _bulkArchiving) return;
+    final selectable = _selectableSessions;
+    final targets = [for (final id in selection) ?selectable[id]];
+    if (targets.isEmpty) return;
+    final archived = !_showArchived;
+    final scope = _libraryQuery.fingerprint;
+    final strings = Strings.of(context);
+    final confirmed = await showHermesDialog<bool>(
+      context: context,
+      surfaceKey: const ValueKey('session-bulk-archive-dialog'),
+      title: archived
+          ? strings.slBulkArchiveTitle(targets.length)
+          : strings.slBulkRestoreTitle(targets.length),
+      message: archived ? strings.slBulkArchiveBody : strings.slBulkRestoreBody,
+      actions: [
+        HermesDialogAction(
+          key: const ValueKey('session-bulk-cancel'),
+          label: strings.slCancel,
+          value: false,
+          style: HermesDialogActionStyle.cancel,
+        ),
+        HermesDialogAction(
+          key: const ValueKey('session-bulk-confirm'),
+          label: archived ? strings.slMenuArchive : strings.slMenuUnarchive,
+          value: true,
+        ),
+      ],
+    );
+    if (!mounted ||
+        confirmed != true ||
+        _bulkArchiving ||
+        !identical(selection, _selection) ||
+        scope != _libraryQuery.fingerprint) {
+      return;
+    }
+    final current = _selectableSessions;
+    if (targets.any((row) => current[row.logicalId]?.id != row.id)) return;
+    final repository = _archiveRepository;
+    final profile = widget.connManager.activeProfileFor(widget.connection.id);
+    setState(() => _bulkArchiving = true);
+    final failed = <String>{};
+    var localOnly = 0;
+    for (final session in targets) {
+      final outcome = await _applyArchive(
+        session,
+        archived,
+        repository: repository,
+        profile: profile,
+      );
+      switch (outcome) {
+        case _ArchiveOutcome.failed:
+          failed.add(session.logicalId);
+        case _ArchiveOutcome.localOnly:
+          localOnly++;
+        case _ArchiveOutcome.synced:
+          break;
+      }
+      if (!mounted) return;
+    }
+    setState(() {
+      _bulkArchiving = false;
+      if (identical(_selection, selection)) {
+        _selection = failed.isEmpty ? null : failed;
+      }
+    });
+    final result = Strings.of(context);
+    if (failed.isNotEmpty) {
+      await _reportArchiveFailure(
+        result.slBulkPartial(failed.length, targets.length),
+      );
+      if (mounted &&
+          identical(_selection, failed) &&
+          !_selectableSessions.keys.any(failed.contains)) {
+        _endSelection();
+      }
+      return;
+    }
+    final summary = archived
+        ? result.slBulkArchived(targets.length)
+        : result.slBulkRestored(targets.length);
+    AppFeedback.notify(
       context,
-    ).notify(FeedbackKind.error, Strings.of(context).slArchiveSyncFailed);
+      localOnly > 0 ? FeedbackKind.error : FeedbackKind.routine,
+      localOnly > 0 ? '$summary. ${result.slBulkLocalOnly(localOnly)}' : summary,
+      warning: true,
+    );
   }
 
   Future<void> _togglePin(Session session) async {
@@ -2143,7 +2287,10 @@ class _SessionListScreenState extends State<SessionListScreen>
 
   void _selectArchiveView(bool hidden) {
     if (hidden == _showHiddenInArchive) return;
-    setState(() => _showHiddenInArchive = hidden);
+    setState(() {
+      _showHiddenInArchive = hidden;
+      _selection = null;
+    });
     // Entering Hidden drops a pending search; leaving it searches the text.
     _onSearchChanged(_searchQuery);
   }
@@ -3270,6 +3417,60 @@ class _SessionListScreenState extends State<SessionListScreen>
         },
       );
 
+  PreferredSizeWidget _buildSelectionHeader(Strings s) {
+    final selectable = _selectableSessions;
+    final count = selectable.keys.where(_selection!.contains).length;
+    final all = count > 0 && count == selectable.length;
+    return HermesAppBar(
+      automaticallyImplyLeading: false,
+      leading: IconButton(
+        key: const ValueKey('session-selection-close'),
+        icon: const Icon(HIcons.close),
+        tooltip: s.slSelectionClose,
+        onPressed: _bulkArchiving ? null : _endSelection,
+      ),
+      title: Semantics(
+        liveRegion: true,
+        child: Text(
+          s.slSelectionCount(count),
+          key: const ValueKey('session-selection-count'),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      centerTitle: false,
+      titleSpacing: 0,
+      actions: [
+        IconButton(
+          key: const ValueKey('session-selection-all'),
+          icon: Icon(
+            all ? HIcons.check_box_rounded : HIcons.check_box_outline_blank_rounded,
+          ),
+          tooltip: all ? s.slSelectNone : s.slSelectAll,
+          onPressed: _bulkArchiving || selectable.isEmpty
+              ? null
+              : () => setState(() {
+                  _selection = all ? <String>{} : selectable.keys.toSet();
+                }),
+        ),
+        if (_bulkArchiving)
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 14),
+            child: ConsoleLoader.small(dimension: 20),
+          )
+        else
+          IconButton(
+            key: const ValueKey('session-selection-apply'),
+            icon: Icon(
+              _showArchived ? HIcons.unarchive_outlined : HIcons.archive_outlined,
+            ),
+            tooltip: _showArchived ? s.slMenuUnarchive : s.slMenuArchive,
+            onPressed: count == 0 ? null : _archiveSelected,
+          ),
+      ],
+    );
+  }
+
   PreferredSizeWidget _buildHeader(Strings s, HermesThemeColors colors) =>
       HermesAppBar(
         automaticallyImplyLeading: false,
@@ -3322,9 +3523,23 @@ class _SessionListScreenState extends State<SessionListScreen>
                   unawaited(_chooseProjectFilter());
                 case 'import':
                   _openForeignImport();
+                case 'select':
+                  if (!_hiddenView && !_bulkArchiving) {
+                    setState(() => _selection = <String>{});
+                  }
               }
             },
             actions: (ctx) => [
+              if (!_hiddenView &&
+                  !_bulkArchiving &&
+                  _archiveReady &&
+                  !_loading &&
+                  _error == null)
+                HermesAction(
+                  value: 'select',
+                  label: s.slSelectMany,
+                  icon: HIcons.check_box_outline_blank_rounded,
+                ),
               HermesAction(
                 value: 'refresh',
                 label: s.slMenuRefresh,
@@ -3364,8 +3579,10 @@ class _SessionListScreenState extends State<SessionListScreen>
     // the header is the list's: over the list column beside a chat, gone
     // with the list when a chat takes the pane. No bar runs across a chat.
     final phone = Responsive.sizeClassOf(context) == WindowSizeClass.compact;
-    final header = _buildHeader(s, colors);
-    return Scaffold(
+    final header = _selection == null
+        ? _buildHeader(s, colors)
+        : _buildSelectionHeader(s);
+    final scaffold = Scaffold(
       appBar: phone ? header : null,
       drawerEnableOpenDragGesture: HermesDrawer.openDragEnabled(context),
       drawerEdgeDragWidth: HermesDrawer.edgeDragWidth(context),
@@ -3440,6 +3657,13 @@ class _SessionListScreenState extends State<SessionListScreen>
           ),
         ),
       ),
+    );
+    return PopScope(
+      canPop: _selection == null && !_bulkArchiving,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _endSelection();
+      },
+      child: scaffold,
     );
   }
 
@@ -3977,10 +4201,10 @@ class _SessionListScreenState extends State<SessionListScreen>
   /// Fila deslizable de una conversación.
   ///
   /// Dos gestos, ninguno destructivo:
-  ///  - hacia la derecha: "Fijar arriba" / "Desfijar", salvo que el lector
+  ///  - de inicio a fin: "Fijar arriba" / "Desfijar", salvo que el lector
   ///    haya encendido «Deslizar para archivar» (Ajustes → Chat), y entonces
   ///    archiva / desarchiva (dentro de Archivo, la misma etiqueta).
-  ///  - hacia la izquierda: "Gestionar", la entrada al menú de acciones que ya
+  ///  - de fin a inicio: "Gestionar", la entrada al menú de acciones que ya
   ///    existía (y que sigue siendo la única vía a borrar, renombrar,
   ///    detalles, ocultar y copiar ID; fijar vive ahí cuando la derecha
   ///    archiva).
@@ -3994,30 +4218,59 @@ class _SessionListScreenState extends State<SessionListScreen>
     final streamActive = status.isLive;
     final stoppable =
         streamActive && status.phase != SessionLivePhase.compacting;
-    // La preferencia del gesto es del aparato y puede cambiar en Ajustes
-    // mientras esta lista está detrás: la fila la escucha.
+    final selection = _selection;
+    if (selection != null || _bulkArchiving) {
+      final picked = selection?.contains(session.logicalId) ?? false;
+      final enabled = selection != null &&
+          !_bulkArchiving &&
+          !_isHidden(session) &&
+          !_pendingArchiveByLogicalId.containsKey(session.logicalId);
+      return Semantics(
+        checked: picked,
+        enabled: enabled,
+        child: _SessionTile(
+          session: session,
+          leading: Icon(
+            picked
+                ? HIcons.check_box_rounded
+                : HIcons.check_box_outline_blank_rounded,
+            color: picked ? colors.accent : colors.textSecondary,
+          ),
+          title: _titleFor(session),
+          formattedTime: _relativeTime(session.lastActivityAt, s),
+          pinned: pinned,
+          unread: _archive?.isSessionUnread(session) ?? false,
+          status: status,
+          streamActive: streamActive,
+          onTap: enabled ? () => _toggleSelected(session) : null,
+        ),
+      );
+    }
+    // The preference may change in Settings while this list is behind it.
     return ListenableBuilder(
       listenable: SessionSwipePrefs.shared,
       builder: (context, _) {
         final archivesOnSwipe = SessionSwipePrefs.shared.archivesOnSwipe;
+        final archiveLabel = archived ? s.slMenuUnarchive : s.slMenuArchive;
         return Dismissible(
           key: ValueKey('${session.id}-$archived'),
           direction: DismissDirection.horizontal,
+          movementDuration: HermesMotion.duration(context, HermesMotion.base),
           background: archivesOnSwipe
               ? _SwipeAffordance(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   icon: archived
                       ? HIcons.unarchive_outlined
                       : HIcons.archive_outlined,
-                  label: archived ? s.slMenuUnarchive : s.slMenuArchive,
+                  label: archiveLabel,
                 )
               : _SwipeAffordance(
-                  alignment: Alignment.centerLeft,
+                  alignment: AlignmentDirectional.centerStart,
                   icon: pinned ? HIcons.push_pin_outlined : HIcons.push_pin,
                   label: pinned ? s.slMenuUnpin : s.slMenuPin,
                 ),
           secondaryBackground: _SwipeAffordance(
-            alignment: Alignment.centerRight,
+            alignment: AlignmentDirectional.centerEnd,
             icon: HIcons.tune_rounded,
             label: s.slSwipeManage,
           ),
@@ -4047,6 +4300,10 @@ class _SessionListScreenState extends State<SessionListScreen>
             onStop: stoppable ? () => _stopSession(session) : null,
             onTap: () => _openChat(session),
             onLongPress: () => _showSessionContextMenu(session),
+            archiveActionLabel: archivesOnSwipe ? archiveLabel : null,
+            onArchive: archivesOnSwipe
+                ? () => unawaited(_toggleArchive(session))
+                : null,
           ),
         );
       },
@@ -4938,8 +5195,10 @@ class _SessionTile extends StatelessWidget {
   /// ss1215: the session's single derived status (chat, list and Home).
   final SessionLiveStatus status;
   final Future<void> Function()? onStop;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
+  final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
+  final String? archiveActionLabel;
+  final VoidCallback? onArchive;
 
   /// Archive > Hidden: where the chat is hidden (in place of the preview)
   /// and the Show action (in place of the time).
@@ -4956,8 +5215,10 @@ class _SessionTile extends StatelessWidget {
     this.streamActive = false,
     this.status = SessionLiveStatus.idle,
     this.onStop,
-    required this.onTap,
-    required this.onLongPress,
+    this.onTap,
+    this.onLongPress,
+    this.archiveActionLabel,
+    this.onArchive,
     this.hiddenNote,
     this.onShow,
   });
@@ -5033,7 +5294,7 @@ class _SessionTile extends StatelessWidget {
             ],
           );
 
-    return InkWell(
+    final tile = InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
       child: ConstrainedBox(
@@ -5253,6 +5514,15 @@ class _SessionTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+    final actionLabel = archiveActionLabel;
+    final archive = onArchive;
+    if (actionLabel == null || archive == null) return tile;
+    return Semantics(
+      customSemanticsActions: {
+        CustomSemanticsAction(label: actionLabel): archive,
+      },
+      child: tile,
     );
   }
 }
