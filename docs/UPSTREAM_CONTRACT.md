@@ -51,6 +51,26 @@ a missing page token as unavailable rather than an error: it keeps no failed
 state and adds no retry or scrape loop, continues with password/cookie and
 ws-ticket, and keeps scraping for older servers that still publish the token.
 
+On the gateway Webapp, `POST /auth/password-login` accepts JSON
+`{"provider":"basic","username":…, "password":…}` (`next` is optional).
+A successful password login sets `hermes_session_at`, `hermes_session_rt` (if
+issued), `hermes_session_provider`, and, behind the sign-in gate,
+`hermes_webapp_signin`. Webapp cookie names append `_` plus the first 16 hex
+characters of SHA-256 of the gateway's absolute home path, if present. HTTPS
+uses `__Host-` at the root and `__Secure-` under a proxy path prefix. The app
+keeps the original wire names in the session for that base URL; it never uses
+the browser session's access cookie as a bearer token. A gated Webapp requires
+its binding cookie with the access or refresh cookie. Cookie writes, including
+`POST /api/auth/ws-ticket`, must come from the Webapp's own origin. The ticket
+carries the sign-in generation and is consumed once by `/api/ws?ticket=…`.
+The standalone Dashboard retains its unsuffixed names and existing headers.
+
+Migration uses `GET /api/auth/me` with the candidate client's credentials before
+saving the new URL; public `/api/status` is only a reachability signal. A local
+Webapp in private-launch mode refuses ordinary password-cookie sign-in. That
+403 is distinct from a wrong password, a network failure, or another response.
+A rejected verification leaves the previous URL active.
+
 - **Chat and live state:** the WebSocket `/api/ws` carrying JSON-RPC 2.0, the
   same channel Hermes Desktop uses (`TuiGatewayClient`, sessions, history,
   approvals, profiles, rooms, Kanban and voice methods). Unknown

@@ -55,18 +55,23 @@ class _WebappLinkBannerState extends State<WebappLinkBanner> {
     final messenger = ScaffoldMessenger.of(context);
     final s = Strings.of(context);
     final migration = widget.migration;
-    var ok = false;
+    WebappLinkResult result;
     try {
       if (widget.settings) await migration.reoffer(widget.connection.id);
-      ok = await migration.accept(widget.connection.id, url);
+      result = await migration.acceptWithResult(widget.connection.id, url);
     } catch (_) {
-      ok = false;
+      result = WebappLinkResult.unknown;
     }
-    final message = !ok
-        ? s.webappLinkFailure
-        : migration.restartRequired
-            ? '${s.webappLinkSuccess}. ${s.webappLinkRestartHint}'
-            : s.webappLinkSuccess;
+    final ok = result == WebappLinkResult.switched;
+    final message = switch (result) {
+      WebappLinkResult.wrongCredentials => s.webappLinkWrongCredentials,
+      WebappLinkResult.privateLaunch => s.webappLinkPrivateLaunch,
+      WebappLinkResult.network => s.webappLinkNetworkFailure,
+      WebappLinkResult.unknown => s.webappLinkFailure,
+      WebappLinkResult.switched => migration.restartRequired
+          ? '${s.webappLinkSuccess}. ${s.webappLinkRestartHint}'
+          : s.webappLinkSuccess,
+    };
     if (messenger.mounted) messenger.showSnackBar(SnackBar(content: Text(message)));
     if (!mounted) return;
     setState(() { busy = false; if (ok) offered = false; });

@@ -2016,6 +2016,15 @@ enum DashboardAuthFailureCode {
   final String stableCode;
 }
 
+enum DashboardAuthFailureCause { privateLaunch, transport }
+
+bool isDashboardTransportFailure(Object error) =>
+    error is TimeoutException ||
+    error is SocketException ||
+    error is HttpException ||
+    error is TlsException ||
+    error is http.ClientException;
+
 /// Señal estable para decisiones de autenticación del Dashboard.
 ///
 /// La lógica de reparación nunca debe depender del copy ni del idioma del
@@ -2024,8 +2033,14 @@ class DashboardAuthException implements Exception {
   final DashboardAuthFailureCode code;
   final int? statusCode;
   final Duration? retryAfter;
+  final DashboardAuthFailureCause? cause;
 
-  const DashboardAuthException(this.code, {this.statusCode, this.retryAfter});
+  const DashboardAuthException(
+    this.code, {
+    this.statusCode,
+    this.retryAfter,
+    this.cause,
+  });
 
   @override
   String toString() => statusCode == null
@@ -2185,8 +2200,7 @@ class _DashboardSharedPasswordSession {
   final Map<String, String> cookies = {};
   Future<Map<String, String>>? loginFlight;
   DateTime? retryNotBefore;
-  DashboardAuthFailureCode? cooldownCode;
-  int? cooldownStatusCode;
+  DashboardAuthException? cooldownFailure;
   int loginFailures = 0;
 }
 
@@ -2614,12 +2628,28 @@ class DashboardClient {
             .map((entry) => '${entry.key}=${entry.value}')
             .join('; ');
 
+  static const _cookiePrefix = r'(?:__Host-|__Secure-)?';
+  static const _gatewaySuffix = r'_[0-9a-f]{16}';
+  static final _setCookie = RegExp(
+    '(?:^|,\\s*)($_cookiePrefix(?:hermes_session_(?:at|rt|pkce|provider)|'
+    'hermes_webapp_signin)(?:$_gatewaySuffix)?)'
+    r'=([^;,\s]*)',
+  );
+  static final _sessionCookie = RegExp(
+    '^${_cookiePrefix}hermes_session_(?:at|rt)(?:$_gatewaySuffix)?\$',
+  );
+  static final _accessCookie = RegExp(
+    '^${_cookiePrefix}hermes_session_at(?:$_gatewaySuffix)?\$',
+  );
+  static final _webappCookie = RegExp(
+    '^$_cookiePrefix(?:hermes_session_(?:at|rt)$_gatewaySuffix|'
+    'hermes_webapp_signin(?:$_gatewaySuffix)?)\$',
+  );
+
   static bool _hasSessionCredential(Map<String, String> cookies) =>
-      cookies.keys.any(
-        (name) =>
-            name.endsWith('hermes_session_at') ||
-            name.endsWith('hermes_session_rt'),
-      );
+      cookies.keys.any(_sessionCookie.hasMatch);
+
+  bool get _hasWebappSession => _cookies.keys.any(_webappCookie.hasMatch);
 
   /// Lee cookies rotadas sin dejar que una respuesta tardía de una sesión vieja
   /// pise la sesión nueva que otro cliente ya obtuvo.
@@ -2627,11 +2657,8 @@ class DashboardClient {
     final raw = res.headers['set-cookie'];
     if (raw == null || raw.isEmpty) return;
     final updated = Map<String, String>.from(_cookies);
-    final re = RegExp(
-      r'((?:__Host-|__Secure-)?hermes_session_(?:at|rt|pkce|provider))=([^;,\s]*)',
-    );
     var changed = false;
-    for (final match in re.allMatches(raw)) {
+    for (final match in _setCookie.allMatches(raw)) {
       changed = true;
       final name = match.group(1)!;
       final value = match.group(2)!;
@@ -2682,6 +2709,22 @@ class DashboardClient {
     return Duration(seconds: 5 * (1 << exponent));
   }
 
+  // FastAPI returns this exact detail for a browser-cookie login on a private
+  // Webapp. Other 403s (including proxies) don't identify private launch.
+  static bool _isPrivateLaunchRefusal(http.Response response) {
+    if (response.statusCode != 403) return false;
+    try {
+      final body = jsonDecode(response.body);
+      return body is Map &&
+          body['detail'] ==
+              'This local loopback Webapp opens through a private launch link, '
+              'not browser login cookies. Run `hermes webapp` on this computer '
+              'to sign in.';
+    } on FormatException {
+      return false;
+    }
+  }
+
   /// Establece una sesión vía `POST /auth/password-login` (cuerpo JSON
   /// `{provider, username, password}`) y guarda las cookies devueltas. El
   /// Dashboard de Hermes con login propio valida la sesión por COOKIE en todas
@@ -2717,6 +2760,9 @@ class DashboardClient {
       throw DashboardAuthException(
         DashboardAuthFailureCode.invalidCredentials,
         statusCode: res.statusCode,
+        cause: _isPrivateLaunchRefusal(res)
+            ? DashboardAuthFailureCause.privateLaunch
+            : null,
       );
     }
     if (res.statusCode != 200) {
@@ -2726,7 +2772,7 @@ class DashboardClient {
       );
     }
     _ingestSetCookie(res);
-    if (!_cookies.keys.any((k) => k.endsWith('hermes_session_at'))) {
+    if (!_cookies.keys.any(_accessCookie.hasMatch)) {
       throw DashboardAuthException(
         DashboardAuthFailureCode.sessionCookieMissing,
         statusCode: res.statusCode,
@@ -2745,10 +2791,12 @@ class DashboardClient {
 
     final retryNotBefore = shared.retryNotBefore;
     if (retryNotBefore != null && _now().isBefore(retryNotBefore)) {
+      final failure = shared.cooldownFailure;
       throw DashboardAuthException(
-        shared.cooldownCode ?? DashboardAuthFailureCode.loginFailed,
-        statusCode: shared.cooldownStatusCode,
+        failure?.code ?? DashboardAuthFailureCode.loginFailed,
+        statusCode: failure?.statusCode,
         retryAfter: retryNotBefore.difference(_now()),
+        cause: failure?.cause,
       );
     }
 
@@ -2778,8 +2826,7 @@ class DashboardClient {
         shared
           ..loginFailures = 0
           ..retryNotBefore = null
-          ..cooldownCode = null
-          ..cooldownStatusCode = null;
+          ..cooldownFailure = null;
         return Map<String, String>.from(shared.cookies);
       } catch (error) {
         shared.loginFailures++;
@@ -2789,9 +2836,13 @@ class DashboardClient {
               authError?.retryAfter ?? _loginBackoff(shared.loginFailures);
           shared
             ..retryNotBefore = _now().add(delay)
-            ..cooldownCode =
-                authError?.code ?? DashboardAuthFailureCode.loginFailed
-            ..cooldownStatusCode = authError?.statusCode;
+            ..cooldownFailure = authError ??
+                (isDashboardTransportFailure(error)
+                    ? const DashboardAuthException(
+                        DashboardAuthFailureCode.loginFailed,
+                        cause: DashboardAuthFailureCause.transport,
+                      )
+                    : null);
         }
         rethrow;
       }
@@ -2839,6 +2890,9 @@ class DashboardClient {
         return <String, String>{
           'Cookie': ?_cookieHeader,
           'Content-Type': 'application/json',
+          // Webapp checks the public origin on cookie writes, including ticket
+          // minting. OriginBoundHttpClient never follows redirects.
+          if (_hasWebappSession) 'Origin': Uri.parse(_baseUrl).origin,
         };
       } on Exception {
         // 404 → endpoint ausente: caemos al camino heredado abajo. Otros
@@ -3048,8 +3102,8 @@ class DashboardClient {
   Future<Map<String, String>> authHeadersForDiagnostics() => _authHeaders();
 
   /// Mintea un ticket de un solo uso (30s) para autenticar un WebSocket.
-  /// Los sockets no pueden mandar la cookie/Authorization en el upgrade, así
-  /// que en dashboards con login por cookie hay que pasar `?ticket=`. Devuelve
+  /// El upgrade consume el ticket por `?ticket=`; la cookie autentica el POST
+  /// que lo emite, no el upgrade. Devuelve
   /// null solo si el endpoint no existe (modo token/loopback → `?token=`).
   /// Cualquier otro fallo se propaga con una clasificación sin body remoto.
   Future<String?> mintWsTicket() async {
@@ -3123,10 +3177,11 @@ class DashboardClient {
         return DashboardWebSocketAuth(
           queryName: 'ticket',
           credential: ticket,
-          headers: headers,
+          // The Webapp ticket already carries the binding generation.
+          headers: _hasWebappSession ? const {} : headers,
         );
       }
-      if (_hasNativeEnvelope) {
+      if (_hasNativeEnvelope || _hasWebappSession) {
         throw const DashboardWebSocketAuthException(
           DashboardWebSocketAuthFailureCode.unavailable,
         );

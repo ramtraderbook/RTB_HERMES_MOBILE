@@ -91,7 +91,7 @@ void main() {
     await manager.upsertConnection(original);
     await manager.setActiveConnection('a');
     var reconnects = 0;
-    final service = productionWebappLinkMigration(manager, probe: (_) async => true, verifyAuthenticated: (_, _) async => true, reconnect: (_) async { reconnects++; });
+    final service = productionWebappLinkMigration(manager, probe: (_) async => true, verifyAuthenticated: (_, _) async => WebappLinkResult.switched, reconnect: (_) async { reconnects++; });
     await service.dismiss('a');
     expect(await productionWebappLinkMigration(manager, probe: (_) async => true).offerFor('a', dashboard), isNull);
     await service.reoffer('a');
@@ -117,30 +117,35 @@ void main() {
         expect(uri, candidate);
         expect(conn.id, 'a');
         verifications++;
-        return authorized;
+        return authorized ? WebappLinkResult.switched : WebappLinkResult.wrongCredentials;
       });
     expect(await service.offerFor('a', dashboard), candidate);
     expect(await service.offerFor('a', dashboard), candidate);
-    expect(await service.accept('a', dashboard), isFalse);
+    expect(await service.acceptWithResult('a', dashboard), WebappLinkResult.wrongCredentials);
     expect(manager.getConnections().single.dashboardUrl, dashboard.toString());
     authorized = true;
-    expect(await service.accept('a', dashboard), isTrue);
+    expect(await service.acceptWithResult('a', dashboard), WebappLinkResult.switched);
     expect(manager.getConnections().single.dashboardUrl, candidate.toString());
     expect(probes, 1);
     expect(verifications, 2);
   });
 
-  test('authenticated verifier rejects 401 and accepts 200 with saved token', () => HttpOverrides.runZoned(() async {
+  test('authenticated verifier ignores public status and checks identity with the saved token', () => HttpOverrides.runZoned(() async {
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => server.close(force: true));
     var authorized = false;
     var requests = 0;
     server.listen((request) async {
-      expect(request.uri.path, '/api/status');
-      expect(request.headers.value('x-hermes-session-token'), 'saved-token');
+      if (request.uri.path == '/api/status') {
+        request.response.write('{}');
+        await request.response.close();
+        return;
+      }
+      expect(request.uri.path, '/api/auth/me');
+      expect(request.headers.value('x-hermes-session-token') == 'saved-token', isTrue);
       requests++;
       request.response.statusCode = authorized ? 200 : 401;
-      request.response.write('{}');
+      request.response.write(authorized ? '{"user_id":"fixture"}' : '{}');
       await request.response.close();
     });
     SharedPreferences.setMockInitialValues({});
@@ -151,9 +156,9 @@ void main() {
     final uri = Uri.parse('http://127.0.0.1:${server.port}');
     final conn = SavedConnection(id: 'a', label: 'A', host: '127.0.0.1', port: server.port, apiKey: 'key', dashboardAuthMode: AuthMode.sessionToken);
     await manager.upsertConnection(conn);
-    expect(await verifyWebappAuthenticated(uri, conn), isFalse);
+    expect(await verifyWebappAuthenticated(uri, conn), WebappLinkResult.unknown);
     authorized = true;
-    expect(await verifyWebappAuthenticated(uri, conn), isTrue);
+    expect(await verifyWebappAuthenticated(uri, conn), WebappLinkResult.switched);
     expect(requests, greaterThanOrEqualTo(2));
   }, createHttpClient: _RealHttp().createHttpClient));
 
@@ -168,15 +173,21 @@ void main() {
           logins++;
           final body = jsonDecode(await utf8.decoder.bind(request).join()) as Map;
           if (body['username'] == 'user' && body['password'] == 'correct') {
-            request.response.cookies.add(Cookie('hermes_session_at', 'valid'));
-            request.response.write('{}');
+            request.response.cookies.addAll([
+              Cookie('hermes_session_at_0123456789abcdef', 'valid'),
+              Cookie('hermes_webapp_signin_0123456789abcdef', 'bound'),
+            ]);
+            request.response.write('{"ok":true,"next":"/"}');
           } else {
             request.response.statusCode = 401;
           }
-        } else if (request.uri.path == '/api/status') {
+        } else if (request.uri.path == '/api/auth/me') {
           statuses++;
-          request.response.statusCode = request.cookies.any((cookie) => cookie.name == 'hermes_session_at' && cookie.value == 'valid') ? 200 : 401;
-          request.response.write('{}');
+          final cookies = {for (final cookie in request.cookies) cookie.name: cookie.value};
+          final authenticated = cookies['hermes_session_at_0123456789abcdef'] == 'valid' &&
+              cookies['hermes_webapp_signin_0123456789abcdef'] == 'bound';
+          request.response.statusCode = authenticated ? 200 : 401;
+          request.response.write(authenticated ? '{"user_id":"fixture"}' : '{"detail":"Unauthorized"}');
         } else {
           request.response.statusCode = 404;
         }
@@ -195,13 +206,67 @@ void main() {
         final service = productionWebappLinkMigration(manager,
           probe: (_) async => true,
           verifyAuthenticated: (_, conn) async => verifyWebappAuthenticated(localCandidate, conn));
-        expect(await service.accept(id, dashboard), password == 'correct');
+        expect(await service.acceptWithResult(id, dashboard), password == 'correct'
+            ? WebappLinkResult.switched : WebappLinkResult.wrongCredentials);
         expect(manager.getConnections().firstWhere((conn) => conn.id == id).dashboardUrl, password == 'correct' ? candidate.toString() : dashboard.toString());
       }
       expect(logins, 2);
       expect(statuses, 1);
     }, createHttpClient: _RealHttp().createHttpClient));
   }
+
+  test('the verifier distinguishes private launch, credential rejection, network failure and unknown responses', () => HttpOverrides.runZoned(() async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final uri = Uri.parse('http://127.0.0.1:${server.port}');
+    var status = 403;
+    var detail = 'This local loopback Webapp opens through a private launch link, not browser login cookies. '
+        'Run `hermes webapp` on this computer to sign in.';
+    var logins = 0;
+    server.listen((request) async {
+      expect(request.uri.path, '/auth/password-login');
+      logins++;
+      await request.drain<void>();
+      request.response
+        ..statusCode = status
+        ..headers.contentType = ContentType.json;
+      request.response.write(jsonEncode({'detail': detail}));
+      await request.response.close();
+    });
+    SharedPreferences.setMockInitialValues({});
+    FlutterSecureStorage.setMockInitialValues({});
+    final manager = await ConnectionManager.create(await SharedPreferences.getInstance());
+    addTearDown(manager.dispose);
+    const id = 'verify-reason';
+    final conn = SavedConnection(id: id, label: id, host: uri.host, port: uri.port,
+        dashboardUrl: dashboard.toString(), apiKey: 'fixture', dashboardAuthMode: AuthMode.basicAuth);
+    await manager.upsertConnection(conn);
+    await manager.setDashboardSecrets(id, username: 'fixture', password: 'fixture');
+    await manager.setActiveConnection(id);
+    Future<void> reason(WebappLinkResult expected) async {
+      final service = productionWebappLinkMigration(manager,
+        probe: (_) async => true,
+        verifyAuthenticated: (_, conn) => verifyWebappAuthenticated(uri, conn));
+      expect(await service.acceptWithResult(id, Uri.parse(conn.effectiveDashboardUrl)), expected);
+      expect(manager.getConnections().single.effectiveDashboardUrl, conn.effectiveDashboardUrl);
+    }
+    await reason(WebappLinkResult.privateLaunch);
+    await reason(WebappLinkResult.privateLaunch); // The shared login cooldown retains the cause.
+    expect(logins, 1);
+    DashboardClient.resetSharedPasswordSessionsForTesting();
+    detail = 'Invalid credentials';
+    status = 401;
+    await reason(WebappLinkResult.wrongCredentials);
+    DashboardClient.resetSharedPasswordSessionsForTesting();
+    detail = 'Forbidden';
+    status = 403;
+    await reason(WebappLinkResult.unknown);
+    expect(logins, 3);
+    DashboardClient.resetSharedPasswordSessionsForTesting();
+    await server.close(force: true);
+    await reason(WebappLinkResult.network);
+    await reason(WebappLinkResult.network);
+  }, createHttpClient: _RealHttp().createHttpClient));
 
   test('existing persistence updates dashboard URL in place preserving credentials', () async {
     SharedPreferences.setMockInitialValues({});

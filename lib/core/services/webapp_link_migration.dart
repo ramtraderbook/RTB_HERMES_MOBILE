@@ -2,6 +2,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'connection_manager.dart';
 
+enum WebappLinkResult { switched, wrongCredentials, privateLaunch, network, unknown }
+
 class PreferencesWebappDismissalStore implements WebappDismissalStore {
   PreferencesWebappDismissalStore(this.prefs);
   final SharedPreferences prefs;
@@ -20,7 +22,7 @@ class PreferencesWebappDismissalStore implements WebappDismissalStore {
 WebappLinkMigration productionWebappLinkMigration(
   ConnectionManager manager, {
   Future<bool> Function(Uri)? probe,
-  Future<bool> Function(Uri, SavedConnection)? verifyAuthenticated,
+  Future<WebappLinkResult> Function(Uri, SavedConnection)? verifyAuthenticated,
   Future<void> Function(String)? reconnect,
   bool Function(String)? hasRetainedChats,
 }) => WebappLinkMigration(
@@ -40,7 +42,7 @@ WebappLinkMigration productionWebappLinkMigration(
     final conn = manager.resolveActiveConnection();
     if (conn == null || conn.id != id ||
         webappCandidateFor(conn.dashboardUri ?? Uri.parse(conn.effectiveDashboardUrl)) != uri) {
-      return false;
+      return WebappLinkResult.unknown;
     }
     if (verifyAuthenticated != null) return verifyAuthenticated(uri, conn);
     return verifyWebappAuthenticated(uri, conn);
@@ -56,23 +58,40 @@ WebappLinkMigration productionWebappLinkMigration(
   },
 );
 
-/// Checks the protected status endpoint with the saved Dashboard credentials.
-Future<bool> verifyWebappAuthenticated(
+/// Verifies a protected identity endpoint with the saved Dashboard credentials.
+Future<WebappLinkResult> verifyWebappAuthenticated(
   Uri candidate,
   SavedConnection connection,
 ) async {
-  final client = DashboardClient.lazy(
-    connection.copyWith(dashboardUrl: candidate.toString()),
-  );
+  DashboardClient? client;
   try {
-    await client.apiGetWithin('status', timeout: const Duration(seconds: 10));
-    return true;
-  } catch (_) {
-    return false;
+    client = DashboardClient.lazy(
+      connection.copyWith(dashboardUrl: candidate.toString()),
+    );
+    final identity = await client.apiGetWithin(
+      'auth/me', timeout: const Duration(seconds: 10),
+    );
+    final userId = identity['user_id'];
+    return userId is String && userId.isNotEmpty
+        ? WebappLinkResult.switched
+        : WebappLinkResult.unknown;
+  } catch (error) {
+    return _failureResult(error);
   } finally {
-    client.close();
+    client?.close();
   }
 }
+
+WebappLinkResult _failureResult(Object error) => switch (error) {
+  DashboardAuthException(cause: DashboardAuthFailureCause.privateLaunch) =>
+    WebappLinkResult.privateLaunch,
+  DashboardAuthException(cause: DashboardAuthFailureCause.transport) =>
+    WebappLinkResult.network,
+  DashboardAuthException(code: DashboardAuthFailureCode.invalidCredentials, statusCode: 401) =>
+    WebappLinkResult.wrongCredentials,
+  _ when isDashboardTransportFailure(error) => WebappLinkResult.network,
+  _ => WebappLinkResult.unknown,
+};
 
 /// Returns the corresponding Webapp URL for a supported Dashboard URL.
 Uri? webappCandidateFor(Uri dashboard) {
@@ -105,7 +124,7 @@ class WebappLinkMigration {
 
   final WebappDismissalStore store;
   final Future<bool> Function(Uri) probe;
-  final Future<bool> Function(String connectionId, Uri candidate)? verify;
+  final Future<WebappLinkResult> Function(String connectionId, Uri candidate)? verify;
   final Future<void> Function(String connectionId, Uri newUrl) updateUrl;
   final bool Function(String connectionId)? hasRetainedChats;
   bool restartRequired = false;
@@ -123,17 +142,27 @@ class WebappLinkMigration {
     return candidate;
   }
 
-  Future<bool> accept(String connectionId, Uri url) async {
+  /// Compatibility for callers that only need to know whether the link changed.
+  Future<bool> accept(String connectionId, Uri url) async =>
+      await acceptWithResult(connectionId, url) == WebappLinkResult.switched;
+
+  Future<WebappLinkResult> acceptWithResult(String connectionId, Uri url) async {
     final candidate = webappCandidateFor(url);
-    if (candidate == null) return false;
+    if (candidate == null) return WebappLinkResult.unknown;
+    final verifier = verify;
     try {
-      if (!await (verify?.call(connectionId, candidate) ?? probe(candidate))) return false;
-    } catch (_) {
-      return false;
+      final result = verifier != null
+          ? await verifier(connectionId, candidate)
+          : await probe(candidate)
+              ? WebappLinkResult.switched
+              : WebappLinkResult.unknown;
+      if (result != WebappLinkResult.switched) return result;
+      await updateUrl(connectionId, candidate);
+      restartRequired = hasRetainedChats?.call(connectionId) ?? false;
+      return WebappLinkResult.switched;
+    } catch (error) {
+      return _failureResult(error);
     }
-    await updateUrl(connectionId, candidate);
-    restartRequired = hasRetainedChats?.call(connectionId) ?? false;
-    return true;
   }
 
   Future<void> dismiss(String id) => store.setDismissed(id, true);

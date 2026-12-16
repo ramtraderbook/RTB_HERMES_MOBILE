@@ -65,6 +65,34 @@ void main() {
     expect(connection.dashboardUrl, 'https://example.com');
     expect(find.text('No se pudo conectar al link nuevo; seguís con el anterior'), findsOneWidget);
   });
+  for (final (reason, message) in [
+    (WebappLinkResult.wrongCredentials, 'El link nuevo rechazó el usuario o la contraseña; seguís con el anterior'),
+    (WebappLinkResult.privateLaunch, 'El link nuevo requiere abrir Hermes desde el servidor; seguís con el anterior'),
+    (WebappLinkResult.network, 'No se pudo llegar al link nuevo. Revisá la conexión de red; seguís con el anterior'),
+    (WebappLinkResult.unknown, 'No se pudo conectar al link nuevo; seguís con el anterior'),
+  ]) {
+    testWidgets('banner and settings explain ${reason.name} without updating URL', (tester) async {
+      var updates = 0;
+      for (final settings in [false, true]) {
+        final store = Store()..dismissed = settings;
+        final service = WebappLinkMigration(
+          store: store,
+          probe: (_) async => true,
+          verify: (_, _) async => reason,
+          updateUrl: (_, _) async => updates++,
+        );
+        await pump(tester, service, settings: settings);
+        final action = settings ? 'Pasar al link nuevo de Hermes' : 'Pasar al link nuevo';
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+        expect(find.text(message), findsOneWidget);
+        expect(find.text(action), findsOneWidget);
+        expect(updates, 0);
+        expect(connection.dashboardUrl, 'https://example.com');
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
+  }
   testWidgets('unsupported link hides banner and settings entry', (tester) async {
     final service = WebappLinkMigration(store: Store(), probe: (_) async => true, updateUrl: (_, _) async {});
     final unsupported = connection.copyWith(dashboardUrl: 'https://example.com:8443');
