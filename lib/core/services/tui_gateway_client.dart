@@ -1,6 +1,7 @@
 import '../bots/data/bot_delivery.dart';
 import '../bots/data/gateway_socket_meter.dart';
 import '../browser/agent_preview_protocol.dart';
+import '../bots/state/bot_birth.dart';
 import '../bots/state/bot_chat_target.dart';
 import 'bot_room_link.dart';
 import 'connection_status.dart';
@@ -1761,6 +1762,7 @@ class TuiGatewayClient
         HermesDesktopAccountUsageGateway,
         HermesDesktopProfileAssetsGateway,
         HermesDesktopBotCreationGateway,
+        HermesBotIntroGateway,
         HermesDesktopPetGateway,
         HermesDesktopCommandGateway,
         HermesDesktopComposerCompletionGateway,
@@ -6857,6 +6859,41 @@ class TuiGatewayClient
       return _requestConnected(method, params, redactRemoteError: true);
     }
     return _request(method, params);
+  }
+
+  @override
+  Future<bool> botNeedsModel(String profile) async {
+    final owner = profile.trim();
+    BotProfileClient.validateProfile(owner);
+    await _connectForRequest('gateway.connect');
+    final result = await _request('setup.runtime_check', {'profile': owner});
+    return result['ok'] == false;
+  }
+
+  /// Confirms a compatibility pin when the title registry found no Bot Chat.
+  Future<bool> isLiveBotIntroChat(String storedSessionId) async {
+    final id = storedSessionId.trim();
+    if (id.isEmpty || id.length > 512 || id.startsWith('mob-')) return false;
+    await _connectForRequest('gateway.connect');
+    try {
+      final info = await _request('session.info', {'session_id': id});
+      final title = info['title'];
+      return info['archived'] != true &&
+          (title == null ||
+              title is String &&
+                  (title.trim().isEmpty || title.trim() == botChatTitle));
+    } on TuiGatewayRpcError catch (error) {
+      if (error.code == -32601 ||
+          error.code == 4001 ||
+          error.reason == 'not_found' ||
+          RegExp(
+            r'^(?:4001\s*[:,-]?\s*)?(?:not_found|session not found)[.!]?$',
+            caseSensitive: false,
+          ).hasMatch(error.message.trim())) {
+        return false;
+      }
+      rethrow;
+    }
   }
 
   late final BotProfileClient _botProfiles = BotProfileClient((

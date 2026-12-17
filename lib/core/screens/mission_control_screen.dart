@@ -45,6 +45,7 @@ import '../bots/ui/roster/dots_home_view.dart';
 import '../bots/ui/bot_screen_access.dart';
 import '../bots/ui/roster/roster_actions.dart';
 import '../bots/ui/roster/roster_model.dart';
+import '../bots/state/bot_birth.dart';
 import '../bots/state/bot_chat_target.dart';
 import '../services/shared_gateway_pool.dart';
 import '../services/mission_control_repository.dart';
@@ -302,6 +303,7 @@ class _MissionControlScreenState extends State<MissionControlScreen>
   late final MissionProfileAvatarCache? _profileAvatarCache;
   late final MissionOrganizationStoreContract _organizationStore;
   late final MissionBotChatStore _botChatStore;
+  String? _bornBot;
   SharedGatewayLease? _profileAssetsLease;
 
   /// Which bots have a desktop (null with an injected gateway).
@@ -1783,24 +1785,13 @@ class _MissionControlScreenState extends State<MissionControlScreen>
   Future<void> _openChat(
     MissionAgent agent, {
     MissionControlOpenTarget? openTarget,
+    String? bornChatId,
   }) async {
-    // Console-local pins are a retired compatibility tier: retire them
-    // best-effort so no later build can resurrect a stale pointer.
-    if (!widget.connection.readOnly) {
-      try {
-        await _botChatStore.clear(
-          connectionId: widget.connection.id,
-          profile: agent.profile.name,
-        );
-      } catch (error) {
-        debugPrint(
-          'Mission Control: could not retire the local Bot Chat pin '
-          'for ${agent.profile.name}: $error',
-        );
-      }
-    }
+    final profile = agent.profile.name;
+    if (_bornBot == profile) return;
     AgentProfileSessionSummary? titleRow;
-    if (agent.profile.canonicalBotChatSessionId == null) {
+    String? legacyChatId;
+    if (bornChatId == null && agent.profile.canonicalBotChatSessionId == null) {
       final lookup =
           widget.botChatTitleLookup ??
           (_profileAssetsGateway is BotChatTitleLookup
@@ -1808,12 +1799,21 @@ class _MissionControlScreenState extends State<MissionControlScreen>
               : null);
       if (lookup != null) {
         try {
-          titleRow = await lookup.findBotChatByTitle(agent.profile.name);
+          titleRow = await lookup.findBotChatByTitle(profile);
+          if (titleRow == null &&
+              lookup is TuiGatewayClient &&
+              !widget.connection.readOnly) {
+            // Legacy title fallback: a pin counts only after an empty title
+            // lookup and a server probe confirming the chat is still live.
+            final pin = await _botChatStore.load(widget.connection.id, profile);
+            if (pin != null && await lookup.isLiveBotIntroChat(pin)) {
+              legacyChatId = pin;
+            }
+          }
         } catch (error) {
-          // Fail closed: creating now could fork an existing canonical row.
+          // Fail closed: creating now could fork the existing chat.
           debugPrint(
-            'Mission Control: Bot Chat registry lookup failed for '
-            '${agent.profile.name}: $error',
+            'Mission Control: Bot Chat lookup failed for $profile: $error',
           );
           _showBotChatPinUnavailable();
           return;
@@ -1821,9 +1821,26 @@ class _MissionControlScreenState extends State<MissionControlScreen>
       }
     }
     if (!mounted) return;
+    if (bornChatId == null &&
+        legacyChatId == null &&
+        !widget.connection.readOnly) {
+      try {
+        await _botChatStore.clear(
+          connectionId: widget.connection.id,
+          profile: profile,
+        );
+      } catch (error) {
+        debugPrint(
+          'Mission Control: could not retire the local Bot Chat pin '
+          'for $profile: $error',
+        );
+      }
+    }
+    if (!mounted) return;
     final target = resolveBotChatTarget(agent.profile, titleLookup: titleRow);
-    final pinnedId = target.sessionId;
-    final source = target.source;
+    final preparedId = bornChatId ?? legacyChatId;
+    final pinnedId = preparedId ?? target.sessionId;
+    final source = preparedId == null ? target.source : 'bot-mode-canonical';
     final session = Session(
       id: 'mob-bot-${agent.profile.name}',
       lineageRootId: pinnedId,
@@ -2433,7 +2450,7 @@ class _MissionControlScreenState extends State<MissionControlScreen>
     }
   }
 
-  /// Creates the profile and opens its empty, writable Bot Chat history.
+  /// Creates the bot and opens its writable Bot Chat.
   Future<void> _createAgentFromMission() async {
     if (widget.connection.readOnly) return;
     final snapshot = _snapshot;
@@ -2472,6 +2489,7 @@ class _MissionControlScreenState extends State<MissionControlScreen>
         profiles = await remote.listProfiles();
       }
       if (!mounted) return;
+      var legacy = false;
       // Same create flow as Profiles: a bot is a profile.
       final created = await openCreateProfile(
         context,
@@ -2483,6 +2501,7 @@ class _MissionControlScreenState extends State<MissionControlScreen>
         modelOptionsLoader: target.id == widget.connection.id
             ? widget.modelOptionsLoader
             : null,
+        onLegacyCreate: () => legacy = true,
       );
       if (!mounted || created == null) return;
       if (remote != null) {
@@ -2513,19 +2532,61 @@ class _MissionControlScreenState extends State<MissionControlScreen>
         );
         return;
       }
+      // New Bot only, not Dashboard fallback, cloning, or ordinary chat opens.
+      final Object gateway = widget.botCreateGateway ?? _profileAssetsGateway;
+      var needsModel = false;
+      String? bornChatId;
+      if (!legacy && gateway is HermesBotIntroGateway) {
+        final strings = Strings.of(context);
+        _bornBot = created;
+        final preparing = HermesNotice.of(context).show(
+          message: strings.botIntroPreparing(created),
+          noticeKey: const ValueKey('bot-birth-progress'),
+          priority: HermesNoticePriority.high,
+          sticky: true,
+        );
+        try {
+          needsModel = await newBotNeedsModel(gateway, created);
+          bornChatId = await introduceNewBot(
+            gateway,
+            profile: created,
+            kickoff: !needsModel,
+            intro: strings.botIntroKickoff,
+            untitled: (stored) => _botChatStore.save(
+              connectionId: widget.connection.id,
+              profile: created,
+              sessionId: stored,
+            ),
+          );
+        } finally {
+          _bornBot = null;
+          preparing?.dismiss();
+        }
+        if (!mounted) return;
+      }
       await _load(refresh: true);
       if (!mounted) return;
-      HermesNotice.of(context).showSnackBar(
-        SnackBar(
-          content: Text(MissionControlCopy.of(context).agentCreated(created)),
-        ),
-        kind: HermesNoticeKind.success,
-      );
+      final createdText = MissionControlCopy.of(context).agentCreated(created);
+      if (needsModel) {
+        HermesNotice.of(context).show(
+          title: createdText,
+          message: Strings.of(context).botIntroNeedsModel,
+          kind: HermesNoticeKind.warning,
+          priority: HermesNoticePriority.high,
+          sticky: true,
+          showDismiss: true,
+        );
+      } else {
+        HermesNotice.of(context).showSnackBar(
+          SnackBar(content: Text(createdText)),
+          kind: HermesNoticeKind.success,
+        );
+      }
       final freshSnapshot = _snapshot;
       if (freshSnapshot == null) return;
       for (final agent in _projection(freshSnapshot).agents) {
         if (agent.profile.name == created) {
-          await _openChat(agent);
+          await _openChat(agent, bornChatId: bornChatId);
           return;
         }
       }

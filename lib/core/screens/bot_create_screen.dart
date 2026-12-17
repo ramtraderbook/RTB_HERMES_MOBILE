@@ -141,10 +141,14 @@ class BotCreateScreen extends StatefulWidget {
   /// profile in Perfiles). Null keeps the default source.
   final String? initialCloneFrom;
 
+  /// Called only when creation succeeded through the legacy Dashboard.
+  final VoidCallback? onLegacyCreate;
+
   const BotCreateScreen({
     required this.connection,
     required this.existing,
     this.initialCloneFrom,
+    this.onLegacyCreate,
     this.gateway,
     this.modelOptionsLoader,
     this.assetsGateway,
@@ -838,6 +842,7 @@ class _BotCreateScreenState extends State<BotCreateScreen> {
             keepSkills: keepSkills,
           );
           if (!mounted) return;
+          widget.onLegacyCreate?.call();
           _allowPop = true;
           Navigator.of(context).pop(slug);
           return;

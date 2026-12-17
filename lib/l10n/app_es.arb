@@ -1,5 +1,13 @@
 {
   "@@locale": "es",
+  "botIntroKickoff": "¡Hola, háblame de ti!",
+  "botIntroNeedsModel": "Todavía no tiene listo ningún proveedor de modelos, así que no se ha presentado. Elige proveedor y modelo en su ficha.",
+  "botIntroPreparing": "Preparando a {name}…",
+  "@botIntroPreparing": {
+    "placeholders": {
+      "name": {"type": "String"}
+    }
+  },
   "webappLinkRestartHint": "Cerrá y volvé a abrir la app para terminar el cambio",
   "webappLinkOffer": "Hermes cambió de link. ¿Pasar al link nuevo?",
   "webappLinkAccept": "Pasar al link nuevo",

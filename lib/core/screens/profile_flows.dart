@@ -24,6 +24,7 @@ Future<String?> openCreateProfile(
   HermesDesktopBotCreationGateway? gateway,
   Future<List<ModelProvider>> Function(String profile)? modelOptionsLoader,
   String? initialCloneFrom,
+  VoidCallback? onLegacyCreate,
 }) => Navigator.of(context).push<String>(
   MaterialPageRoute(
     fullscreenDialog: true,
@@ -33,6 +34,7 @@ Future<String?> openCreateProfile(
       gateway: gateway,
       modelOptionsLoader: modelOptionsLoader,
       initialCloneFrom: initialCloneFrom,
+      onLegacyCreate: onLegacyCreate,
     ),
   ),
 );

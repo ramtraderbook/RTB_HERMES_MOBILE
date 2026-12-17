@@ -1,5 +1,8 @@
 {
   "@@locale": "en",
+  "botIntroKickoff": "Hey, tell me about yourself!",
+  "botIntroNeedsModel": "No model provider is ready for it yet, so it skipped its introduction. Pick a provider and model on its profile page.",
+  "botIntroPreparing": "Getting {name} ready…",
   "webappLinkRestartHint": "Close and reopen the app to finish switching",
   "webappLinkOffer": "Hermes has a new link. Switch to it?",
   "webappLinkAccept": "Switch to the new link",
