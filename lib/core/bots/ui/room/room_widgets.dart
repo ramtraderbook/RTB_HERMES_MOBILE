@@ -80,7 +80,7 @@ Duration roomAgoNextChange(Duration elapsed) {
       Duration(microseconds: elapsed.inMicroseconds % unit.inMicroseconds);
 }
 
-/// Face of a room member (real Bot face when local, neutral otherwise).
+/// Face of a room member (chosen local artwork or a generated bot avatar).
 class RoomMemberFace extends StatelessWidget {
   final HostedGroupMember? member;
   final String fallbackName;
@@ -121,6 +121,7 @@ class RoomMemberFace extends StatelessWidget {
               profileName: profile.name,
               profile: profile,
               avatarCache: avatarCache,
+              useBotAvatar: true,
               signal: signal,
               size: size,
               entrance: false,
@@ -131,6 +132,8 @@ class RoomMemberFace extends StatelessWidget {
           : RoomMemberAvatar(
               profileName: member?.handle ?? fallbackName,
               profile: profile,
+              botId: member?.owner.profile,
+              displayName: member?.displayName,
               avatarCache: avatarCache,
               size: size,
               working: working,

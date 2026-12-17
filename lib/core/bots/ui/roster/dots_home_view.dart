@@ -873,6 +873,7 @@ class _TeamTile extends StatelessWidget {
                           ),
                           size: face,
                           style: LivingBotFaceStyle.calm,
+                          useBotAvatar: true,
                         ),
                         if (showScreen)
                           PositionedDirectional(
@@ -1013,6 +1014,7 @@ class _RoomCard extends StatelessWidget {
                 size: faceSize,
                 entrance: false,
                 style: LivingBotFaceStyle.dots,
+                useBotAvatar: true,
               ),
             ),
           if (extra > 0)

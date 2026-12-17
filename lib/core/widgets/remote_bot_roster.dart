@@ -230,6 +230,7 @@ class _RemoteBotRosterState extends State<RemoteBotRoster> {
                 contentPadding: EdgeInsets.zero,
                 leading: MissionProfileAvatar(
                   profileName: profile.name,
+                  botDisplayName: profile.botListName,
                   size: 36,
                   hasAvatar: profile.hasAvatar,
                   cache: _avatars[connection.id],

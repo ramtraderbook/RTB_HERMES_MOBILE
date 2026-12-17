@@ -4765,6 +4765,7 @@
   "hwAddLimits": "上限",
   "hwKindNow": "現在",
   "hwKindCron": "Cron",
+  "botAvatarLabel": "{name}のアバター",
   "homeActiveBots": "稼働中のボット",
   "homeUpcomingRoutines": "今後のルーチン",
   "homeQuickActions": "クイックアクション",

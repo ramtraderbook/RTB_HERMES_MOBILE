@@ -9636,6 +9636,11 @@
   "hwAddLimits": "Límites",
   "hwKindNow": "Ahora",
   "hwKindCron": "Cron",
+  "botAvatarLabel": "Avatar de {name}",
+  "@botAvatarLabel": {
+    "description": "Accessibility label for a bot avatar shown without the bot name beside it",
+    "placeholders": {"name": {"type": "String"}}
+  },
   "homeActiveBots": "Bots activos",
   "homeUpcomingRoutines": "Próximas rutinas",
   "homeQuickActions": "Acciones rápidas",

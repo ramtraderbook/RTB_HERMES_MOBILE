@@ -274,6 +274,7 @@ class HomeFace extends StatelessWidget {
     this.state = HomeBotState.idle,
     this.size = 36,
     this.dot = true,
+    this.announce = false,
   });
   final String profileName;
   final HomeBoardData data;
@@ -283,6 +284,9 @@ class HomeFace extends StatelessWidget {
   /// The state dot at its corner. Off where the row beside it already
   /// says the state; the face still moves with it.
   final bool dot;
+
+  /// Only for the compact summary, where the bot name is not shown.
+  final bool announce;
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +304,12 @@ class HomeFace extends StatelessWidget {
       // The dot below marks the state; the face only moves with it.
       stateMark: false,
       signal: homeBotFaceSignal(state),
-      semanticLabel: bot?.displayName ?? profileName,
+      useBotAvatar: true,
+      semanticLabel: announce
+          ? Strings.of(context).botAvatarLabel(
+              bot?.displayName ?? data.profileFor(profileName)?.botListName ?? profileName,
+            )
+          : null,
     );
     final ringed = homeFaceRinged(state);
     if (dot == null && !ringed) return face;
@@ -418,6 +427,7 @@ class _FaceStack extends StatelessWidget {
                     animate: false,
                     stateMark: false,
                     style: LivingBotFaceStyle.dots,
+                    useBotAvatar: true,
                     signal: BotFaceSignal.idle,
                   ),
                 ),
@@ -2462,6 +2472,7 @@ class _BotsTile extends StatelessWidget {
                           data: t.data,
                           state: b.state,
                           size: size,
+                          announce: true,
                         ),
                       for (var i = faces.length; i < 4; i++)
                         SizedBox.square(dimension: size),

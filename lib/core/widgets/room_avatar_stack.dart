@@ -274,6 +274,7 @@ class RoomAvatarStack extends StatelessWidget {
     if (profile != null) {
       return MissionProfileAvatar(
         profileName: profile.name,
+        botDisplayName: profile.botListName,
         hasAvatar: profile.hasAvatar,
         cache: avatarCache,
         size: 30,

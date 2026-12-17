@@ -4765,6 +4765,7 @@
   "hwAddLimits": "Limites",
   "hwKindNow": "Maintenant",
   "hwKindCron": "Cron",
+  "botAvatarLabel": "Avatar de {name}",
   "homeActiveBots": "Bots actifs",
   "homeUpcomingRoutines": "Routines à venir",
   "homeQuickActions": "Actions rapides",

@@ -5,6 +5,7 @@ import '../../l10n/app_localizations.dart';
 import '../models/agent_profile.dart';
 import '../theme/app_theme.dart';
 import 'mission_profile_avatar.dart';
+import 'bot_avatar.dart';
 import 'bot_avatar_motion.dart';
 
 /// A single member in a room team, shared by local and hosted room surfaces.
@@ -203,6 +204,10 @@ class RoomMemberAvatar extends StatelessWidget {
   final MissionProfileAvatarCache? avatarCache;
   final bool manager;
   final double size;
+
+  /// A confirmed bot's owner key, even if its roster entry is not available.
+  final String? botId;
+  final String? displayName;
   final bool working;
 
   const RoomMemberAvatar({
@@ -213,12 +218,21 @@ class RoomMemberAvatar extends StatelessWidget {
     this.manager = false,
     this.size = 42,
     this.working = false,
+    this.botId,
+    this.displayName,
   });
 
   @override
   Widget build(BuildContext context) {
     final resolvedProfile = profile;
     if (resolvedProfile == null) {
+      if (botId case final id?) {
+        return BotAvatar(
+          botId: id,
+          displayName: displayName ?? profileName,
+          size: size,
+        );
+      }
       return BotAvatarMotion(
         enabled: working,
         child: _NeutralRoomTeamAvatar(
@@ -230,6 +244,7 @@ class RoomMemberAvatar extends StatelessWidget {
     }
     return MissionProfileAvatar(
       profileName: resolvedProfile.name,
+      botDisplayName: resolvedProfile.botListName,
       hasAvatar: resolvedProfile.botPaintsPhoto,
       cache: avatarCache,
       size: size,

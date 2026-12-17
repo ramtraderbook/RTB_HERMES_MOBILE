@@ -176,6 +176,7 @@ class _MiniFace extends StatelessWidget {
     if (profile != null) {
       return MissionProfileAvatar(
         profileName: profile.name,
+        botDisplayName: profile.botListName,
         hasAvatar: profile.botPaintsPhoto,
         cache: avatarCache,
         size: size,

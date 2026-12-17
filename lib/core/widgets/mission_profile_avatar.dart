@@ -13,6 +13,7 @@ import 'profile_pet_avatar.dart';
 import '../theme/app_theme.dart';
 import 'hermes_bot_face.dart';
 import 'bot_avatar_motion.dart';
+import 'bot_avatar.dart';
 
 typedef MissionAvatarLoader =
     Future<AgentProfileAvatar?> Function(String profileName);
@@ -209,6 +210,9 @@ class MissionProfileAvatar extends StatelessWidget {
   final bool working;
   final bool allowPet;
 
+  /// Opts bot surfaces into the shared avatar slot using this visible name.
+  final String? botDisplayName;
+
   const MissionProfileAvatar({
     super.key,
     required this.profileName,
@@ -223,6 +227,7 @@ class MissionProfileAvatar extends StatelessWidget {
     this.privacySafeElementKeys = false,
     this.working = false,
     this.allowPet = true,
+    this.botDisplayName,
   });
 
   @override
@@ -253,8 +258,14 @@ class MissionProfileAvatar extends StatelessWidget {
       shape: shape,
       canLoadPhoto: avatarCache != null,
     );
+    Widget avatar(Widget face) => _botArtwork(
+      profileName: profileName,
+      displayName: botDisplayName,
+      size: size,
+      artwork: face,
+    );
     if (allowPet && identity.pet != null) {
-      return ProfilePetAvatar(pet: identity.pet!, size: size);
+      return avatar(ProfilePetAvatar(pet: identity.pet!, size: size));
     }
     final shouldLoadAvatar =
         identity.source == ProfileIdentitySource.photo && avatarCache != null;
@@ -263,18 +274,19 @@ class MissionProfileAvatar extends StatelessWidget {
     if (!shouldLoadAvatar && character != null) {
       // A saved character replaces the seeded face of a profile that has no
       // photo of its own.
-      content = CharacterFace(
+      content = avatar(CharacterFace(
         key: ValueKey('mission-avatar-character-$profileName'),
         profileName: profileName,
         character: character,
         size: size,
         animate: working,
         motionState: HermesBotFaceMotionState.thinking,
-      );
+      ));
     } else if (!shouldLoadAvatar) {
       content = _AvatarFace(
         profileName: profileName,
         size: size,
+        botDisplayName: botDisplayName,
         shape: shape,
         colorHex: colorHex,
         privacySafeElementKeys: privacySafeElementKeys,
@@ -289,6 +301,7 @@ class MissionProfileAvatar extends StatelessWidget {
       content = _AvatarFace(
         profileName: profileName,
         size: size,
+        botDisplayName: botDisplayName,
         avatar: avatarCache.resolved(profileName),
         shape: shape,
         colorHex: colorHex,
@@ -302,6 +315,7 @@ class MissionProfileAvatar extends StatelessWidget {
         builder: (context, snapshot) => _AvatarFace(
           profileName: profileName,
           size: size,
+          botDisplayName: botDisplayName,
           avatar: snapshot.data,
           shape: shape,
           colorHex: colorHex,
@@ -333,8 +347,23 @@ class MissionProfileAvatar extends StatelessWidget {
   }
 }
 
+Widget _botArtwork({
+  required String profileName,
+  required String? displayName,
+  required double size,
+  required Widget? artwork,
+}) => displayName == null
+    ? artwork!
+    : BotAvatar(
+        botId: profileName,
+        displayName: displayName,
+        size: size,
+        chosenAvatar: artwork,
+      );
+
 class _AvatarFace extends StatelessWidget {
   final String profileName;
+  final String? botDisplayName;
   final double size;
   final AgentProfileAvatar? avatar;
   final String? shape;
@@ -345,6 +374,7 @@ class _AvatarFace extends StatelessWidget {
   const _AvatarFace({
     required this.profileName,
     required this.size,
+    this.botDisplayName,
     this.avatar,
     this.shape,
     this.colorHex,
@@ -356,6 +386,12 @@ class _AvatarFace extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).hermes;
     final visual = _faceVisual();
+    Widget slot(Widget? artwork) => _botArtwork(
+      profileName: profileName,
+      displayName: botDisplayName,
+      size: size,
+      artwork: artwork,
+    );
     final fallback = visual != null
         ? HermesBotFace(
             key: ValueKey(
@@ -368,6 +404,8 @@ class _AvatarFace extends StatelessWidget {
             visual: visual,
             size: size,
           )
+        : botDisplayName != null
+        ? null
         : ClipOval(
             child: ColoredBox(
               color: colors.surfaceVariant,
@@ -386,8 +424,8 @@ class _AvatarFace extends StatelessWidget {
             ),
           );
     final loaded = avatar;
-    if (loaded == null) return fallback;
-    return ClipOval(
+    if (loaded == null) return slot(fallback);
+    return slot(ClipOval(
       child: Image.memory(
         loaded.bytes,
         width: size,
@@ -400,9 +438,9 @@ class _AvatarFace extends StatelessWidget {
         fit: BoxFit.cover,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (_, _, _) => fallback,
+        errorBuilder: (_, _, _) => slot(fallback),
       ),
-    );
+    ));
   }
 
   HermesBotFaceVisual? _faceVisual() {

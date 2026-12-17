@@ -24158,6 +24158,7 @@ class _ChatHeaderFace extends StatelessWidget {
       if (pet != null) {
         return LivingBotFace(
           key: _key(botSurface ? 'bot-chat-avatar-$owner' : 'chat-header-face'),
+          useBotAvatar: true,
           profileName: identity,
           profile: resolved,
           avatarCache: cache,
@@ -24171,10 +24172,10 @@ class _ChatHeaderFace extends StatelessWidget {
       }
       if (resolved != null) return _face(resolved, cache);
       if (name != null) {
-        // Roster not known (yet): Console's face for the name, the same
-        // Blobatar the still avatar drew.
+        // A roster entry is not needed to draw the profile's seeded robot.
         return LivingBotFace(
           key: _key(botSurface ? 'bot-chat-avatar-$name' : 'chat-header-face'),
+          useBotAvatar: true,
           profileName: name,
           connectionId: connectionId,
           signal: BotFaceSignal.idle,
@@ -24252,6 +24253,7 @@ class _ChatHeaderFace extends StatelessWidget {
         profile: profile,
         avatarCache: cache,
         connectionId: connectionId,
+        useBotAvatar: true,
         signal: BotFaceSignal.idle,
         size: _size,
         entrance: false,
@@ -27444,11 +27446,9 @@ class _BranchLongPress extends StatelessWidget {
 }
 
 /// Cabecera de un mensaje del asistente en un chat con un solo interlocutor
-/// (el chat normal y el de un bot): su nombre —en el color del bot, si lo es—
-/// y la segunda línea que pase el llamador. Sin cara ni mascota en ningún
-/// nivel de presencia (ct1215): quién habla ya está en la cabecera del chat,
-/// y el nombre, el turno y la respuesta empiezan en el mismo borde. En una
-/// sala cada turno sí lleva la cara de quien habla (`RoomMemberFace`).
+/// (el chat normal y el de un bot): su nombre, el avatar pequeño y la
+/// segunda línea que pase el llamador. El nombre anuncia al bot una sola vez.
+/// En una sala cada turno lleva la cara de quien habla (`RoomMemberFace`).
 class _AssistantNameHeader extends StatelessWidget {
   const _AssistantNameHeader({
     required this.name,

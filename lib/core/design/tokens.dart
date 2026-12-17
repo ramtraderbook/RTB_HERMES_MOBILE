@@ -88,6 +88,29 @@ abstract final class HermesRadius {
   static const double dialog = card;
 }
 
+/// Generated bot identities: opaque fills keep their hue across themes.
+abstract final class HermesBotAvatarTokens {
+  static const fills = [
+    Color(0xFF818CF8), // indigo
+    Color(0xFF48A4C8), // blue
+    Color(0xFF40A989), // teal
+    Color(0xFF9BA653), // olive
+    Color(0xFFD88E48), // amber
+    Color(0xFFDC8292), // rose
+    Color(0xFFBA89D6), // violet
+    Color(0xFF929AA9), // slate
+  ];
+  static const ink = Color(0xFF141418);
+  static const outlineWidth = 1.0;
+  static const corner = BorderRadius.all(Radius.circular(HermesRadius.control));
+  static const diagonal = BorderRadius.only(
+    topLeft: Radius.circular(HermesRadius.row),
+    bottomRight: Radius.circular(HermesRadius.row),
+    topRight: Radius.circular(HermesRadius.chip),
+    bottomLeft: Radius.circular(HermesRadius.chip),
+  );
+}
+
 /// Six-step type scale. Colour is always explicit: pass it via [style].
 abstract final class HermesType {
   /// The sizes of the scale, for a style that keeps its own weight and

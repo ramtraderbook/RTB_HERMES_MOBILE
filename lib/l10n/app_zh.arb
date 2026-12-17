@@ -4765,6 +4765,7 @@
   "hwAddLimits": "限额",
   "hwKindNow": "当前",
   "hwKindCron": "Cron",
+  "botAvatarLabel": "{name}的头像",
   "homeActiveBots": "活跃机器人",
   "homeUpcomingRoutines": "即将执行的例程",
   "homeQuickActions": "快捷操作",

@@ -4765,6 +4765,7 @@
   "hwAddLimits": "한도",
   "hwKindNow": "현재",
   "hwKindCron": "Cron",
+  "botAvatarLabel": "{name}의 아바타",
   "homeActiveBots": "활성 봇",
   "homeUpcomingRoutines": "예정된 루틴",
   "homeQuickActions": "빠른 작업",

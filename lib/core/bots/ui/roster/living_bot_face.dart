@@ -12,6 +12,7 @@ import '../../../characters/bot_character_store.dart';
 import '../../../characters/bot_motion.dart';
 import '../../../characters/character_face.dart';
 import '../../../characters/profile_identity_resolver.dart';
+import '../../../widgets/bot_avatar.dart';
 import '../../../widgets/bot_avatar_motion.dart';
 import '../../../widgets/hermes_bot_face.dart';
 import '../../../widgets/mission_profile_avatar.dart';
@@ -199,6 +200,9 @@ class LivingBotFace extends StatefulWidget {
   final double size;
   final String? semanticLabel;
 
+  /// Frame the existing identity in the shared avatar slot.
+  final bool useBotAvatar;
+
   /// Plays the scale/fade entrance the first time this face is built.
   final bool entrance;
 
@@ -226,6 +230,7 @@ class LivingBotFace extends StatefulWidget {
     this.connectionId,
     this.size = 44,
     this.semanticLabel,
+    this.useBotAvatar = false,
     this.entrance = true,
     this.expressiveness,
     this.style = LivingBotFaceStyle.classic,
@@ -372,6 +377,7 @@ class _LivingBotFaceState extends State<LivingBotFace>
       signal: signal,
       gain: gain,
       matte: widget.style != LivingBotFaceStyle.classic,
+      useBotAvatar: widget.useBotAvatar,
     );
     final dots = widget.style != LivingBotFaceStyle.classic;
     final ringColor = signal == BotFaceSignal.attention
@@ -649,6 +655,7 @@ class _Face extends StatelessWidget {
   final BotFaceSignal signal;
   final double gain;
   final bool matte;
+  final bool useBotAvatar;
 
   const _Face({
     required this.profileName,
@@ -660,6 +667,7 @@ class _Face extends StatelessWidget {
     required this.motion,
     required this.signal,
     required this.gain,
+    required this.useBotAvatar,
     this.matte = false,
   });
 
@@ -683,8 +691,16 @@ class _Face extends StatelessWidget {
       connectionId: connection,
       canLoadPhoto: cache != null,
     );
+    Widget avatar(Widget artwork) => useBotAvatar
+        ? BotAvatar(
+            botId: profileName,
+            displayName: profile?.botListName ?? profileName,
+            size: size,
+            chosenAvatar: artwork,
+          )
+        : artwork;
     if (identity.pet case final pet?) {
-      return ProfilePetAvatar(pet: pet, size: size);
+      return avatar(ProfilePetAvatar(pet: pet, size: size));
     }
     final raster =
         profile != null && identity.source == ProfileIdentitySource.photo;
@@ -707,12 +723,13 @@ class _Face extends StatelessWidget {
           shape: profile.botShape,
           colorHex: profile.botFaceColorHex,
           imageKind: profile.botImageKind,
+          botDisplayName: useBotAvatar ? profile.botListName : null,
         ),
       );
     }
     final character = identity.character;
     if (character != null) {
-      return CharacterFace(
+      return avatar(CharacterFace(
         profileName: profileName,
         character: character,
         size: size,
@@ -722,8 +739,9 @@ class _Face extends StatelessWidget {
         motionGain: gain,
         eyeGain: LivingBotFace.eyeGainFor(gain),
         finish: matte ? HermesBotFaceFinish.matte : HermesBotFaceFinish.flat,
-      );
+      ));
     }
+    // A profile key alone is enough to render its existing coloured robot.
     final visual =
         HermesBlobatarFaceVisual.tryParse(
           shapeWire: profile?.botFaceShape ?? 'blobatar',
@@ -734,7 +752,7 @@ class _Face extends StatelessWidget {
           shapeWire: 'blobatar',
           profileName: profileName,
         )!;
-    return HermesBotFace(
+    return avatar(HermesBotFace(
       visual: visual,
       size: size,
       animate: motion,
@@ -743,6 +761,6 @@ class _Face extends StatelessWidget {
       motionGain: gain,
       eyeGain: LivingBotFace.eyeGainFor(gain),
       finish: matte ? HermesBotFaceFinish.matte : HermesBotFaceFinish.flat,
-    );
+    ));
   }
 }
