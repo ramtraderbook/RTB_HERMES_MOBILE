@@ -1616,6 +1616,11 @@
   "genMediaIncomplete": "La descarga del archivo quedó incompleta",
   "genMediaOffline": "Sin conexión — vuelve a conectarte para cargar este archivo",
   "genMediaHtmlPreview": "Vista previa HTML",
+  "htmlPreviewAutoTitle": "Mostrar tarjetas automáticamente",
+  "htmlPreviewAutoSubtitle": "Ejecuta las tarjetas de vista previa HTML de las respuestas.",
+  "htmlPreviewRun": "Ejecutar vista previa",
+  "htmlPreviewDraftTitle": "¿Reemplazar tu borrador con el texto de esta tarjeta?",
+  "htmlPreviewUseDraft": "Usar como borrador",
   "@genMediaHtmlPreview": {
     "description": "Etiqueta de la tarjeta de un ::preview{file=\"….html\"}; se descarga como fichero, sin iframe."
   },

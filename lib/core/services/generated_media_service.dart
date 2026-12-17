@@ -84,10 +84,11 @@ class GeneratedMediaReference {
   final int? sizeBytes;
   final DateTime? modifiedAt;
 
-  /// True for a `::preview{file="….html"}` directive: Console renders it as a
-  /// downloadable file card labelled as an HTML preview (no live iframe yet),
-  /// never as an inline source-text preview.
+  /// True only for an HTML `::preview` directive, not a MEDIA attachment.
   final bool htmlPreview;
+
+  /// Optional starting height of the live HTML card, in logical pixels.
+  final double? htmlPreviewHeight;
 
   const GeneratedMediaReference({
     required this.source,
@@ -98,6 +99,7 @@ class GeneratedMediaReference {
     this.sizeBytes,
     this.modifiedAt,
     this.htmlPreview = false,
+    this.htmlPreviewHeight,
   });
 }
 
@@ -573,8 +575,8 @@ class GeneratedMediaService {
   static const Set<String> _htmlExtensions = {'.html', '.htm', '.xhtml'};
 
   /// `::preview{file="X"}`: X is handled exactly like `MEDIA:X` (same path
-  /// and URL protections). An `.html` target becomes a downloadable file card
-  /// flagged [GeneratedMediaReference.htmlPreview]; `height` is ignored.
+  /// and URL protections). HTML targets get an inline card and an optional
+  /// starting height, bounded like the desktop preview.
   static GeneratedMediaReference? _parsePreviewDirective(String line) {
     final directive = parseTranscriptDirective(line);
     if (directive == null || directive.name != 'preview') return null;
@@ -584,6 +586,7 @@ class GeneratedMediaService {
     if (reference == null) return null;
     final lowerName = reference.displayName.toLowerCase();
     if (!_htmlExtensions.any(lowerName.endsWith)) return reference;
+    final height = int.tryParse(directive.attrs['height']?.trim() ?? '');
     return GeneratedMediaReference(
       source: reference.source,
       kind: GeneratedMediaKind.file,
@@ -593,6 +596,7 @@ class GeneratedMediaService {
       sizeBytes: reference.sizeBytes,
       modifiedAt: reference.modifiedAt,
       htmlPreview: true,
+      htmlPreviewHeight: height?.clamp(120, 1200).toDouble(),
     );
   }
 

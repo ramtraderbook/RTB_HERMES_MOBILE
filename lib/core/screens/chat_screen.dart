@@ -5722,6 +5722,54 @@ class _ChatScreenState extends State<ChatScreen>
     _textFocusNode.requestFocus();
   }
 
+  // This is a draft-only capability, scoped to the chat that rendered the card.
+  Future<bool> Function(String) _htmlCardDraftTarget() {
+    final sessionId = widget.session.id;
+    final scope = generatedMediaCacheScope;
+    final owner = _chatBound ? _chat : null;
+    bool current() => mounted &&
+        !_disposed &&
+        _chatBound &&
+        owner != null &&
+        identical(owner, _chat) &&
+        widget.session.id == sessionId &&
+        generatedMediaCacheScope == scope &&
+        _chatRouteVisible &&
+        _appInForeground &&
+        !_appLocked &&
+        !_coveredByAppLock &&
+        !widget.connection.readOnly &&
+        !_chat.conflictReadOnly &&
+        !_cronRunReadOnly &&
+        !_editingUserMessage &&
+        !_isRecording &&
+        !_transcribing &&
+        !_draftRestoreRunning &&
+        !_composerSubmissionInFlight &&
+        _composerPreparedTurnClientTurnId == null &&
+        ModalRoute.of(context)?.isCurrent != false;
+
+    return (prompt) async {
+      if (!current()) return false;
+      final before = _textController.value;
+      if (before.text.trim().isNotEmpty) {
+        final strings = Strings.of(context);
+        final confirmed = await showHermesConfirmDialog(
+          context: context,
+          title: strings.htmlPreviewDraftTitle,
+          message: prompt,
+          confirmLabel: strings.htmlPreviewUseDraft,
+          cancelLabel: strings.commonCancel,
+        );
+        if (!confirmed || !current() || _textController.value != before) {
+          return false;
+        }
+      }
+      _setComposerText(prompt);
+      return true;
+    };
+  }
+
   Future<DesktopCommandCatalog?> _loadDesktopCommandCatalog() async {
     final cached = _desktopCommandCatalog;
     if (cached != null) return cached;
@@ -28734,6 +28782,9 @@ class _GeneratedMediaSlotState extends State<_GeneratedMediaSlot> {
     if (state == null) return const SizedBox.shrink();
     return GeneratedMediaAttachmentCard(
       reference: widget.reference,
+      onHtmlDraft: widget.reference.htmlPreview
+          ? state._htmlCardDraftTarget()
+          : null,
       // The lazy transcript disposes rows that scroll far away; this lets a
       // returning card (e.g. an HTML preview) come back ready, not reload.
       readyMemoKey: state.generatedMediaCacheScope,

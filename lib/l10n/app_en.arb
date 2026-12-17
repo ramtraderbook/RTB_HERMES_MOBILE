@@ -1330,6 +1330,11 @@
   "genMediaIncomplete": "The file download was incomplete",
   "genMediaOffline": "Offline — reconnect to load this file",
   "genMediaHtmlPreview": "HTML preview",
+  "htmlPreviewAutoTitle": "Show cards automatically",
+  "htmlPreviewAutoSubtitle": "Run HTML preview cards in replies.",
+  "htmlPreviewRun": "Run preview",
+  "htmlPreviewDraftTitle": "Replace your draft with this card’s prompt?",
+  "htmlPreviewUseDraft": "Use as draft",
   "genMediaTextSummary": "{lineCount, plural, =1{1 line} other{{lineCount} lines}} · {size}",
   "@genMediaTextSummary": {
     "placeholders": {

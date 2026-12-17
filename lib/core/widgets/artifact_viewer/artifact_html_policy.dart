@@ -161,7 +161,7 @@ final class ArtifactHtmlLinkBridge {
     return message.substring(prefix.length);
   }
 
-  String _newDocumentListener() {
+  String _newDocumentListener({required bool interceptLinks}) {
     final random = Random.secure();
     final nonce = base64UrlEncode(List.generate(16, (_) => random.nextInt(256)));
     final prefix = '$nonce:';
@@ -175,13 +175,15 @@ final class ArtifactHtmlLinkBridge {
       const prefix = ${jsonEncode(prefix)};
       const call = Function.prototype.call.bind(Function.prototype.call);
       const path = Event.prototype.composedPath;
+      const preventDefault = Event.prototype.preventDefault;
       const href = Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, 'href').get;
       window.addEventListener('click', function(event){
-        if (!event.isTrusted) return;
+        if (!event.isTrusted${interceptLinks ? ' || event.defaultPrevented' : ''}) return;
         const nodes = call(path, event);
         for (let i = 0; i < nodes.length; i++) {
           let url;
           try { url = call(href, nodes[i]); } catch (_) { continue; }
+          ${interceptLinks ? 'call(preventDefault, event);' : ''}
           send(prefix + url);
           return;
         }
@@ -203,12 +205,15 @@ String buildGuardedArtifactHtml(
   String html, {
   required bool scriptsEnabled,
   ArtifactHtmlLinkBridge? linkBridge,
+  bool interceptLinks = false,
+  String trustedPrelude = '',
 }) {
   final csp = artifactContentSecurityPolicy(scriptsEnabled: scriptsEnabled);
   final guard =
       '<meta http-equiv="Content-Security-Policy" content="$csp">'
       '${scriptsEnabled ? _windowOpenLock : ''}'
-      '${scriptsEnabled ? linkBridge?._newDocumentListener() ?? '' : ''}';
+      '${scriptsEnabled ? linkBridge?._newDocumentListener(interceptLinks: interceptLinks) ?? '' : ''}'
+      '$trustedPrelude';
   final doctype = _leadingDoctype.firstMatch(html);
   if (doctype == null) return '$guard$html';
   return '${doctype.group(0)}$guard${html.substring(doctype.end)}';

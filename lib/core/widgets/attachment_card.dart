@@ -18,6 +18,7 @@ import '../models/attachment_draft.dart';
 import '../services/artifact_viewer_kind.dart';
 import '../services/connection_manager.dart';
 import '../services/generated_media_service.dart';
+import '../services/html_preview_intent.dart';
 import '../services/media_dimensions.dart';
 import '../services/media_prefetcher.dart';
 import '../theme/app_theme.dart';
@@ -28,6 +29,8 @@ import 'artifact_viewer/pdf_document_view.dart' show kPdfRenderDeadline;
 import 'artifact_viewer/web_preview.dart'
     show InlineWebPreviewPlaceholder, kModelMaxBytes;
 import 'chat/embeds/document_previews.dart';
+import 'chat/embeds/embed_consent_store.dart';
+import 'chat/embeds/html_preview_frame.dart';
 import 'generated_image_card.dart';
 import 'hermes_app_bar.dart';
 import 'hermes_notice.dart';
@@ -701,9 +704,9 @@ class GeneratedFileCard extends StatelessWidget {
   final VoidCallback? onShare;
   final VoidCallback? onSave;
 
-  /// `::preview{file="….html"}`: labelled as an HTML preview. Console has no
-  /// live sandboxed frame yet, so the card stays a downloadable file.
+  /// File actions for a `::preview{file="….html"}` directive.
   final bool htmlPreview;
+  final bool runPreview;
 
   const GeneratedFileCard({
     super.key,
@@ -720,6 +723,7 @@ class GeneratedFileCard extends StatelessWidget {
     this.onShare,
     this.onSave,
     this.htmlPreview = false,
+    this.runPreview = false,
   });
 
   @override
@@ -776,8 +780,8 @@ class GeneratedFileCard extends StatelessWidget {
           if (status == GeneratedFileStatus.consent)
             TextButton.icon(
               onPressed: onDownload,
-              icon: const Icon(HIcons.download_rounded),
-              label: Text(strings.commonDownload),
+              icon: Icon(runPreview ? HIcons.play_arrow_rounded : HIcons.download_rounded),
+              label: Text(runPreview ? strings.htmlPreviewRun : strings.commonDownload),
             )
           else if (status == GeneratedFileStatus.downloading &&
               onCancel != null)
@@ -907,6 +911,7 @@ class GeneratedMediaAttachmentCard extends StatefulWidget {
   final bool autoLoad;
   final GeneratedMediaFileLoader load;
   final GeneratedMediaReadyBuilder? readyBuilder;
+  final HtmlPreviewDraft? onHtmlDraft;
   final GeneratedMediaOpenCallback? onOpen;
   final GeneratedAudioPlayback? audioPlayback;
   final String Function(BuildContext context, Object error)? errorLabelBuilder;
@@ -924,6 +929,7 @@ class GeneratedMediaAttachmentCard extends StatefulWidget {
     required this.autoLoad,
     required this.load,
     this.readyBuilder,
+    this.onHtmlDraft,
     this.onOpen,
     this.audioPlayback,
     this.errorLabelBuilder,
@@ -1020,6 +1026,28 @@ class _GeneratedMediaAttachmentCardState
   int _generation = 0;
   GeneratedMediaAutoLoadCancellation? _autoLoadCancellation;
   ScrollableState? _scrollable;
+  EmbedConsentStore? _embedPrefs;
+  bool _runHtmlAfterDownload = false;
+
+  // A file-only caller that opted out of loading and has no chat draft
+  // target retains the download-only UI. Chat can also offer manual runs
+  // for external directive files, which are never auto-fetched.
+  bool get _runsInlineHtml => widget.reference.htmlPreview &&
+      (widget.autoLoad || widget.onHtmlDraft != null);
+  bool get _autoShowHtml => widget.autoLoad && (_embedPrefs?.autoShowCards ?? false);
+
+  void _watchEmbedPrefs() {
+    _embedPrefs?.removeListener(_htmlPreferenceChanged);
+    _embedPrefs = _runsInlineHtml ? EmbedConsentStore.shared : null;
+    _embedPrefs?.addListener(_htmlPreferenceChanged);
+  }
+
+  void _htmlPreferenceChanged() {
+    if (!identical(_embedPrefs, EmbedConsentStore.shared)) _watchEmbedPrefs();
+    if (!_autoShowHtml) _cancelInvisibleAutoLoad();
+    setState(() {});
+    _scheduleVisibilityCheck();
+  }
 
   int get _autoLimit => GeneratedMediaService.autoLoadLimit(widget.reference);
 
@@ -1031,12 +1059,14 @@ class _GeneratedMediaAttachmentCardState
   bool get _mayAutoLoad =>
       widget.autoLoad &&
       widget.reference.sourceKind == GeneratedMediaSourceKind.serverPath &&
+      (!widget.reference.htmlPreview || _autoShowHtml) &&
       GeneratedMediaService.allowsAutoLoad(widget.reference);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _watchEmbedPrefs();
     _totalBytes = widget.reference.sizeBytes;
     _restoreRemembered();
     _scheduleVisibilityCheck();
@@ -1158,7 +1188,11 @@ class _GeneratedMediaAttachmentCardState
   void didUpdateWidget(covariant GeneratedMediaAttachmentCard oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.reference.source != widget.reference.source ||
-        oldWidget.autoLoad != widget.autoLoad) {
+        oldWidget.reference.htmlPreview != widget.reference.htmlPreview ||
+        oldWidget.autoLoad != widget.autoLoad ||
+        (oldWidget.onHtmlDraft == null) != (widget.onHtmlDraft == null)) {
+      _watchEmbedPrefs();
+      _runHtmlAfterDownload = false;
       _generation++;
       _cancelled = true;
       _autoLoadCancellation?.cancel();
@@ -1275,6 +1309,7 @@ class _GeneratedMediaAttachmentCardState
       _autoLoadCancellation = cancellation;
     }
     setState(() {
+      _runHtmlAfterDownload = !automatic && _runsInlineHtml;
       _cancelled = false;
       _stoppedByUser = false;
       _autoLimitExceeded = false;
@@ -1778,6 +1813,7 @@ class _GeneratedMediaAttachmentCardState
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _embedPrefs?.removeListener(_htmlPreferenceChanged);
     _scrollable?.position.removeListener(_scheduleVisibilityCheck);
     _generation++;
     _cancelled = true;
@@ -1871,7 +1907,7 @@ class _GeneratedMediaAttachmentCardState
     }
     final pending = _buildPendingHtmlPreview(context);
     if (pending != null) return pending;
-    return GeneratedFileCard(
+    final fileCard = GeneratedFileCard(
       key: ValueKey<String>('generated-${widget.reference.kind.name}-card'),
       name: widget.reference.displayName,
       mimeType: widget.reference.mimeType,
@@ -1881,11 +1917,32 @@ class _GeneratedMediaAttachmentCardState
       errorLabel: _errorLabel,
       canRetry: _canRetry,
       htmlPreview: widget.reference.htmlPreview,
+      runPreview: _runsInlineHtml && (_totalBytes ?? 0) <= kInlineDocumentMaxBytes,
       onDownload: () => _start(automatic: false),
       onCancel: _cancel,
       onOpen: mayOpen ? _open : null,
       onShare: file == null ? null : _share,
       onSave: file == null ? null : _save,
+    );
+    if (!_runsInlineHtml ||
+        file == null || _status != GeneratedFileStatus.ready ||
+        _receivedBytes > kInlineDocumentMaxBytes) {
+      return fileCard;
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        HtmlPreviewFrame(
+          key: ValueKey((widget.readyMemoKey, widget.reference.source)),
+          file: file,
+          autoShow: _autoShowHtml,
+          runRequested: _runHtmlAfterDownload,
+          height: widget.reference.htmlPreviewHeight,
+          onDraft: widget.onHtmlDraft,
+        ),
+        fileCard,
+      ],
     );
   }
 }

@@ -77,6 +77,7 @@ import 'backup_restore_screen.dart';
 import '../widgets/diagnostic_bundle_tile.dart';
 import '../widgets/install_source_section.dart';
 import '../design/content.dart' show HermesToggleRow;
+import '../widgets/chat/embeds/embed_consent_store.dart';
 import '../design/hermes_design.dart'
     show
         HermesDialogAction,
@@ -591,6 +592,17 @@ List<Widget> settingsSectionRows(
               subtitle: Strings.of(context).linkOpenOutsideDesc,
               value: LinkOpeningPrefs.shared.opensOutside,
               onChanged: LinkOpeningPrefs.shared.setOpenOutside,
+            ),
+          ),
+          ListenableBuilder(
+            listenable: EmbedConsentStore.shared,
+            builder: (context, _) => HermesToggleRow(
+              key: const ValueKey('settings-auto-show-cards'),
+              icon: HIcons.language_rounded,
+              title: Strings.of(context).htmlPreviewAutoTitle,
+              subtitle: Strings.of(context).htmlPreviewAutoSubtitle,
+              value: EmbedConsentStore.shared.autoShowCards,
+              onChanged: EmbedConsentStore.shared.setAutoShowCards,
             ),
           ),
           // The typing cursor is how a reply looks while it streams: a chat
