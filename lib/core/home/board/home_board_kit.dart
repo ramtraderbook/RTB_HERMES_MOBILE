@@ -243,12 +243,17 @@ class HomeCard extends StatelessWidget {
     this.padding = contentPadding,
     this.hero = false,
     this.outlined = false,
+    this.themed = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final bool hero;
   final bool outlined;
+
+  /// The scrolling overview uses the app's card surface, including its
+  /// pure-black AMOLED fill and border, rather than the launcher palette.
+  final bool themed;
 
   /// How much of the accent the hairline of a [hero] card carries.
   static const double heroLine = 0.45;
@@ -264,6 +269,17 @@ class HomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = HomePalette.ofContext(context);
+    if (themed) {
+      final shape = Theme.of(context).cardTheme.shape;
+      return Card(
+        margin: EdgeInsets.zero,
+        clipBehavior: Clip.antiAlias,
+        shape: hero && shape is OutlinedBorder
+            ? shape.copyWith(side: BorderSide(color: HomeType.live(p)))
+            : shape,
+        child: Padding(padding: padding, child: child),
+      );
+    }
     final line = hero
         ? HomeType.live(p).withValues(alpha: heroLine)
         : outlined

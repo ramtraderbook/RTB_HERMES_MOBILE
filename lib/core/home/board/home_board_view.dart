@@ -1,6 +1,5 @@
-/// Home widget board: a grid of whole rows (two columns on a phone, four
-/// on a wide screen) that fits between the header and the dock and never
-/// scrolls, and its edit mode (hold
+/// Home widget board: an editorial view of the defaults, and a user-arranged
+/// grid of whole rows with its edit mode (hold
 /// 420 ms, drag to reorder, remove, a size control, add) with its
 /// accessibility.
 library;
@@ -100,6 +99,7 @@ class HomeBoardView extends StatefulWidget {
     required this.newId,
     required this.clock,
     this.leading = const [],
+    this.quickActions,
     this.bottomPadding = 0,
     this.initiallyEditing = false,
     this.onEditingChanged,
@@ -115,6 +115,10 @@ class HomeBoardView extends StatefulWidget {
   /// Banners above the grid (offline cards, list errors). They take their
   /// height from the grid: fewer rows fit while one shows.
   final List<Widget> leading;
+
+  /// The default board uses a scrolling overview; an arranged board and
+  /// edit mode keep the existing grid, including its sizes and fit rules.
+  final Widget? quickActions;
 
   /// Space the floating dock takes under the last row.
   final double bottomPadding;
@@ -423,6 +427,7 @@ class HomeBoardViewState extends State<HomeBoardView>
   @override
   Widget build(BuildContext context) {
     final plan = _geometry?.plan;
+    final quickActions = widget.quickActions;
     return PopScope(
       canPop: !_editing,
       onPopInvokedWithResult: (didPop, _) {
@@ -438,16 +443,116 @@ class HomeBoardViewState extends State<HomeBoardView>
           // Nothing moves when the board is pushed: no stretch, no glow.
           behavior: ScrollConfiguration.of(context).copyWith(overscroll: false),
           child: SingleChildScrollView(
-            // The page is exactly as tall as its viewport: nothing scrolls,
-            // and pulling down still refreshes.
             key: const ValueKey('home-board-list'),
             controller: _scroll,
             physics: const AlwaysScrollableScrollPhysics(),
-            child: SizedBox(
-              height: viewport.maxHeight,
-              child: _page(context, viewport.maxHeight, plan),
-            ),
+            child: !_editing && quickActions != null
+                ? _overview(context, quickActions)
+                : SizedBox(
+                    height: viewport.maxHeight,
+                    child: _page(context, viewport.maxHeight, plan),
+                  ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _overview(BuildContext context, Widget quickActions) {
+    final sections = widget.layout.items;
+    const primary = [
+      HomeWidgetKind.now,
+      HomeWidgetKind.team,
+      HomeWidgetKind.cron,
+    ];
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          maxWidth: HomeBoardMetrics.maxBoardWidth,
+        ),
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            HermesSpace.x4,
+            HermesSpace.x2,
+            HermesSpace.x4,
+            widget.bottomPadding,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final banner in widget.leading)
+                _BannerSlot(side: 0, top: HermesSpace.x1, child: banner),
+              for (final kind in primary)
+                for (final item in sections.where((i) => i.kind == kind))
+                  _overviewTile(context, item, editorial: true),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: HermesSpace.x3),
+                child: quickActions,
+              ),
+              for (final item in sections.where(
+                (i) => !primary.contains(i.kind),
+              ))
+                _overviewTile(context, item, editorial: false),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _overviewTile(
+    BuildContext context,
+    HomeWidgetInstance item, {
+    required bool editorial,
+  }) {
+    final s = Strings.of(context);
+    final palette = HomePalette.ofContext(context);
+    final body = HomeCard(
+      key: ValueKey('home-widget-${item.id}'),
+      hero: homeWidgetHero(item, widget.data),
+      themed: true,
+      child: HomeWidgetBody(
+        HomeTileContext(
+          item: item,
+          data: widget.data,
+          actions: widget.actions,
+          tint: homeWidgetTint(palette, item, colorful: !widget.layout.neutral),
+          editing: false,
+          clock: widget.clock,
+          editorial: editorial,
+        ),
+      ),
+    );
+    return Padding(
+      key: ValueKey('home-section-${item.kind.name}'),
+      padding: const EdgeInsets.only(top: HermesSpace.x3),
+      child: Semantics(
+        key: ValueKey('home-tile-${item.kind.name}-${item.id}'),
+        container: true,
+        hint: s.hwEditA11yHint,
+        onLongPress: () => setEditing(true),
+        child: RawGestureDetector(
+          behavior: HitTestBehavior.translucent,
+          excludeFromSemantics: true,
+          gestures: {
+            HoldDragGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<HoldDragGestureRecognizer>(
+                  HoldDragGestureRecognizer.new,
+                  (r) => r
+                    ..hold = HomeBoardMotion.hold
+                    ..slop = HomeBoardMotion.holdSlop
+                    ..onStart = (_) {
+                      HermesHaptics.tap();
+                      setEditing(true);
+                    },
+                ),
+          },
+          child: editorial
+              ? body
+              : SizedBox(
+                  height: HomeBoardGridRule.rowHeight * item.size.rows,
+                  child: body,
+                ),
         ),
       ),
     );

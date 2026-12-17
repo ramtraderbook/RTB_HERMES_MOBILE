@@ -15,6 +15,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../bots/ui/roster/living_bot_face.dart';
 import '../../design/schedule_model.dart' show HermesSchedule;
 import '../../design/tokens.dart' show HermesSpace, HermesType;
+import '../../models/cron_job.dart';
 import '../../services/connection_status.dart';
 import '../../theme/soft_tokens.dart';
 import '../../utils/relative_time.dart';
@@ -43,6 +44,9 @@ final class HomeTileContext {
   /// Edit mode: content is inert.
   final bool editing;
 
+  /// The default Home overview lets rows grow with their content.
+  final bool editorial;
+
   /// Wall clock for elapsed and countdown text.
   final DateTime Function() clock;
 
@@ -53,6 +57,7 @@ final class HomeTileContext {
     required this.tint,
     required this.editing,
     required this.clock,
+    this.editorial = false,
   });
 
   HomeWidgetSize get size => item.size;
@@ -963,6 +968,7 @@ class _Body extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (t.editorial) return _overview(context);
     final header = _header(t, context, trailing: trailing);
     final rows = t.size.rows;
     final design =
@@ -985,6 +991,60 @@ class _Body extends StatelessWidget {
             child: _Fit(pieces: pieces, footer: footer, design: design),
           ),
         ),
+      ],
+    );
+  }
+
+  Widget _overview(BuildContext context) {
+    final s = Strings.of(context);
+    final p = HomePalette.ofContext(context);
+    final title = switch (t.item.kind) {
+      HomeWidgetKind.team => s.homeActiveBots,
+      HomeWidgetKind.cron => s.homeUpcomingRoutines,
+      _ => homeWidgetName(s, t.item.kind),
+    };
+    final heading = Semantics(
+      container: true,
+      header: true,
+      child: Text(title, style: HomeType.title(p)),
+    );
+    Widget row(_Piece piece) => ConstrainedBox(
+      constraints: BoxConstraints(minHeight: piece.height),
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
+        heightFactor: 1,
+        child: SizedBox(width: double.infinity, child: piece.child),
+      ),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (onHeader case final open?)
+          InkWell(
+            onTap: _act(t, open),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: HermesSpace.tap),
+              child: Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: heading,
+              ),
+            ),
+          )
+        else
+          heading,
+        if (trailing != null)
+          Align(alignment: AlignmentDirectional.centerStart, child: trailing),
+        SizedBox(height: gap),
+        for (final (i, piece) in pieces.indexed) ...[
+          if (i > 0 && piece.gap > 0) SizedBox(height: piece.gap),
+          if (i > 0 && piece.rule)
+            Divider(height: HermesSpace.x1, color: p.hairline),
+          row(piece),
+        ],
+        if (footer case final foot?) ...[
+          SizedBox(height: foot.gap),
+          row(foot),
+        ],
       ],
     );
   }
@@ -1339,6 +1399,7 @@ class _NowTileState extends State<_NowTile> {
     final now = t.data.nowBoard;
     final small = t.size == HomeWidgetSize.small;
     final large = t.size == HomeWidgetSize.large;
+    final overview = t.editorial;
     final notes = [
       if (now.asks.length > 1 || (large && now.asks.isNotEmpty))
         s.hwNowForYou(now.asks.length),
@@ -1358,6 +1419,8 @@ class _NowTileState extends State<_NowTile> {
     if (small) return _small(context, now);
     if (now.asks.isNotEmpty) {
       final ask = now.asks.first;
+      final others = now.asks.skip(1);
+      final running = now.running;
       return _Body(
         key: ValueKey('home-now-ask-${ask.key}'),
         t: t,
@@ -1365,20 +1428,20 @@ class _NowTileState extends State<_NowTile> {
         gap: 8,
         pieces: [
           _askPiece(context, ask),
-          if (large) ...[
+          if (large || overview) ...[
             _answersPiece(context, ask, gap: 10),
-            for (final (i, other) in now.asks.skip(1).indexed)
+            for (final (i, other) in (overview ? others.take(2) : others).indexed)
               _askRow(context, other, first: i == 0),
-            for (final (i, run) in now.running.indexed)
+            for (final (i, run) in (overview ? running.take(2) : running).indexed)
               _runRow(
                 context,
                 run,
                 first: i == 0 && now.asks.length == 1,
-                height: 46,
+                height: overview ? HermesSpace.tap : 46,
               ),
           ],
         ],
-        footer: large ? null : _answersPiece(context, ask),
+        footer: large || overview ? null : _answersPiece(context, ask),
       );
     }
     if (now.running.isNotEmpty) {
@@ -1388,8 +1451,8 @@ class _NowTileState extends State<_NowTile> {
         trailing: trailing,
         gap: 4,
         pieces: [
-          for (final run in now.running)
-            _runRow(context, run, height: large ? 46 : 48),
+          for (final run in overview ? now.running.take(3) : now.running)
+            _runRow(context, run, height: large ? 46 : HermesSpace.tap),
           if (large)
             for (final (i, done) in now.recent.indexed)
               _doneRow(context, done, gap: i == 0 ? 8 : 0),
@@ -1408,7 +1471,7 @@ class _NowTileState extends State<_NowTile> {
       ],
       footer: large || now.recent.isEmpty
           ? null
-          : _recentFooter(context, now.recent.take(2).toList()),
+          : _recentFooter(context, now.recent.take(overview ? 1 : 2).toList()),
     );
   }
 
@@ -1713,6 +1776,36 @@ class _NowTileState extends State<_NowTile> {
         }
       default:
         break;
+    }
+    if (t.editorial) {
+      return _Piece(
+        HermesSpace.tap,
+        Wrap(
+          spacing: HermesSpace.x2,
+          runSpacing: HermesSpace.x1,
+          children: [
+            for (final (label, key, onTap, primary, _) in answers)
+              if (primary)
+                FilledButton(
+                  key: ValueKey('home-now-$key-${ask.key}'),
+                  onPressed: busy ? null : onTap,
+                  child: Text(label),
+                )
+              else
+                OutlinedButton(
+                  key: ValueKey('home-now-$key-${ask.key}'),
+                  onPressed: busy ? null : onTap,
+                  child: Text(label),
+                ),
+            TextButton(
+              key: ValueKey('home-now-open-${ask.key}'),
+              onPressed: _act(t, () => _open(ask.target)),
+              child: Text(_askAction(s, ask)),
+            ),
+          ],
+        ),
+        gap: gap,
+      );
     }
     final open = _Pill(
       _askAction(s, ask),
@@ -2456,13 +2549,15 @@ class _BotsTile extends StatelessWidget {
             ? Text(
                 s.hwBotIdle,
                 maxLines: 1,
-                style: HomeType.meta(p).copyWith(color: HomeType.faint(p)),
+                style: HomeType.meta(p).copyWith(
+                  color: t.editorial ? p.textMuted : HomeType.faint(p),
+                ),
               )
             : _Status(b.lastTitle!, mark: _Mark.done);
         if (b.lastAt case final at?) {
           end = _FirstFit([
             homeWhen(context, at, t.clock()),
-          ], style: HomeType.when(p));
+          ], style: t.editorial ? HomeType.meta(p) : HomeType.when(p));
         }
     }
     return _Tap(
@@ -2953,6 +3048,22 @@ class _CronTile extends StatelessWidget {
       );
     }
     final ordered = HomeBoardData.cronOrder(jobs, now, jobKey: pinned);
+    if (t.editorial) {
+      final upcoming = ordered.where((job) {
+        final next = job.nextRun;
+        return job.enabled && next != null && !next.isBefore(now);
+      }).take(3);
+      return _Body(
+        t: t,
+        trailing: trailing,
+        onHeader: () => t.actions.openAutomation(null),
+        pieces: [
+          if (upcoming.isEmpty) _quietPiece(context, s.hwNextNone),
+          for (final job in upcoming)
+            _Piece(HermesSpace.tap, _upcomingRow(context, job, now), rule: true),
+        ],
+      );
+    }
     switch (t.size) {
       case HomeWidgetSize.small:
         final job = HomeBoardData.nextAutomation(jobs, now, jobKey: pinned);
@@ -3004,6 +3115,43 @@ class _CronTile extends StatelessWidget {
           ],
         );
     }
+  }
+
+  Widget _upcomingRow(
+    BuildContext context,
+    HomeAutomation job,
+    DateTime now,
+  ) {
+    final s = Strings.of(context);
+    final p = HomePalette.ofContext(context);
+    final next = job.nextRun!;
+    final time = [_time(context, next), ?_day(s, next, now)].join(' · ');
+    final owner = switch (job.ref) {
+      CronJob(:final sourceProfile) => sourceProfile,
+      _ => null,
+    };
+    final meta = [
+      ?owner,
+      homeCountdown(context, next.difference(now)),
+    ].join(' · ');
+    return Semantics(
+      button: true,
+      child: InkWell(
+        key: ValueKey('home-next-${job.key}'),
+        onTap: _act(t, () => t.actions.openAutomation(job)),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: HermesSpace.x2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(time, style: HomeType.row(p)),
+              Text(job.name, style: HomeType.title(p)),
+              Text(meta, style: HomeType.meta(p)),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _small(

@@ -141,6 +141,7 @@ class HomeDashboardScreen extends StatefulWidget {
 
   /// Saved Dashboard login check (defaults to [checkSavedDashboardLogin]).
   final DashboardAuthProbe? dashboardAuthProbe;
+  final WebappLinkMigration? webappMigrationOverride;
 
   /// Bot Mode background first read (defaults to the shared one).
   final MissionSnapshotPrewarm? missionPrewarm;
@@ -216,6 +217,7 @@ class HomeDashboardScreen extends StatefulWidget {
     @visibleForTesting this.activeSessionListLoader,
     @visibleForTesting this.eventStreamOverride,
     @visibleForTesting this.dashboardAuthProbe,
+    @visibleForTesting this.webappMigrationOverride,
     @visibleForTesting this.missionPrewarm,
     @visibleForTesting this.modelsPrewarm,
     @visibleForTesting this.pickerPrewarm,
@@ -244,7 +246,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
     with WidgetsBindingObserver, RouteAware {
   static const String _activeKey = 'last_connection_id';
 
-  late final WebappLinkMigration _webappMigration = _createWebappMigration();
+  late final WebappLinkMigration _webappMigration =
+      widget.webappMigrationOverride ?? _createWebappMigration();
 
   WebappLinkMigration _createWebappMigration() {
     final chats = _activeChats;
@@ -2967,6 +2970,72 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
     return query?.data.viewInsets.bottom ?? 0;
   }
 
+  Widget _quickActions(
+    SavedConnection active,
+    HomeBoardData data,
+    HomeBoardLayout layout,
+  ) {
+    final s = Strings.of(context);
+    final roomWidget = layout.items
+        .where((i) => i.kind == HomeWidgetKind.room)
+        .firstOrNull;
+    final room = roomWidget == null
+        ? null
+        : data.roomsFor(roomWidget).firstOrNull;
+    final p = HomePalette.ofContext(context);
+    final firstChat = _healthOk && data.chatsLoaded && data.chats.isEmpty;
+    return Column(
+      key: const ValueKey('home-quick-actions'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Semantics(
+          container: true,
+          header: true,
+          child: Text(s.homeQuickActions, style: HomeType.title(p)),
+        ),
+        const SizedBox(height: HermesSpace.x2),
+        Wrap(
+          spacing: HermesSpace.x2,
+          runSpacing: HermesSpace.x2,
+          children: [
+            if (!active.readOnly) ...[
+              FilledButton.icon(
+                key: firstChat ? const ValueKey('home-first-chat') : null,
+                onPressed: _newChat,
+                icon: const Icon(HIcons.add_rounded),
+                label: Text(
+                  firstChat
+                      ? s.mpnFirstChat(
+                          mainProfileVisibleName(
+                            BotRosterRegistry.shared.peek(active.id),
+                          ),
+                        )
+                      : s.drawerNewChat,
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => _newChat(initialDictation: true),
+                icon: const Icon(HIcons.mic_none_outlined),
+                label: Text(s.voiceMainDictation),
+              ),
+            ],
+            OutlinedButton.icon(
+              onPressed: _openAutomations,
+              icon: const Icon(HIcons.schedule_outlined),
+              label: Text(s.botProfileRoutines),
+            ),
+            if (room != null)
+              OutlinedButton.icon(
+                onPressed: () => _boardActions.openRoom(room.key),
+                icon: const Icon(HIcons.groups_outlined),
+                label: Text(room.title),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
   Widget _buildBoard(
     SavedConnection active, {
     required List<Widget> banners,
@@ -2995,11 +3064,15 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
           )).newId,
           clock: _clock,
           onChanged: (next) => _saveLayout(active, next),
+          quickActions: _boardArranged
+              ? null
+              : _quickActions(active, data, layout),
           // What is still unknown on a cold start waits inside its own
           // widget; the board keeps its rows.
           leading: [
             ...banners,
-            if (_healthOk &&
+            if (_boardArranged &&
+                _healthOk &&
                 !active.readOnly &&
                 data.chatsLoaded &&
                 data.chats.isEmpty)
@@ -3038,6 +3111,14 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
   Widget _buildScreen(BuildContext context) {
     final colors = Theme.of(context).hermes;
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final showLatency =
+        _active != null &&
+        !_locked &&
+        _healthOk &&
+        _healthOkConnectionId == _active!.id &&
+        !_socketDown &&
+        _latencyMs != null &&
+        MediaQuery.sizeOf(context).width >= _HeaderTextAction.minWidth;
     final dashboardLoginIssue =
         _healthOk &&
         (_dashboardAuth == DashboardAuthCheck.invalidCredentials ||
@@ -3162,6 +3243,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                   // Línea de estado → hoja con el detalle de la instancia
                   // (gateway/dashboard/bridge/notificaciones). Solo si hay instancia.
                   Row(
+                    key: const ValueKey('home-connection-status'),
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       AnimatedContainer(
@@ -3174,7 +3256,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                           shape: BoxShape.circle,
                           color: _statusChecking || dashboardLoginIssue
                               ? colors.warning
-                              : _healthOk
+                              : _healthOk && !_socketDown
                               ? colors.success
                               : colors.textDisabled,
                         ),
@@ -3183,6 +3265,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                       // Flexible: con el selector de perfil en la barra, la línea
                       // de estado debe recortarse en vez de desbordar.
                       Flexible(
+                        flex: 3,
                         child: _followsActiveProfile(
                           (context) => Text(
                             _statusChecking
@@ -3208,7 +3291,7 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                                   ).m1215HomeDashboardLoginRequired(
                                     _active?.label ?? '',
                                   )
-                                : _healthOk
+                                : _healthOk && !_socketDown
                                 ? Strings.of(context).homeStatusOnline(
                                     _activeProfileLabel(context),
                                   )
@@ -3229,6 +3312,20 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                           ),
                         ),
                       ),
+                      if (showLatency && !dashboardLoginIssue) ...[
+                        const SizedBox(width: HermesSpace.x2),
+                        Flexible(
+                          child: Text(
+                            Strings.of(context).hwServerLatency(_latencyMs!),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: HermesType.supportSize,
+                              color: colors.textSecondary,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ],
@@ -3308,10 +3405,8 @@ class _HomeDashboardScreenState extends State<HomeDashboardScreen>
                     onEditInstance: _openInstances,
                   ),
               ];
-              // El compositor y los avisos de estado viven fuera del área que
-              // scrollea: solo la lista de conversaciones recientes se mueve
-              // al hacer scroll, para que el compositor no "desaparezca" al
-              // bajar por la lista (confirmado como bug real en dispositivo).
+              // The overview and grid share the same pull-to-refresh path.
+              // The dock stays outside both so their content can clear it.
               final content = RefreshIndicator(
                 color: colors.accent,
                 onRefresh: _refreshStatus,
@@ -3491,6 +3586,7 @@ class _RemoteInstanceOfflineCardState
                       ),
                       const SizedBox(width: 8),
                       Expanded(
+                        flex: 2,
                         child: Text(
                           widget.label,
                           maxLines: 1,
@@ -3505,12 +3601,15 @@ class _RemoteInstanceOfflineCardState
                       const SizedBox(width: 8),
                       Icon(HIcons.circle, size: 7, color: colors.textDisabled),
                       const SizedBox(width: 6),
-                      Text(
-                        Strings.of(context).homeOfflineChip,
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          color: colors.textSecondary,
-                          letterSpacing: 0.25,
+                      Flexible(
+                        flex: 3,
+                        child: Text(
+                          s.homeOfflineChip,
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            color: colors.textSecondary,
+                            letterSpacing: 0.25,
+                          ),
                         ),
                       ),
                     ],

@@ -945,34 +945,35 @@ void main() {
     });
   });
 
-  group('default board', () {
-    testWidgets('one agent: Ahora wide, Chats large, then Cron beside '
-        'Tareas; calm', (tester) async {
+  group('default overview', () {
+    const quickActions = ValueKey('home-quick-actions');
+
+    testWidgets('one agent: calm Ahora, routines and shortcuts come before '
+        'Chats and Tareas', (tester) async {
       final h = await harness(tester);
       await pumpHome(tester, h);
       final now = tester.getRect(tileOf(HomeWidgetKind.now));
       final chats = tester.getRect(tileOf(HomeWidgetKind.continueChats));
       final cron = tester.getRect(tileOf(HomeWidgetKind.cron));
       final tasks = tester.getRect(tileOf(HomeWidgetKind.tasks));
-      expect(now.top, lessThan(chats.top));
-      expect(chats.top, lessThan(cron.top));
-      expect(cron.top, tasks.top);
-      expect(cron.left, lessThan(tasks.left));
-      expect(now.width, chats.width);
-      expect(chats.height, greaterThan(now.height * 2));
-      expect(cron.width, lessThan(now.width / 2));
+      final actions = tester.getRect(find.byKey(quickActions));
+      expect(now.bottom, lessThanOrEqualTo(cron.top));
+      expect(cron.bottom, lessThanOrEqualTo(actions.top));
+      expect(actions.bottom, lessThanOrEqualTo(chats.top));
+      expect(chats.bottom, lessThanOrEqualTo(tasks.top));
+      expect(now.width, cron.width);
+      expect(now.height, lessThan(chats.height));
       expect(tileOf(HomeWidgetKind.team), findsNothing);
       expect(tileOf(HomeWidgetKind.room), findsNothing);
       expect(find.byKey(const ValueKey('home-now-calm')), findsOneWidget);
       expect(find.text('Todo tranquilo'), findsOneWidget);
       // Nothing is stored for a board nobody arranged.
       expect(h.stored(), isNull);
-      expect(h.board(tester).geometry!.plan.full, isTrue);
       await unmount(tester);
     });
 
-    testWidgets('with bots: Ahora wide, Bots large, then Salas beside Cron; '
-        'the next launch starts on it', (tester) async {
+    testWidgets('with bots: Ahora, Bots, routines and shortcuts come before '
+        'Salas; the next launch starts with the same sections', (tester) async {
       final h = await harness(tester);
       h.roster.publish(h.connection.id, 'QA', spec070Profiles());
       await pumpHome(tester, h);
@@ -980,11 +981,12 @@ void main() {
       final bots = tester.getRect(tileOf(HomeWidgetKind.team));
       final rooms = tester.getRect(tileOf(HomeWidgetKind.room));
       final cron = tester.getRect(tileOf(HomeWidgetKind.cron));
-      expect(now.top, lessThan(bots.top));
-      expect(bots.top, lessThan(rooms.top));
-      expect(rooms.top, cron.top);
-      expect(rooms.left, lessThan(cron.left));
-      expect(bots.height, greaterThan(now.height * 2));
+      final actions = tester.getRect(find.byKey(quickActions));
+      expect(now.bottom, lessThanOrEqualTo(bots.top));
+      expect(bots.bottom, lessThanOrEqualTo(cron.top));
+      expect(cron.bottom, lessThanOrEqualTo(actions.top));
+      expect(actions.bottom, lessThanOrEqualTo(rooms.top));
+      expect(bots.width, cron.width);
       expect(tileOf(HomeWidgetKind.continueChats), findsNothing);
       expect(tileOf(HomeWidgetKind.tasks), findsNothing);
       expect(h.stored(), isNull);
@@ -1007,6 +1009,49 @@ void main() {
       expect(tileOf(HomeWidgetKind.room), findsOneWidget);
       expect(tileOf(HomeWidgetKind.continueChats), findsNothing);
       await unmount(tester);
+    });
+
+    testWidgets('on a compact phone the offline overview scrolls to actions '
+        'without moving under the keyboard', (tester) async {
+      FeatureFlags.instance.resetForTesting(gestureDock: true);
+      addTearDown(FeatureFlags.instance.resetToDefaultForTesting);
+      addTearDown(tester.view.resetViewInsets);
+      final h = await harness(tester);
+      try {
+        await pumpHome(
+          tester,
+          h,
+          size: const Size(360, 640),
+          textScale: 2,
+          down: true,
+        );
+        final retry = find.byKey(const ValueKey('home-offline-retry'));
+        final now = tileOf(HomeWidgetKind.now);
+        final actions = find.byKey(quickActions);
+        expect(retry.hitTestable(), findsOneWidget);
+        expect(tester.getRect(retry).bottom, lessThan(tester.getRect(now).top));
+        final list = find.byKey(const ValueKey('home-board-list'));
+        final position = tester
+            .widget<SingleChildScrollView>(list)
+            .controller!
+            .position;
+        expect(position.maxScrollExtent, greaterThan(0));
+        await Scrollable.ensureVisible(tester.element(actions), alignment: 0.1);
+        await tester.pump();
+        expect(position.pixels, greaterThan(0));
+        final dock = find.byKey(const ValueKey('gesture-dock'));
+        expect(tester.getRect(actions).bottom, lessThan(tester.getRect(dock).top));
+
+        final before = tester.getRect(actions);
+        for (final inset in [90.0, 210.0, 0.0]) {
+          tester.view.viewInsets = FakeViewPadding(bottom: inset * 3);
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(tester.getRect(actions), before, reason: '$inset');
+        }
+        expect(tester.takeException(), isNull);
+      } finally {
+        await unmount(tester);
+      }
     });
 
     testWidgets('one agent that gets its first bot moves to the bots board; '
@@ -1051,9 +1096,10 @@ void main() {
       expect(tileOf(HomeWidgetKind.cron), findsOneWidget);
       expect(tileOf(HomeWidgetKind.tasks), findsOneWidget);
       expect(tileOf(HomeWidgetKind.today), findsNothing);
+      expect(find.byKey(quickActions), findsOneWidget);
       expect(
-        tester.getSize(tileOf(HomeWidgetKind.continueChats)).height,
-        greaterThan(tester.getSize(tileOf(HomeWidgetKind.now)).height * 2),
+        tester.getRect(tileOf(HomeWidgetKind.cron)).bottom,
+        lessThanOrEqualTo(tester.getRect(find.byKey(quickActions)).top),
       );
       await unmount(tester);
     });
@@ -1138,7 +1184,7 @@ void main() {
     });
   });
 
-  group('the grid never scrolls', () {
+  group('the saved grid never scrolls', () {
     final rich = [
       _session(
         'w1',
@@ -1166,7 +1212,9 @@ void main() {
       }),
     ];
     final boards = <String, HomeBoardLayout?>{
-      'the default': null,
+      'the former default arrangement, saved': HomeBoardLayout.defaults(
+        team: true,
+      ),
       'a full board': HomeBoardLayout([
         _w('now', HomeWidgetKind.now, size: HomeWidgetSize.wide),
         _w('chats', HomeWidgetKind.continueChats, size: HomeWidgetSize.wide),
@@ -1287,14 +1335,15 @@ void main() {
       }
     }
 
-    testWidgets('a taller phone gets a fifth row; a short one keeps whole '
-        'rows only', (tester) async {
+    testWidgets('a saved grid gets a fifth row on a taller phone; a short '
+        'one keeps whole rows only', (tester) async {
       for (final (size, rows) in const [
         (Size(412, 1000), 5),
         (Size(360, 520), 2),
         (Size(800, 360), 1),
       ]) {
         final h = await harness(tester);
+        await h.seed(HomeBoardLayout.defaults(team: false));
         await pumpHome(tester, h, size: size);
         final geometry = h.board(tester).geometry!;
         expect(geometry.plan.rows, rows, reason: '$size');
@@ -1314,6 +1363,7 @@ void main() {
         (Size(360, 640), 3),
       ]) {
         final h = await harness(tester);
+        await h.seed(HomeBoardLayout.defaults(team: false));
         await pumpHome(tester, h, size: size, down: true);
         // The widgets glide to their rows.
         await settle(tester);
@@ -1369,6 +1419,7 @@ void main() {
       tester,
     ) async {
       final h = await harness(tester);
+      await h.seed(HomeBoardLayout.defaults(team: false));
       await pumpHome(tester, h);
       final before = h.board(tester).geometry!;
       Rect tile(String id) => tester.getRect(tileById(id));
@@ -2299,8 +2350,13 @@ void main() {
       expect(find.byType(HermesAppBar), findsOneWidget);
       expect(find.text('Editar inicio'), findsOneWidget);
       expect(find.text('Hecho'), findsOneWidget);
-      // The bar takes the header's place: the grid did not move.
-      expect(tester.getRect(tile), rect);
+      // Editing switches the overview to the grid, without saving it.
+      expect(find.byKey(const ValueKey('home-quick-actions')), findsNothing);
+      expect(
+        h.board(tester).geometry!.plan.placed.map((i) => i.id),
+        contains('default-chats'),
+      );
+      expect(h.stored(), isNull);
       expect(
         tester.getRect(find.byKey(const ValueKey('home-edit-bar'))).height,
         kToolbarHeight,
@@ -2310,8 +2366,31 @@ void main() {
       await settle(tester);
       expect(find.byKey(const ValueKey('home-edit-bar')), findsNothing);
       expect(find.byType(HermesAppBar), findsOneWidget);
+      expect(find.byKey(const ValueKey('home-quick-actions')), findsOneWidget);
       expect(tester.getRect(tile), rect);
+      expect(h.stored(), isNull);
       await unmount(tester);
+    });
+
+    testWidgets('entering and leaving edit mode keeps the saved grid still', (tester) async {
+      final h = await harness(tester);
+      final saved = HomeBoardLayout.defaults(team: false);
+      await h.seed(saved);
+      try {
+        await pumpHome(tester, h);
+        final tile = tileOf(HomeWidgetKind.continueChats);
+        final rect = tester.getRect(tile);
+        await hold(tester, tile);
+        expect(find.byKey(const ValueKey('home-edit-bar')), findsOneWidget);
+        expect(tester.getRect(tile), rect);
+        await tester.tap(find.byKey(const ValueKey('home-edit-done')));
+        await settle(tester);
+        expect(find.byKey(const ValueKey('home-edit-bar')), findsNothing);
+        expect(tester.getRect(tile), rect);
+        expect(h.stored()!.encode(), saved.encode());
+      } finally {
+        await unmount(tester);
+      }
     });
 
     testWidgets('the Done pill is the bar\'s accent gel and casts no glow '
