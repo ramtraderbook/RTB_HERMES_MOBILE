@@ -9,12 +9,16 @@ import 'package:hermes_android/core/widgets/chat/console_composer.dart';
 import 'package:hermes_android/core/widgets/chat/live_motion.dart';
 import 'package:hermes_android/core/widgets/chat/turn_step_cards.dart';
 import 'package:hermes_android/core/widgets/frosted_backdrop.dart';
+import 'package:hermes_android/core/widgets/motion_entrance.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
 import 'support/a11y_main_screen_harness.dart';
 
 Finder _key(String name) => find.byKey(ValueKey(name));
 Finder _text(String text) => find.textContaining(text, findRichText: true);
+
+bool _paintsShimmer(WidgetTester tester, Finder effect) =>
+    tester.renderObject(effect).debugLayer is ShaderMaskLayer;
 
 Iterable<double> _entrancesFor(WidgetTester tester, Finder child) => tester
     .widgetList<FadeTransition>(
@@ -27,7 +31,7 @@ void main() {
   setUp(installA11yPlatformMocks);
   tearDown(clearA11yPlatformMocks);
 
-  testWidgets('only a newly arriving turn enters, not history or rebuilds', (
+  testWidgets('live replies keep their viewport without a row entrance', (
     tester,
   ) async {
     final gateway = A11yDesktopGateway();
@@ -46,7 +50,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 32));
       final prompt = _text('A fresh question');
       expect(prompt, findsOneWidget);
-      expect(_entrancesFor(tester, prompt), contains(inExclusiveRange(0, 1)));
+      expect(_entrancesFor(tester, prompt), everyElement(1.0));
       final thinking = _key('chat-thinking-shimmer');
       expect(thinking, findsOneWidget);
       await tester.pump(const Duration(milliseconds: 200));
@@ -55,10 +59,25 @@ void main() {
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
       final reply = _text('A distinct live reply');
-      await tester.pump(const Duration(milliseconds: 32));
-      expect(_key('chat-streaming-tail-shimmer'), findsOneWidget);
+      final effect = _key('chat-streaming-tail-shimmer');
+      // Advance the frame-driven reveal until there is painted ink to tint.
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (_paintsShimmer(tester, effect)) break;
+      }
+      expect(
+        _paintsShimmer(tester, effect),
+        isTrue,
+        reason: 'Visible reply bounds: ${tester.getRect(effect)}',
+      );
       expect(reply, findsOneWidget);
-      expect(_entrancesFor(tester, reply), contains(inExclusiveRange(0, 1)));
+      final viewport = _key('chat-live-assistant-viewport');
+      expect(viewport, findsOneWidget);
+      expect(
+        find.ancestor(of: viewport, matching: find.byType(MotionEntrance)),
+        findsNothing,
+      );
+      expect(_entrancesFor(tester, reply), everyElement(1.0));
       await tester.pump(const Duration(milliseconds: 200));
       expect(_entrancesFor(tester, reply), everyElement(1.0));
       gateway.emit('message.complete', {'text': 'A distinct live reply'});
@@ -184,8 +203,10 @@ void main() {
       await tester.pumpWidget(host(reduced: true));
       expect(_key('stop'), findsNothing);
       expect(shape('send'), sendShape);
-      final morph = find.descendant(
-        of: _key('composer-primary-action-switcher'),
+      final switcher = _key('composer-primary-action-switcher');
+      expect(tester.widget<AnimatedSwitcher>(switcher).duration, Duration.zero);
+      final morph = find.ancestor(
+        of: switcher,
         matching: find.byType(TweenAnimationBuilder<double>),
       );
       expect(morph, findsNothing);
@@ -320,33 +341,38 @@ void main() {
         ),
       ), textScale: 1));
       await tester.pump();
-      expect(effect, findsOneWidget);
+      expect(_paintsShimmer(tester, effect), isTrue);
       expect(tester.binding.transientCallbackCount, 1);
+      final text = find.text(label);
+      final original = tester.element(text);
+      final size = tester.getSize(text);
 
       scroll.jumpTo(200);
       await tester.pump();
       await tester.pump();
-      expect(effect, findsNothing);
+      expect(_paintsShimmer(tester, effect), isFalse);
       expect(tester.binding.transientCallbackCount, 0);
       scroll.jumpTo(0);
       await tester.pump();
       await tester.pump();
-      expect(effect, findsOneWidget);
+      expect(_paintsShimmer(tester, effect), isTrue);
+      expect(tester.element(text), same(original));
+      expect(tester.getSize(text), size);
 
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump();
-      expect(effect, findsNothing);
-      expect(find.text(label), findsOneWidget);
+      expect(_paintsShimmer(tester, effect), isFalse);
+      expect(tester.element(text), same(original));
       expect(tester.binding.transientCallbackCount, 0);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
       await tester.pump();
-      expect(effect, findsOneWidget);
+      expect(_paintsShimmer(tester, effect), isTrue);
 
       FrostedBackdropPolicy.reducedPerformance.value = true;
       await tester.pump();
-      expect(effect, findsNothing);
-      expect(find.text(label), findsOneWidget);
+      expect(_paintsShimmer(tester, effect), isFalse);
+      expect(tester.element(text), same(original));
       expect(tester.binding.transientCallbackCount, 0);
     } finally {
       FrostedBackdropPolicy.reducedPerformance.value = false;
@@ -371,13 +397,13 @@ void main() {
       await tester.pump(const Duration(milliseconds: 250));
       expect(_entrancesFor(tester, _text('Static request')), everyElement(1.0));
       expect(_key('chat-inline-activity'), findsOneWidget);
-      expect(_key('chat-thinking-shimmer'), findsNothing);
+      expect(_paintsShimmer(tester, _key('chat-thinking-shimmer')), isFalse);
       expect(tester.binding.transientCallbackCount, 0);
       gateway.emit('message.delta', {'text': 'Static live text'});
       await tester.pump(const Duration(milliseconds: 350));
       await tester.pump();
       expect(_text('Static live text'), findsOneWidget);
-      expect(_key('chat-streaming-tail-shimmer'), findsNothing);
+      expect(_paintsShimmer(tester, _key('chat-streaming-tail-shimmer')), isFalse);
       await tester.pump(const Duration(milliseconds: 250));
       expect(tester.binding.transientCallbackCount, 0);
       gateway.emit('message.complete', {'text': 'Static live text'});

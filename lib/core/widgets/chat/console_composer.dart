@@ -460,40 +460,27 @@ class ConsoleComposer extends StatelessWidget {
       );
     }
 
-    return ChatMotionGate(
+    Widget switcher(double phase, {required bool animate}) => AnimatedSwitcher(
       key: const ValueKey('composer-primary-action-switcher'),
+      duration: animate ? HermesMotion.base : Duration.zero,
+      switchInCurve: HermesMotion.emphasized,
+      transitionBuilder: _primaryActionTransition,
+      // Only the current action contributes size, paint, focus or taps.
+      // An outgoing button must not shift the composer or steal a submit.
+      layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
+      child: action(phase),
+    );
+
+    return ChatMotionGate(
       reduced: motionDisabled,
       builder: (context, allowed) => allowed
           ? TweenAnimationBuilder<double>(
               tween: Tween(end: target),
               duration: HermesMotion.base,
               curve: HermesMotion.emphasized,
-              builder: (context, phase, _) => AnimatedSwitcher(
-                duration: HermesMotion.base,
-                switchInCurve: HermesMotion.emphasized,
-                transitionBuilder: _primaryActionTransition,
-                layoutBuilder: _primaryActionLayout,
-                child: action(phase),
-              ),
+              builder: (context, phase, _) => switcher(phase, animate: true),
             )
-          : action(target),
-    );
-  }
-
-  static Widget _primaryActionLayout(Widget? current, List<Widget> previous) {
-    Widget entry(Widget child, {required bool outgoing}) => ExcludeSemantics(
-      key: child.key,
-      excluding: outgoing,
-      child: ExcludeFocus(
-        excluding: outgoing,
-        child: IgnorePointer(ignoring: outgoing, child: child),
-      ),
-    );
-    // Only the topmost action is interactive, from its first opaque frame.
-    // The outgoing action is only a visual part of the scale morph.
-    return AnimatedSwitcher.defaultLayoutBuilder(
-      current == null ? null : entry(current, outgoing: false),
-      [for (final child in previous) entry(child, outgoing: true)],
+          : switcher(target, animate: false),
     );
   }
 

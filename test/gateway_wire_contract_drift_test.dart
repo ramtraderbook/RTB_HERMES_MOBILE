@@ -17,6 +17,10 @@ import 'support/contract/gateway_contract.dart';
 /// RPC methods Console still calls although the contract does not define
 /// them. Each is a guarded fallback for older or newer gateways.
 const _knownMethodDrift = <String, String>{
+  'session.info':
+      'Bot Chat pointer probe; Hermes registers it in '
+      'tui_gateway/contracts/canonical.py, newer than this contract copy '
+      '(upstream drift test at 4fb32bc)',
   'clarify.respond':
       'legacy (pre-v7) answer RPC; only used after request.answer/clarify.lock '
       'answer -32601',
