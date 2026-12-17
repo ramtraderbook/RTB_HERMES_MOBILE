@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -5,6 +6,17 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/screens/session_list_screen.dart';
+import 'package:hermes_android/core/widgets/chat/console_composer.dart';
+import 'package:hermes_android/core/services/active_chat_service.dart';
+import 'package:hermes_android/core/services/app_lock.dart';
+import 'package:hermes_android/core/services/approval_policy.dart';
+import 'package:hermes_android/core/services/font_size_service.dart';
+import 'package:hermes_android/core/services/notifications/notification_service.dart';
+import 'package:hermes_android/core/services/secure_storage.dart';
+import 'package:hermes_android/core/services/sftp_transfer_service.dart';
+import 'package:hermes_android/core/services/ssh_manager.dart';
+import 'package:hermes_android/core/services/ssh_session_service.dart';
+import 'package:hermes_android/main.dart';
 import 'package:hermes_android/core/services/chat_draft_store.dart';
 import 'package:hermes_android/core/services/connection_manager.dart';
 import 'package:hermes_android/core/services/session_repository.dart';
@@ -15,6 +27,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'support/memory_sealed_files.dart';
 import 'support/test_api_client.dart';
 
 const _connectionId = 'conn-bulk-archive';
@@ -24,8 +37,13 @@ class _Server {
   final archived = <String>{};
   final patched = <(String, bool)>[];
   Set<String> refused = {};
+  bool offline = false;
+  bool rotated = false;
+  void Function(String?, http.Response)? listed;
+  Future<void>? holdLists;
 
   Future<http.Response> handle(http.Request request) async {
+    if (offline) return http.Response('{}', 503);
     if (request.method == 'GET' && request.url.path == '/api/sessions') {
       final mode = request.url.queryParameters['archived'];
       final rows = [
@@ -33,7 +51,8 @@ class _Server {
           if (mode == 'include' || archived.contains(id) == (mode == 'only'))
             {
               'id': id,
-              '_lineage_root_id': id,
+              '_lineage_root_id': rotated && id == 's1' ? 'root' : id,
+              if (rotated && id == 's1') '_lineage_ids': ['root', 'mid', id],
               'title': 'Chat $id',
               'source': 'cli',
               'message_count': 4,
@@ -43,7 +62,14 @@ class _Server {
               'profile': 'default',
             },
       ];
-      return http.Response(jsonEncode({'sessions': rows, 'total': rows.length}), 200);
+      final response = http.Response(
+        jsonEncode({'sessions': rows, 'total': rows.length}),
+        200,
+      );
+      listed?.call(mode, response);
+      final hold = holdLists;
+      if (hold != null) await hold;
+      return response;
     }
     if (request.method == 'PATCH' && request.url.path.startsWith('/api/sessions/')) {
       final id = request.url.pathSegments.last;
@@ -82,7 +108,8 @@ void main() {
 
   setUp(() {
     secureValues = {};
-    SharedPreferences.setMockInitialValues({});
+    MemorySealedFileIo.install(clearFiles: true);
+    SharedPreferences.setMockInitialValues({'onboarding_done': true});
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(secure, (call) async {
           final args = call.arguments;
@@ -102,6 +129,7 @@ void main() {
     _Server server, {
     bool rtl = false,
     bool swipeArchive = false,
+    bool realChat = false,
   }) async {
     tester.view.physicalSize = const Size(400, 900);
     tester.view.devicePixelRatio = 1;
@@ -121,14 +149,67 @@ void main() {
     final gateway = testApiClient(
       baseUrl: 'http://127.0.0.1:8642',
       connectionId: _connectionId,
-      httpClient: MockClient((_) async => http.Response('{}', 200)),
+      httpClient: MockClient((_) async => http.Response('{}', server.offline ? 503 : 200)),
     );
     final repository = SessionRepository(dashboard, gateway);
     addTearDown(() {
       repository.close();
       dashboard.close();
       gateway.close();
+      manager.dispose();
     });
+    final connection = SavedConnection(
+      id: _connectionId,
+      label: 'Bulk archive QA',
+      host: '127.0.0.1',
+      port: 8642,
+      apiKey: 'k',
+      dashboardUrl: 'http://127.0.0.1:9119',
+      kind: InstanceKind.vps,
+    );
+    final screen = SessionListScreen(
+      clockOverride: () => DateTime.fromMillisecondsSinceEpoch(3600000),
+      connection: connection,
+      connManager: manager,
+      clientOverride: gateway,
+      repositoryOverride: repository,
+    );
+    if (realChat) {
+      final secureStorage = SecureStorage();
+      final sshManager = SshManager(secureStorage, manager);
+      final notifications = NotificationService(prefs);
+      final chats = ActiveChatService(attachDesktopRuntimeOnLoad: false);
+      // Both the buggy successor route and the draft-owner route stay on fakes.
+      for (final id in ['s1', 'mid']) {
+        final chat = chats.attach(
+          connection: connection,
+          sessionId: id,
+          sessionTitle: 'Chat $id',
+          api: gateway,
+          attachDesktopRuntimeOnLoad: false,
+          allowUnownedDesktopSnapshotForTesting: true,
+        );
+        chat.messagesLoaded = true;
+      }
+      addTearDown(chats.dispose);
+      await tester.pumpWidget(HermesApp(
+        connManager: manager,
+        appLock: AppLockService(prefs),
+        approvalPolicy: ApprovalPolicyService(prefs),
+        fontSize: FontSizeService(prefs),
+        sshManager: sshManager,
+        sftpTransfers: SftpTransferService(sshManager, notifications),
+        sshSessions: SshSessionService(sshManager),
+        notifications: notifications,
+        activeChats: chats,
+      ));
+      await _settle(tester);
+      Navigator.of(tester.element(find.byType(Navigator).first)).push<void>(
+        MaterialPageRoute(builder: (_) => screen),
+      );
+      await _settle(tester);
+      return;
+    }
     await tester.pumpWidget(MaterialApp(
       locale: const Locale('es'),
       theme: AppTheme.fromId('dark'),
@@ -138,23 +219,24 @@ void main() {
         data: MediaQuery.of(context).copyWith(disableAnimations: true),
         child: rtl ? Directionality(textDirection: TextDirection.rtl, child: child!) : child!,
       ),
-      home: SessionListScreen(
-        clockOverride: () => DateTime.fromMillisecondsSinceEpoch(3600000),
-        connection: SavedConnection(
-          id: _connectionId,
-          label: 'Bulk archive QA',
-          host: '127.0.0.1',
-          port: 8642,
-          apiKey: 'k',
-          dashboardUrl: 'http://127.0.0.1:9119',
-          kind: InstanceKind.vps,
-        ),
-        connManager: manager,
-        clientOverride: gateway,
-        repositoryOverride: repository,
-      ),
+      home: screen,
     ));
     await _settle(tester);
+  }
+
+  Future<void> restart(
+    WidgetTester tester,
+    _Server server, {
+    required bool offline,
+  }) async {
+    await tester.pumpWidget(const SizedBox.shrink());
+    await _settle(tester);
+    final prefs = await SharedPreferences.getInstance();
+    SharedPreferences.setMockInitialValues({
+      for (final key in prefs.getKeys()) key: prefs.get(key)!,
+    });
+    server.offline = offline;
+    await pump(tester, server, swipeArchive: true);
   }
 
   // Unmount while still in the widget test's fake clock, including on failure.
@@ -295,6 +377,127 @@ void main() {
     expect(server.archived, {'s1'});
   });
 
+  for (final restoring in [false, true]) {
+    archiveTest('drops a GET started before ${restoring ? 'restore' : 'archive'}', (tester) async {
+      final server = _Server();
+      if (restoring) server.archived.add('s1');
+      await pump(tester, server, swipeArchive: true);
+      if (restoring) await _tap(tester, _key('session-filter-archived'));
+      final row = find.text('Chat s1');
+      expect(row, findsOneWidget);
+      final stale = Completer<void>();
+      final later = Completer<void>();
+      var oldListStarted = false;
+      server.holdLists = stale.future;
+      server.listed = (mode, response) {
+        if (restoring ? mode == 'only' : mode != 'only') {
+          oldListStarted = (jsonDecode(response.body)['sessions'] as List)
+              .any((entry) => entry['id'] == 's1');
+        }
+      };
+      try {
+        final drafts = ChatDraftStore(await SharedPreferences.getInstance());
+        await drafts.save(_connectionId, 's2', 'Trigger background GET', []);
+        await _settle(tester);
+        expect(oldListStarted, isTrue);
+        server.listed = null;
+        server.holdLists = later.future;
+        await tester.drag(row, const Offset(200, 0));
+        await _settle(tester);
+        expect(server.patched, [('s1', !restoring)]);
+        expect(row, findsNothing);
+        stale.complete();
+        await _settle(tester);
+        expect(row, findsNothing);
+        later.complete();
+        await _settle(tester);
+        await _tap(tester, _key('session-filter-archived'));
+        expect(row, findsOneWidget);
+      } finally {
+        if (!stale.isCompleted) stale.complete();
+        if (!later.isCompleted) later.complete();
+      }
+    });
+  }
+
+  archiveTest('confirmed archive survives an offline cold start; restore clears it', (tester) async {
+    final server = _Server();
+    await pump(tester, server, swipeArchive: true);
+    final store = ChatDraftStore(await SharedPreferences.getInstance());
+    const draft = 'A draft saved before archive';
+    await store.save(_connectionId, 's1', draft, []);
+    await _settle(tester);
+    await tester.drag(find.text('Chat s1'), const Offset(200, 0));
+    await _settle(tester);
+    expect(server.patched, [('s1', true)]);
+
+    await restart(tester, server, offline: true);
+    expect(find.text(draft), findsNothing);
+    expect(_key('session-draft-s1'), findsNothing);
+    await _tap(tester, _key('session-filter-archived'));
+    expect(find.text(draft), findsOneWidget);
+    expect(_key('session-draft-s1'), findsOneWidget);
+
+    await restart(tester, server, offline: false);
+    await _tap(tester, _key('session-filter-archived'));
+    await tester.drag(find.text('Chat s1'), const Offset(200, 0));
+    await _settle(tester);
+    expect(server.patched, [('s1', true), ('s1', false)]);
+    await restart(tester, server, offline: true);
+    expect(find.text(draft), findsOneWidget);
+    expect(_key('session-draft-s1'), findsOneWidget);
+  });
+
+  archiveTest('online lists reconcile archive changes made elsewhere', (tester) async {
+    final server = _Server()..rotated = true;
+    server.archived.add('s1');
+    final store = ChatDraftStore(await SharedPreferences.getInstance());
+    await store.save(_connectionId, 'mid', 'Archived from Desktop', []);
+    await store.save(_connectionId, 's2', 'Other active draft', []);
+    await pump(tester, server);
+    await _tap(tester, _key('session-filter-archived'));
+    expect(_key('session-draft-s1'), findsOneWidget);
+
+    await restart(tester, server, offline: true);
+    expect(_key('session-draft-s2'), findsOneWidget);
+    expect(_key('session-draft-mid'), findsNothing);
+    await _tap(tester, _key('session-filter-archived'));
+    expect(_key('session-draft-mid'), findsOneWidget);
+    expect(_key('session-draft-s2'), findsNothing);
+
+    server.archived.clear();
+    await restart(tester, server, offline: false);
+    expect(find.text('Chat s1'), findsOneWidget);
+    await restart(tester, server, offline: true);
+    expect(_key('session-draft-mid'), findsOneWidget);
+    expect(_key('session-draft-s2'), findsOneWidget);
+    await _tap(tester, _key('session-filter-archived'));
+    expect(_key('session-draft-mid'), findsNothing);
+    expect(server.patched, isEmpty);
+  });
+
+  archiveTest('opening the archived successor restores the alias draft', (tester) async {
+    final server = _Server()..rotated = true;
+    server.archived.add('s1');
+    final store = ChatDraftStore(await SharedPreferences.getInstance());
+    const draft = 'Written on the old segment';
+    await store.save(_connectionId, 'mid', draft, []);
+    await pump(tester, server, realChat: true);
+    expect(find.text(draft), findsNothing);
+    await _tap(tester, _key('session-filter-archived'));
+    expect(find.text('Chat s1'), findsOneWidget);
+    await _tap(tester, find.text('Chat s1'));
+    final composer = find.descendant(
+      of: find.byType(ConsoleComposer),
+      matching: find.byType(TextField),
+    );
+    expect(tester.widget<TextField>(composer).controller!.text, draft);
+    Navigator.of(tester.element(composer)).pop();
+    await _settle(tester);
+    expect(_key('session-draft-s1'), findsOneWidget);
+    expect(_key('session-draft-mid'), findsNothing);
+  });
+
   test('a rotated draft follows its conversation\'s archived/hidden state', () {
     Session tip({bool archived = false, bool? hidden}) => Session(
       id: 'tip-id', title: 'Rotated twice', model: 'model-a', source: 'mobile',
@@ -309,8 +512,11 @@ void main() {
     final kept = mergeRemoteSessionsWithDrafts([tip()], [draft]);
     expect(kept.map((row) => row.id), ['tip-id', 'mid-id']);
     expect(kept.last.hasLocalDraft, isTrue);
-    for (final suppressed in [tip(archived: true), tip(hidden: true)]) {
-      expect(mergeRemoteSessionsWithDrafts([suppressed], [draft]).map((row) => row.id), ['tip-id']);
-    }
+    final archived = mergeRemoteSessionsWithDrafts([tip(archived: true)], [draft]);
+    expect(archived.single.id, 'tip-id');
+    expect(archived.single.hasLocalDraft, isTrue);
+    final hidden = mergeRemoteSessionsWithDrafts([tip(hidden: true)], [draft]);
+    expect(hidden.single.id, 'tip-id');
+    expect(hidden.single.hasLocalDraft, isFalse);
   });
 }

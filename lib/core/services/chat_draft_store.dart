@@ -508,6 +508,44 @@ class ChatDraftStore {
     return entry.draft;
   }
 
+  static String _archiveScope(String connectionId) =>
+      'draft_archived_ids_v1.${_scope(connectionId)}.';
+
+  static String _archiveKey(String connectionId, String? profile) =>
+      '${_archiveScope(connectionId)}${_scope(Session.profileOwner(profile))}';
+
+  /// Last server-confirmed archive state, for draft rescue without a list.
+  /// Only ids are kept here; draft contents stay in the sealed file store.
+  Set<String> lastKnownArchivedIds(String connectionId, String? profile) =>
+      (_prefs.getStringList(_archiveKey(connectionId, profile)) ?? []).toSet();
+
+  Future<void> rememberArchiveStates(
+    String connectionId,
+    String? profile,
+    Iterable<Session> observed,
+  ) async {
+    final owner = Session.profileOwner(profile);
+    final key = _archiveKey(connectionId, owner);
+    final previous = lastKnownArchivedIds(connectionId, owner);
+    final next = {...previous};
+    for (final row in observed) {
+      if (Session.profileOwner(row.profile) != owner || row.isDraftOnly) {
+        continue;
+      }
+      if (row.archived) {
+        next.addAll(row.identityIds);
+      } else {
+        next.removeAll(row.identityIds);
+      }
+    }
+    // A scoped/paged list only confirms the rows it actually contains.
+    if (previous.length == next.length && previous.containsAll(next)) return;
+    final saved = next.isEmpty
+        ? await _prefs.remove(key)
+        : await _prefs.setStringList(key, next.toList());
+    if (!saved) throw StateError('Could not remember session archive state');
+  }
+
   /// Lista borradores vivos de una conexión para que Inicio/Conversaciones
   /// puedan reabrir chats aún no materializados en Hermes.
   Future<List<ChatDraftEntry>> listForConnection(String connectionId) =>
@@ -1143,6 +1181,8 @@ class ChatDraftStore {
       connectionId: connectionId,
       profile: owner,
       operation: () async {
+        final archiveKey = _archiveKey(connectionId, owner);
+        if (_prefs.containsKey(archiveKey)) await _prefs.remove(archiveKey);
         final securePrefix =
             'chat_draft_v3.${_scope(connectionId)}.${_scope(owner)}.';
         var removed = 0;
@@ -1210,6 +1250,12 @@ class ChatDraftStore {
       LocalConversationCleanupFence.cleanupConnection(
         connectionId: connectionId,
         operation: () async {
+          final archiveScope = _archiveScope(connectionId);
+          for (final key in _prefs.getKeys().where(
+            (key) => key.startsWith(archiveScope),
+          )) {
+            await _prefs.remove(key);
+          }
           final securePrefix = 'chat_draft_v3.${_scope(connectionId)}.';
           var removed = 0;
           final removedAttachments = <AttachmentDraft>[];
