@@ -62,7 +62,7 @@ class SystemColorPrefs extends ChangeNotifier {
 
   ThemeData apply(ThemeData theme) {
     final stored = palette;
-    if (!enabled || stored == null) return theme;
+    if (!enabled || stored == null || theme.hermes.isAmoled) return theme;
     final scheme = stored.brightness == theme.brightness
         ? stored
         : ColorScheme.fromSeed(seedColor: stored.primary, brightness: theme.brightness);

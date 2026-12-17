@@ -72,8 +72,10 @@ abstract final class FrostedBackdropPolicy {
   /// less motion nor for more contrast (Android has no «reduce
   /// transparency» Flutter can read; high contrast stands for it). Listen
   /// to [changes] to follow it. One rule for every frosted surface: these
-  /// and the header strips (Q9-CRISTAL, `HermesGlassStrip`).
+  /// and the header strips (Q9-CRISTAL, `HermesGlassStrip`). AMOLED always
+  /// uses opaque chrome, independently of the device's glass tier.
   static bool blursIn(BuildContext context) =>
+      !Theme.of(context).hermes.isAmoled &&
       effectCeiling.value != HermesGlassTier.chrome &&
       !MediaQuery.disableAnimationsOf(context) &&
       !MediaQuery.highContrastOf(context) &&
@@ -395,8 +397,10 @@ class FrostedBackdrop extends StatefulWidget {
   static const double glassVeilOpacity = HermesChrome.veilOpacity;
 
   /// The light veil of the glass for [colors].
-  static Color glassVeil(HermesThemeColors colors) =>
-      HermesChrome.of(colors).opaque.withValues(alpha: glassVeilOpacity);
+  static Color glassVeil(HermesThemeColors colors) {
+    final opaque = HermesChrome.of(colors).opaque;
+    return colors.isAmoled ? opaque : opaque.withValues(alpha: glassVeilOpacity);
+  }
 
   @override
   State<FrostedBackdrop> createState() => _FrostedBackdropState();
@@ -520,7 +524,9 @@ class _FrostedBackdropState extends State<FrostedBackdrop>
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).hermes;
-    final tint = widget.tint ?? FrostedBackdrop.glassVeil(colors);
+    final tint = colors.isAmoled
+        ? FrostedBackdrop.glassVeil(colors)
+        : widget.tint ?? FrostedBackdrop.glassVeil(colors);
     if (widget.liquid != null) {
       frostedZoneLost();
       _legacyFilter = null;

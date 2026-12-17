@@ -144,6 +144,15 @@ final class HermesBoxFill {
       _cache[colors] ??= _derive(colors);
 
   static HermesBoxFill _derive(HermesThemeColors colors) {
+    if (colors.isAmoled) {
+      return HermesBoxFill._(
+        dark: true,
+        page: colors.background,
+        glow: colors.background,
+        group: colors.surface,
+        card: colors.surfaceVariant,
+      );
+    }
     const white = Color(0xFFFFFFFF);
     final page = ThemeContrast.composite(
       colors.background,
@@ -189,8 +198,9 @@ final class HermesBoxFill {
   }
 
   /// A notice's body: a card with the accent's faint tint.
-  static Color banner(HermesThemeColors colors, Color card) =>
-      Color.alphaBlend(colors.accent.withValues(alpha: 0.06), card);
+  static Color banner(HermesThemeColors colors, Color card) => colors.isAmoled
+      ? card
+      : Color.alphaBlend(colors.accent.withValues(alpha: 0.06), card);
 
   /// Every surface text is read on, opaque: the page and its glow, the
   /// bodies of the boxes, a notice, the theme's own surfaces and the user's

@@ -8688,6 +8688,7 @@
   "lflBgMidnight": "Minuit",
   "lflBgBlack": "Noir",
   "lflBgGray": "Gris",
+  "lflBgAmoled": "AMOLED (noir pur)",
   "lflFont": "Police",
   "lflFontSystem": "Système",
   "lflFontSystemDesc": "La police d’Android : neutre et familière.",

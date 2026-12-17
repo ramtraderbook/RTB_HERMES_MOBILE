@@ -1,6 +1,6 @@
 // The legibility matrix as a test: every theme the app can wear (the 44
 // presets and the Look & Feel derivation on its five backgrounds and ten
-// accents), every pair the widgets paint, measured with the WCAG formulas
+// accents, plus fixed-accent AMOLED), every pair the widgets paint, measured with the WCAG formulas
 // (support/legibility_matrix.dart). Text reads at AA, icons and control
 // boundaries at 3:1, the contour of a box and the divider between rows at
 // their own floors, a disabled label at 3:1. One failing pair fails the
@@ -31,8 +31,15 @@ void main() {
 
   test('the matrix covers the catalogue and the Look & Feel derivation', () {
     expect(themes.where((t) => t.family == 'catalog'), hasLength(44));
-    // 2 light backgrounds x 10 accents + 3 dark backgrounds x 10 accents.
-    expect(themes.where((t) => t.family == 'look-feel'), hasLength(50));
+    // 2 light backgrounds x 10 accents + 3 dark backgrounds x 10 accents
+    // + the single fixed-accent AMOLED palette.
+    expect(themes.where((t) => t.family == 'look-feel'), hasLength(51));
+    final amoled = themes.singleWhere((t) => t.id == 'lf-amoled');
+    expect(amoled.dark, isTrue);
+    expect(
+      pairs.where((pair) => pair.theme.id == amoled.id).map((pair) => pair.kind),
+      containsAll(PairKind.values),
+    );
     expect(themes.where((t) => t.dark).length, greaterThan(40));
     expect(themes.where((t) => !t.dark).length, greaterThan(30));
   });

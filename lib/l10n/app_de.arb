@@ -8688,6 +8688,7 @@
   "lflBgMidnight": "Mitternacht",
   "lflBgBlack": "Schwarz",
   "lflBgGray": "Grau",
+  "lflBgAmoled": "AMOLED (reines Schwarz)",
   "lflFont": "Schriftart",
   "lflFontSystem": "System",
   "lflFontSystemDesc": "Die Android-Schrift: neutral und vertraut.",

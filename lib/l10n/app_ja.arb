@@ -8688,6 +8688,7 @@
   "lflBgMidnight": "ミッドナイト",
   "lflBgBlack": "ブラック",
   "lflBgGray": "グレー",
+  "lflBgAmoled": "AMOLED（純黒）",
   "lflFont": "フォント",
   "lflFontSystem": "システム",
   "lflFontSystemDesc": "Android の標準フォント。中立的でなじみのある書体です。",

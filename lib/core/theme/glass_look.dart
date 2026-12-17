@@ -309,7 +309,7 @@ class GlassMaterial {
   /// material itself is built ([HermesThemeColors.withReadableInk]).
   static Color pieceOverGroup(HermesThemeColors colors) {
     final bodies = HermesBoxFill.of(colors);
-    if (!bodies.dark) return bodies.group;
+    if (!bodies.dark || colors.isAmoled) return bodies.group;
     return ThemeContrast.composite(
       HermesPageTint.veil(bodies.page, pieceAlphaFull),
       bodies.group,

@@ -100,8 +100,8 @@ class MatrixPair {
       '${ratio.toStringAsFixed(2)} (>= ${kind.target})';
 }
 
-/// The 42 presets of the catalogue and the Look & Feel derivation: the ten
-/// accents on each of the five backgrounds.
+/// The catalogue and Look & Feel derivation: ten accents on each of the five
+/// customizable backgrounds, plus the single fixed-accent AMOLED palette.
 List<MatrixTheme> matrixThemes() {
   final out = <MatrixTheme>[];
   for (final preset in AppTheme.presets) {
@@ -134,6 +134,22 @@ List<MatrixTheme> matrixThemes() {
     }
   }
   for (final background in LookDarkBackground.values) {
+    if (background == LookDarkBackground.amoled) {
+      const settings = LookFeelSettings(
+        source: LookFeelSource.derived,
+        appearance: LookAppearance.dark,
+        darkBackground: LookDarkBackground.amoled,
+      );
+      out.add(
+        MatrixTheme(
+          id: 'lf-amoled',
+          family: 'look-feel',
+          dark: true,
+          theme: LookFeel.themeData(settings, Brightness.dark),
+        ),
+      );
+      continue;
+    }
     for (final accent in accents) {
       final settings = LookFeelSettings(
         source: LookFeelSource.derived,
@@ -323,6 +339,24 @@ List<MatrixPair> measureTheme(MatrixTheme t) {
       glass.selectedLine,
       selectedPiece,
     );
+  } else if (c.isAmoled) {
+    // These outlines replace the glass contours on flat AMOLED surfaces.
+    for (final (label, shape, body) in [
+      ('card', theme.cardTheme.shape, theme.cardTheme.color),
+      (
+        'sheet',
+        theme.bottomSheetTheme.shape,
+        theme.bottomSheetTheme.backgroundColor,
+      ),
+    ]) {
+      final side = (shape! as OutlinedBorder).side;
+      add(
+        PairKind.contour,
+        '$label outline on page',
+        _over(side.color, body!),
+        page,
+      );
+    }
   }
   add(
     PairKind.edge,

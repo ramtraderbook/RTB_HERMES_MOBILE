@@ -13601,6 +13601,7 @@
   "lflBgMidnight": "Meia-noite",
   "lflBgBlack": "Preto",
   "lflBgGray": "Cinza",
+  "lflBgAmoled": "AMOLED (preto puro)",
   "lflFont": "Fonte",
   "lflFontSystem": "Sistema",
   "lflFontSystemDesc": "A fonte do Android: neutra e familiar.",

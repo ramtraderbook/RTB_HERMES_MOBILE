@@ -30,7 +30,7 @@ enum LookAppearance { system, light, dark }
 
 enum LookLightBackground { white, paper }
 
-enum LookDarkBackground { midnight, black, gray }
+enum LookDarkBackground { midnight, black, gray, amoled }
 
 /// One of the nine fixed accents. [seed] is the hue the user sees in the
 /// circle; the colour actually painted is the seed nudged, only when needed,
@@ -256,17 +256,23 @@ abstract final class LookFeel {
     success: Color(0xFF7FB88A),
   );
 
-  static _Ground _groundFor(LookFeelSettings s, Brightness brightness) =>
+  // AMOLED is a complete black-and-indigo palette, not a ground on which
+  // the user-selected accent is derived. A null ground selects that palette.
+  static _Ground? _darkGround(LookDarkBackground background) =>
+      switch (background) {
+        LookDarkBackground.midnight => _midnight,
+        LookDarkBackground.black => _black,
+        LookDarkBackground.gray => _gray,
+        LookDarkBackground.amoled => null,
+      };
+
+  static _Ground? _groundFor(LookFeelSettings s, Brightness brightness) =>
       brightness == Brightness.light
       ? switch (s.lightBackground) {
           LookLightBackground.white => _white,
           LookLightBackground.paper => _paper,
         }
-      : switch (s.darkBackground) {
-          LookDarkBackground.midnight => _midnight,
-          LookDarkBackground.black => _black,
-          LookDarkBackground.gray => _gray,
-        };
+      : _darkGround(s.darkBackground);
 
   /// Page, surface and raised surface of the background of [s] in
   /// [brightness], and the bodies lifted from the page (a group, a card,
@@ -275,7 +281,7 @@ abstract final class LookFeel {
   /// ([HermesBoxFill]), so they are known before any ink is.
   static List<Color> surfacesOf(LookFeelSettings s, Brightness brightness) {
     final ground = _groundFor(s, brightness);
-    final seed = HermesThemeColors(
+    final seed = ground == null ? AppTheme.amoledColors : HermesThemeColors(
       background: ground.background,
       surface: ground.surface,
       surfaceVariant: ground.surfaceVariant,
@@ -292,9 +298,9 @@ abstract final class LookFeel {
     );
     final boxes = HermesBoxFill.of(seed);
     return [
-      ground.background,
-      ground.surface,
-      ground.surfaceVariant,
+      seed.background,
+      seed.surface,
+      seed.surfaceVariant,
       boxes.group,
       boxes.card,
       GlassMaterial.pieceOverGroup(seed),
@@ -312,12 +318,11 @@ abstract final class LookFeel {
 
   /// The swatch of the dark [background]: page, surface.
   static (Color, Color) darkSwatch(LookDarkBackground background) {
-    final ground = switch (background) {
-      LookDarkBackground.midnight => _midnight,
-      LookDarkBackground.black => _black,
-      LookDarkBackground.gray => _gray,
-    };
-    return (ground.background, ground.surface);
+    final ground = _darkGround(background);
+    final amoled = AppTheme.amoledColors;
+    return ground == null
+        ? (amoled.background, amoled.surface)
+        : (ground.background, ground.surface);
   }
 
   static Color _reach(Color ink, List<Color> surfaces, double minimum) =>
@@ -349,6 +354,7 @@ abstract final class LookFeel {
   ///  * the label on the accent fill [onAccentContrast].
   static HermesThemeColors colors(LookFeelSettings s, Brightness brightness) {
     final ground = _groundFor(s, brightness);
+    if (ground == null) return AppTheme.amoledColors;
     final surfaces = surfacesOf(s, brightness);
     final dark = ground.brightness == Brightness.dark;
     final accent = accentFor(s.accentSeed, surfaces);
@@ -392,19 +398,22 @@ abstract final class LookFeel {
 
   /// The theme preset of [s] in [brightness], run through the same readable
   /// ink pass as the catalogue's presets.
-  static HermesThemePreset preset(LookFeelSettings s, Brightness brightness) =>
-      AppTheme.readablePreset(
-        HermesThemePreset(
-          id: brightness == Brightness.dark ? 'look-dark' : 'look-light',
-          name: 'Look & Feel',
-          tagline: 'look & feel',
-          brightness: brightness,
-          colors: colors(s, brightness),
-          fontFamily: 'Inter',
-          radius: 16.0,
-          titleWeight: FontWeight.w600,
-        ),
-      );
+  static HermesThemePreset preset(LookFeelSettings s, Brightness brightness) {
+    final palette = colors(s, brightness);
+    return AppTheme.readablePreset(
+      HermesThemePreset(
+        id: brightness == Brightness.dark ? 'look-dark' : 'look-light',
+        name: 'Look & Feel',
+        tagline: 'look & feel',
+        brightness: brightness,
+        colors: palette,
+        secondary: palette.isAmoled ? palette.accent : null,
+        fontFamily: 'Inter',
+        radius: 16.0,
+        titleWeight: FontWeight.w600,
+      ),
+    );
+  }
 
   /// The [ThemeData] of [s] in [brightness].
   static ThemeData themeData(

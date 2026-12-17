@@ -62,11 +62,15 @@ String lookFeelBackgroundName(
         LookLightBackground.white => strings.lflBgWhite,
         LookLightBackground.paper => strings.lflBgPaper,
       }
-    : switch (settings.darkBackground) {
-        LookDarkBackground.midnight => strings.lflBgMidnight,
-        LookDarkBackground.black => strings.lflBgBlack,
-        LookDarkBackground.gray => strings.lflBgGray,
-      };
+    : _darkBackgroundName(strings, settings.darkBackground);
+
+String _darkBackgroundName(Strings strings, LookDarkBackground background) =>
+    switch (background) {
+      LookDarkBackground.midnight => strings.lflBgMidnight,
+      LookDarkBackground.black => strings.lflBgBlack,
+      LookDarkBackground.gray => strings.lflBgGray,
+      LookDarkBackground.amoled => strings.lflBgAmoled,
+    };
 
 class _LookFeelScreenState extends State<LookFeelScreen> {
   final ValueNotifier<String> _fallbackFont = ValueNotifier(AppFonts.defaultId);
@@ -157,6 +161,10 @@ class _LookFeelScreenState extends State<LookFeelScreen> {
     final brightness = settings.resolveBrightness(
       MediaQuery.platformBrightnessOf(context),
     );
+    final amoled = brightness == Brightness.dark &&
+        settings.darkBackground == LookDarkBackground.amoled;
+    final amoledSwatch = LookFeel.darkSwatch(LookDarkBackground.amoled);
+    final amoledAccent = AppTheme.amoledColors.accent;
     return Scaffold(
       appBar: HermesAppBar(title: Text(strings.lflTitle)),
       body: ListView(
@@ -199,17 +207,19 @@ class _LookFeelScreenState extends State<LookFeelScreen> {
               if (prefs != null) _apply(() => prefs.setAppearance(value));
             },
           ),
-          HermesSectionHeader(strings.lflAccent),
-          _AccentGrid(
-            settings: settings,
-            brightness: brightness,
-            onPick: (id) {
-              if (prefs != null) _apply(() => prefs.setAccent(id));
-            },
-            onCustom: () {
-              if (prefs != null) unawaited(_pickCustomAccent(prefs));
-            },
-          ),
+          if (!amoled) ...[
+            HermesSectionHeader(strings.lflAccent),
+            _AccentGrid(
+              settings: settings,
+              brightness: brightness,
+              onPick: (id) {
+                if (prefs != null) _apply(() => prefs.setAccent(id));
+              },
+              onCustom: () {
+                if (prefs != null) unawaited(_pickCustomAccent(prefs));
+              },
+            ),
+          ],
           if (brightness == Brightness.light) ...[
             HermesSectionHeader(strings.lflLightBackground),
             _GroundRow(
@@ -241,28 +251,45 @@ class _LookFeelScreenState extends State<LookFeelScreen> {
             HermesSectionHeader(strings.lflDarkBackground),
             _GroundRow(
               accent: LookFeel.accentShown(
-                settings,
+                amoled
+                    ? settings.copyWith(darkBackground: LookDarkBackground.gray)
+                    : settings,
                 settings.accentId,
                 Brightness.dark,
               ),
               cards: [
                 for (final bg in LookDarkBackground.values)
-                  _GroundChoice(
-                    key: ValueKey('lfl-dark-${bg.name}'),
-                    label: switch (bg) {
-                      LookDarkBackground.midnight => strings.lflBgMidnight,
-                      LookDarkBackground.black => strings.lflBgBlack,
-                      LookDarkBackground.gray => strings.lflBgGray,
-                    },
-                    page: LookFeel.darkSwatch(bg).$1,
-                    surface: LookFeel.darkSwatch(bg).$2,
-                    selected: settings.darkBackground == bg,
-                    onTap: () {
-                      if (prefs != null) {
-                        _apply(() => prefs.setDarkBackground(bg));
-                      }
-                    },
-                  ),
+                  if (bg != LookDarkBackground.amoled)
+                    _GroundChoice(
+                      key: ValueKey('lfl-dark-${bg.name}'),
+                      label: _darkBackgroundName(strings, bg),
+                      page: LookFeel.darkSwatch(bg).$1,
+                      surface: LookFeel.darkSwatch(bg).$2,
+                      selected: settings.darkBackground == bg,
+                      onTap: () {
+                        if (prefs != null) {
+                          _apply(() => prefs.setDarkBackground(bg));
+                        }
+                      },
+                    ),
+              ],
+            ),
+            const SizedBox(height: HermesSpace.x2),
+            _GroundRow(
+              accent: amoledAccent,
+              cards: [
+                _GroundChoice(
+                  key: const ValueKey('lfl-dark-amoled'),
+                  label: strings.lflBgAmoled,
+                  page: amoledSwatch.$1,
+                  surface: amoledSwatch.$2,
+                  selected: amoled,
+                  onTap: () {
+                    if (prefs != null) {
+                      _apply(() => prefs.setDarkBackground(LookDarkBackground.amoled));
+                    }
+                  },
+                ),
               ],
             ),
           ],
@@ -686,6 +713,9 @@ class _GroundCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(
                                 HermesRadius.chip,
                               ),
+                              border: choice.page == choice.surface
+                                  ? Border.all(color: accent)
+                                  : null,
                             ),
                           ),
                         ),

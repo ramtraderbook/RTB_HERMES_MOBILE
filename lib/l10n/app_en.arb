@@ -11924,6 +11924,7 @@
   "lflBgMidnight": "Midnight",
   "lflBgBlack": "Black",
   "lflBgGray": "Gray",
+  "lflBgAmoled": "AMOLED (pure black)",
   "lflFont": "Font",
   "lflFontSystem": "System",
   "lflFontSystemDesc": "The Android font: neutral and familiar.",

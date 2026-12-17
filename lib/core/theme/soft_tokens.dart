@@ -190,7 +190,7 @@ final class SoftPalette {
     // Theme surface when it is a calm step from the background; else a
     // neutral lift (dark) or a slightly greyer sheet (light).
     final themeStep = (lightness(c.surface) - bgL).abs();
-    var surface = themeStep >= 0.02 && themeStep <= 0.12
+    var surface = c.isAmoled || (themeStep >= 0.02 && themeStep <= 0.12)
         ? c.surface
         : dark
         ? HermesPageTint.lift(c.background, 0.055, page: c.background)
@@ -236,8 +236,12 @@ final class SoftPalette {
     return SoftPalette._(
       brightness: brightness,
       surface: surface,
-      hairline: ThemeContrast.blend(surface, text, dark ? 0.09 : 0.08),
-      inset: ThemeContrast.blend(surface, text, dark ? 0.045 : 0.035),
+      hairline: c.isAmoled
+          ? c.controlBorder
+          : ThemeContrast.blend(surface, text, dark ? 0.09 : 0.08),
+      inset: c.isAmoled
+          ? surface
+          : ThemeContrast.blend(surface, text, dark ? 0.045 : 0.035),
       track: ThemeContrast.blend(surface, text, dark ? 0.10 : 0.08),
       text: text,
       textMuted: muted,

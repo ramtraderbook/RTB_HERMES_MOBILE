@@ -8688,6 +8688,7 @@
   "lflBgMidnight": "Mezzanotte",
   "lflBgBlack": "Nero",
   "lflBgGray": "Grigio",
+  "lflBgAmoled": "AMOLED (nero puro)",
   "lflFont": "Carattere",
   "lflFontSystem": "Sistema",
   "lflFontSystemDesc": "Il carattere di Android: neutro e familiare.",

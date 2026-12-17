@@ -8688,6 +8688,7 @@
   "lflBgMidnight": "미드나잇",
   "lflBgBlack": "블랙",
   "lflBgGray": "그레이",
+  "lflBgAmoled": "AMOLED(완전한 검정)",
   "lflFont": "글꼴",
   "lflFontSystem": "시스템",
   "lflFontSystemDesc": "Android 기본 글꼴로, 중립적이고 익숙합니다.",

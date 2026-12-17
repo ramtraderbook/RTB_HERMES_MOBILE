@@ -14918,6 +14918,7 @@
   "lflBgMidnight": "Medianoche",
   "lflBgBlack": "Negro",
   "lflBgGray": "Gris",
+  "lflBgAmoled": "AMOLED (negro puro)",
   "lflFont": "Fuente",
   "lflFontSystem": "Sistema",
   "lflFontSystemDesc": "La fuente de Android: neutra y familiar.",

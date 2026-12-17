@@ -8688,6 +8688,7 @@
   "lflBgMidnight": "午夜",
   "lflBgBlack": "黑色",
   "lflBgGray": "灰色",
+  "lflBgAmoled": "AMOLED（纯黑）",
   "lflFont": "字体",
   "lflFontSystem": "系统",
   "lflFontSystemDesc": "Android 系统字体，中性而熟悉。",

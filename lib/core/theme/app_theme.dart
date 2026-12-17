@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
-import '../design/tokens.dart' show HermesChrome, HermesType;
+import '../design/tokens.dart' show HermesChrome, HermesRadius, HermesType;
 import 'box_fill.dart';
 import 'component_profile.dart';
 import 'glass_look.dart' show GlassMaterial;
@@ -48,6 +48,7 @@ class HermesThemeColors extends ThemeExtension<HermesThemeColors> {
     this.secondary = const Color(0xFFE8821C),
     this.uppercaseTitles = false,
     this.outlined = false,
+    this.isAmoled = false,
     Color? accentText,
     Color? textTertiary,
     Color? toneInkPrimary,
@@ -95,6 +96,9 @@ class HermesThemeColors extends ThemeExtension<HermesThemeColors> {
   /// no clouds. Set by `applyHermesStyle`; a terminal preset that merely
   /// carries [uppercaseTitles] is not outlined and wears the glass.
   final bool outlined;
+
+  /// Pure-black surfaces, separated by outlines rather than lighter fills.
+  final bool isAmoled;
 
   /// Valor declarado por el preset para [accentText]; `null` cuando el preset
   /// no necesita anular el fallback (paletas oscuras, donde `accent` ya
@@ -379,6 +383,7 @@ class HermesThemeColors extends ThemeExtension<HermesThemeColors> {
       secondary: secondary ?? this.secondary,
       uppercaseTitles: uppercaseTitles ?? this.uppercaseTitles,
       outlined: outlined ?? this.outlined,
+      isAmoled: isAmoled,
       accentText: accentText ?? _accentText,
       textTertiary: textTertiary ?? (keepTertiary ? _textTertiary : null),
       // An ink set by hand is its own tone ink; one left alone keeps its.
@@ -413,6 +418,7 @@ class HermesThemeColors extends ThemeExtension<HermesThemeColors> {
       secondary: Color.lerp(secondary, other.secondary, t)!,
       uppercaseTitles: t < 0.5 ? uppercaseTitles : other.uppercaseTitles,
       outlined: t < 0.5 ? outlined : other.outlined,
+      isAmoled: t < 0.5 ? isAmoled : other.isAmoled,
       accentText: Color.lerp(accentText, other.accentText, t)!,
       textTertiary: Color.lerp(textTertiary, other.textTertiary, t)!,
       toneInkPrimary: Color.lerp(toneInkPrimary, other.toneInkPrimary, t)!,
@@ -636,21 +642,47 @@ class AppTheme {
   // the same bands (owner priority over byte parity); the per-family
   // deviation from Desktop is documented in the design README. Every text
   // token reaches AA as declared, so [_withReadableInk] is a no-op on these.
+  static const _rtbIndigoAccent = Color(0xFFA5B4DE);
+  static const _rtbIndigoHover = Color(0xFFBDC9E9);
+  static const _rtbIndigoOnAccent = Color(0xFF151B22);
+  static const _rtbIndigoError = Color(0xFFE2848B);
+  static const _rtbIndigoWarning = Color(0xFFDBB973);
+  static const _rtbIndigoSuccess = Color(0xFF76C9A6);
   static const _rtbIndigoPalette = HermesThemeColors(
     background: Color(0xFF191F2C),
     surface: Color(0xFF212635),
     surfaceVariant: Color(0xFF2A3140),
-    accent: Color(0xFFA5B4DE),
-    accentHover: Color(0xFFBDC9E9),
-    onAccent: Color(0xFF151B22),
-    accentText: Color(0xFFA5B4DE),
+    accent: _rtbIndigoAccent,
+    accentHover: _rtbIndigoHover,
+    onAccent: _rtbIndigoOnAccent,
+    accentText: _rtbIndigoAccent,
     textPrimary: Color(0xFFE4E9F0),
     textSecondary: Color(0xFFABB5C8),
     textDisabled: Color(0xFF788398),
     divider: Color(0xFF343C4A),
-    error: Color(0xFFE2848B),
-    warning: Color(0xFFDBB973),
-    success: Color(0xFF76C9A6),
+    error: _rtbIndigoError,
+    warning: _rtbIndigoWarning,
+    success: _rtbIndigoSuccess,
+  );
+  /// Look & Feel's AMOLED background keeps the RTB Indigo accent family.
+  /// Unlike the legacy OLED theme it also makes the raised surfaces black.
+  static const amoledColors = HermesThemeColors(
+    background: _backgroundOled,
+    surface: _backgroundOled,
+    surfaceVariant: _backgroundOled,
+    accent: _rtbIndigoAccent,
+    accentHover: _rtbIndigoHover,
+    accentText: _rtbIndigoAccent,
+    onAccent: _rtbIndigoOnAccent,
+    textPrimary: Color(0xFFF2F2F5),
+    textSecondary: Color(0xFFB5B5BD),
+    textDisabled: Color(0xFF7B7B83),
+    divider: Color(0xFF39393F),
+    error: _rtbIndigoError,
+    warning: _rtbIndigoWarning,
+    success: _rtbIndigoSuccess,
+    outlined: true,
+    isAmoled: true,
   );
   static const _rtbIndigoLightPalette = HermesThemeColors(
     background: Color(0xFFF8F8FB),
@@ -1389,7 +1421,7 @@ class AppTheme {
       colors: _rtbIndigoPalette,
       fontFamily: 'Inter',
       radius: 16.0,
-      secondary: Color(0xFFA5B4DE),
+      secondary: _rtbIndigoAccent,
       titleWeight: FontWeight.w600,
       titleSpacing: 0.0,
       family: 'rtb_indigo',
@@ -2390,8 +2422,8 @@ class AppTheme {
       onPrimary: c.onAccent,
       surface: c.surface,
       onSurface: c.textPrimary,
-      outline: c.divider,
-      surfaceTint: c.accent,
+      outline: c.isAmoled ? c.controlBorder : c.divider,
+      surfaceTint: c.isAmoled ? Colors.transparent : c.accent,
     );
 
     final base = ThemeData(
@@ -2410,6 +2442,12 @@ class AppTheme {
     );
 
     final chrome = HermesChrome.of(c);
+    final surfaceSide = c.isAmoled
+        ? BorderSide(color: chrome.line)
+        : BorderSide.none;
+    final fieldSide = BorderSide(
+      color: c.isAmoled ? c.controlBorder : c.divider.withValues(alpha: 0.55),
+    );
     return base.copyWith(
       appBarTheme: AppBarTheme(
         backgroundColor: c.background,
@@ -2432,21 +2470,28 @@ class AppTheme {
         },
       ),
       cardTheme: CardThemeData(
-        color: colors.surfaceVariant.withValues(alpha: 0.22),
+        color: c.isAmoled ? c.surface : c.surfaceVariant.withValues(alpha: 0.22),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
         margin: const EdgeInsets.symmetric(vertical: 3),
-        // Tarjetas planas estilo Claude: panel suave sin borde ni elevación.
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(radius),
+          side: surfaceSide,
         ),
       ),
       bottomSheetTheme: BottomSheetThemeData(
         backgroundColor: chrome.opaque,
         surfaceTintColor: Colors.transparent,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
+        shape: c.isAmoled
+            ? RoundedRectangleBorder(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(HermesRadius.sheet),
+                ),
+                side: surfaceSide,
+              )
+            : const RoundedRectangleBorder(
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
         showDragHandle: false,
       ),
       // Dialogs and menus are floating surfaces: the chrome's opaque
@@ -2500,6 +2545,7 @@ class AppTheme {
           backgroundColor: colors.surfaceVariant,
           foregroundColor: colors.textPrimary,
           shape: actionButtonShape(radius),
+          side: c.isAmoled ? fieldSide : null,
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -2510,15 +2556,17 @@ class AppTheme {
         fillColor: colors.surfaceVariant,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: colors.divider.withValues(alpha: 0.55)),
+          borderSide: fieldSide,
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: colors.divider.withValues(alpha: 0.55)),
+          borderSide: fieldSide,
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(radius),
-          borderSide: BorderSide(color: colors.accent.withValues(alpha: 0.55)),
+          borderSide: BorderSide(
+            color: c.isAmoled ? c.accent : c.accent.withValues(alpha: 0.55),
+          ),
         ),
         labelStyle: TextStyle(color: colors.textSecondary),
         hintStyle: TextStyle(color: colors.textSecondary),
@@ -2533,7 +2581,7 @@ class AppTheme {
         // sobre `sec` (antes se quedaba claro sobre amarillo = ilegible).
         secondaryLabelStyle: TextStyle(color: onSec),
         checkmarkColor: onSec,
-        side: BorderSide(color: colors.divider.withValues(alpha: 0.55)),
+        side: fieldSide,
       ),
       listTileTheme: ListTileThemeData(
         iconColor: colors.textSecondary,
@@ -2573,7 +2621,10 @@ class AppTheme {
           backgroundColor: WidgetStatePropertyAll(chrome.opaque),
           elevation: const WidgetStatePropertyAll(6.0),
           shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(HermesRadius.row),
+              side: surfaceSide,
+            ),
           ),
         ),
       ),
@@ -2590,7 +2641,9 @@ class AppTheme {
             return colors.surfaceVariant.withValues(alpha: 0.42);
           }),
           side: WidgetStateProperty.all(
-            BorderSide(color: colors.divider.withValues(alpha: 0.38)),
+            c.isAmoled
+                ? fieldSide
+                : BorderSide(color: colors.divider.withValues(alpha: 0.38)),
           ),
         ),
       ),
@@ -2609,7 +2662,9 @@ class AppTheme {
         insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 18),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: colors.divider.withValues(alpha: 0.78)),
+          side: c.isAmoled
+              ? surfaceSide
+              : BorderSide(color: colors.divider.withValues(alpha: 0.78)),
         ),
         closeIconColor: colors.textSecondary,
       ),

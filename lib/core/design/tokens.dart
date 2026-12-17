@@ -189,7 +189,8 @@ extension HermesStatusToneColor on HermesStatusTone {
 abstract final class HermesSurfaces {
   /// The body of a group: the solid one derived from the page
   /// ([HermesBoxFill]); only the Outline style stays a faint tint.
-  static Color group(HermesThemeColors colors) => colors.outlined
+  static Color group(HermesThemeColors colors) =>
+      colors.outlined && !colors.isAmoled
       ? colors.surfaceVariant.withValues(alpha: .35)
       : HermesBoxFill.of(colors).group;
 
@@ -299,6 +300,20 @@ final class HermesChrome {
       of(Theme.of(context).hermes);
 
   static HermesChrome _derive(HermesThemeColors colors) {
+    if (colors.isAmoled) {
+      final surface = colors.surface;
+      return HermesChrome._(
+        dark: true,
+        fill: surface,
+        opaque: surface,
+        raised: surface,
+        line: colors.controlBorder,
+        ink: colors.textPrimary,
+        mutedInk: colors.textSecondary,
+        toneMutedInk: colors.toneInkSecondary,
+        shadow: const [],
+      );
+    }
     const white = Color(0xFFFFFFFF);
     const black = Color(0xFF000000);
     final page = colors.background;
@@ -526,6 +541,15 @@ final class HermesGel {
       of(Theme.of(context).hermes);
 
   static HermesGel _derive(HermesThemeColors colors) {
+    if (colors.isAmoled) {
+      return HermesGel._(
+        dark: true,
+        glassFill: colors.surface,
+        hairline: colors.controlBorder,
+        rimTop: Colors.transparent,
+        rimBottom: Colors.transparent,
+      );
+    }
     const white = Color(0xFFFFFFFF);
     const black = Color(0xFF000000);
     final dark = HermesChrome.of(colors).dark;
