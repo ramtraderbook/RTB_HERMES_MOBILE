@@ -59,6 +59,7 @@ class GitHubScreen extends StatefulWidget {
     required this.repoPath,
     this.onOpenTerminal,
     this.sessionReadOnly = false,
+    this.confirmCleanCheckout = false,
   });
 
   final HermesGitReviewGateway gateway;
@@ -74,6 +75,9 @@ class GitHubScreen extends StatefulWidget {
   /// The chat's approval policy says read-only for this session: no write
   /// is offered even when the connection itself may write.
   final bool sessionReadOnly;
+
+  /// Chat surfaces also confirm changes to an otherwise clean checkout.
+  final bool confirmCleanCheckout;
 
   /// From this width (outside the pane) the ship page sits beside the
   /// list.
@@ -451,13 +455,17 @@ class _GitHubScreenState extends State<GitHubScreen> {
     final target = branch.isRemote && branch.name.contains('/')
         ? branch.name.substring(branch.name.indexOf('/') + 1)
         : branch.name;
-    if (changed > 0) {
+    if (changed > 0 || widget.confirmCleanCheckout) {
       final ok = await _confirmDestructive(
         title: strings.ghtBranchSwitchConfirmTitle(target),
-        message: strings.ghtBranchSwitchConfirmBody(changed),
+        message: changed > 0
+            ? strings.ghtBranchSwitchConfirmBody(changed)
+            : strings.up150SwitchBranchBody(widget.repoPath),
         confirmLabel: strings.ghtSwitchAction,
       );
-      if (!ok || !await _unlock(strings.ghtLockReasonSwitch)) return;
+      if (!ok || !mounted || !_writes) return;
+      if (changed > 0 && !await _unlock(strings.ghtLockReasonSwitch)) return;
+      if (!mounted || !_writes) return;
     }
     try {
       await controller.switchBranch(target);

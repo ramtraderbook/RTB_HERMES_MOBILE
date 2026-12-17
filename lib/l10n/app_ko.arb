@@ -4170,6 +4170,8 @@
   "se1215ProjectFilter": "프로젝트별 필터",
   "se1215ProjectAll": "모든 프로젝트",
   "se1215MenuMove": "프로젝트로 이동",
+  "up150MoveChatBody": "이 채팅의 폴더를 {folder}(으)로 변경할까요?",
+  "up150SwitchBranchBody": "{folder}의 활성 브랜치를 변경합니다. Git은 충돌이 없는 경우에만 브랜치를 전환합니다.",
   "se1215MenuExport": "내보내기(JSON)",
   "se1215MoveNoProjects": "폴더가 있는 다른 프로젝트가 없습니다",
   "se1215MoveFailed": "이동하지 못했습니다",

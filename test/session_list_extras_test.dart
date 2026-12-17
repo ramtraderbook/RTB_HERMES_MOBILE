@@ -417,6 +417,15 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    Future<void> confirmBetaMove(WidgetTester tester) async {
+      await tester.tap(find.text('Beta'));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byKey(const ValueKey('hermes-confirm-dialog-confirm')),
+      );
+      await tester.pumpAndSettle();
+    }
+
     testWidgets('asks nothing until the entry is tapped', (tester) async {
       await pump(tester, twoRows());
       await _pumpUntil(tester, find.text('Plan de viaje'));
@@ -447,8 +456,7 @@ void main() {
       await _pumpUntil(tester, find.text('Plan de viaje'));
       await openMoveSheet(tester);
 
-      await tester.tap(find.text('Beta'));
-      await tester.pumpAndSettle();
+      await confirmBetaMove(tester);
 
       expect(gateway.moves, [
         (key: 'stored-aaaa-1111', cwd: '/srv/work/beta', profile: 'default'),
@@ -465,8 +473,7 @@ void main() {
       await pump(tester, twoRows());
       await _pumpUntil(tester, find.text('Plan de viaje'));
       await openMoveSheet(tester);
-      await tester.tap(find.text('Beta'));
-      await tester.pumpAndSettle();
+      await confirmBetaMove(tester);
       await tester.pump(const Duration(seconds: 6));
 
       // Beta is now the session's own project: it is no longer a destination.
@@ -481,8 +488,7 @@ void main() {
       await _pumpUntil(tester, find.text('Plan de viaje'));
       await openMoveSheet(tester);
       expect(SharedGatewayPool.instance.leaseCount, before + 1);
-      await tester.tap(find.text('Beta'));
-      await tester.pumpAndSettle();
+      await confirmBetaMove(tester);
       expect(SharedGatewayPool.instance.leaseCount, before);
       await tester.pump(const Duration(seconds: 6));
     });
@@ -500,8 +506,7 @@ void main() {
           code: code,
         );
 
-        await tester.tap(find.text('Beta'));
-        await tester.pumpAndSettle();
+        await confirmBetaMove(tester);
 
         expect(find.text(strings(tester).se1215MoveFailed), findsOneWidget);
         await tester.pump(const Duration(seconds: 6));
@@ -524,8 +529,7 @@ void main() {
         DesktopControlFailureKind.unavailable,
       );
 
-      await tester.tap(find.text('Beta'));
-      await tester.pumpAndSettle();
+      await confirmBetaMove(tester);
       await tester.pump(const Duration(seconds: 30));
 
       expect(gateway.moves, hasLength(1));
@@ -561,8 +565,7 @@ void main() {
         DesktopControlFailureKind.unsupported,
         code: -32601,
       );
-      await tester.tap(find.text('Beta'));
-      await tester.pumpAndSettle();
+      await confirmBetaMove(tester);
       await tester.pump(const Duration(seconds: 6));
 
       await openRowMenu(tester, 'Plan de viaje');
@@ -575,8 +578,7 @@ void main() {
       await _pumpUntil(tester, find.text('Plan de viaje'));
       await openMoveSheet(tester);
       gateway.moveGate = Completer<void>();
-      await tester.tap(find.text('Beta'));
-      await tester.pump();
+      await confirmBetaMove(tester);
       expect(gateway.moves, hasLength(1));
 
       await tester.pumpWidget(const SizedBox());

@@ -18,7 +18,10 @@ import '../../services/desktop_control_gateway.dart';
 import '../../theme/app_theme.dart';
 import '../../utils/short_server_path.dart';
 import '../hermes_premium_ui.dart'
-    show DisposeControllersOnUnmount, showHermesFloatingSurface;
+    show
+        DisposeControllersOnUnmount,
+        showHermesConfirmDialog,
+        showHermesFloatingSurface;
 import 'project_appearance.dart';
 
 /// What the project menu asked the screen to do. The screen owns navigation
@@ -727,17 +730,31 @@ class _WorktreeSheetState extends State<_WorktreeSheet> {
 
   Future<void> _openBranch(ProjectGitBranch branch) async {
     if (_pending || _repoPath.isEmpty) return;
+    final repo = _repoPath;
     setState(() => _pending = true);
     try {
       final String path;
       if (branch.worktreePath.isNotEmpty) {
         path = branch.worktreePath;
       } else if (branch.isDefault) {
-        await widget.gateway.switchBranch(_repoPath, branch.name);
-        path = _repoPath;
+        final strings = Strings.of(context);
+        final confirmed = await showHermesConfirmDialog(
+          context: context,
+          title: strings.ghtBranchSwitchConfirmTitle(branch.name),
+          message: strings.up150SwitchBranchBody(repo),
+          confirmLabel: strings.ghtBranchPick,
+          cancelLabel: strings.commonCancel,
+        );
+        if (!mounted) return;
+        if (!confirmed || repo != _repoPath) {
+          setState(() => _pending = false);
+          return;
+        }
+        await widget.gateway.switchBranch(repo, branch.name);
+        path = repo;
       } else {
         final result = await widget.gateway.addWorktree(
-          _repoPath,
+          repo,
           existingBranch: branch.name,
         );
         path = result.path;

@@ -2963,6 +2963,14 @@ class _SessionListScreenState extends State<SessionListScreen>
       }
       final target = await _pickProject(targets, title: s.se1215MenuMove);
       if (target == null || !mounted) return;
+      final confirmed = await showHermesConfirmDialog(
+        context: context,
+        title: s.se1215MenuMove,
+        message: s.up150MoveChatBody(target.cwd),
+        confirmLabel: s.se1215MenuMove,
+        cancelLabel: s.commonCancel,
+      );
+      if (!confirmed || !mounted) return;
       final result = await lease.client.moveSessionWorkspace(
         sessionKey: session.id,
         cwd: target.cwd,

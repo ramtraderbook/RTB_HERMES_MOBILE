@@ -220,11 +220,13 @@ class ProjectChatRow extends StatelessWidget {
   /// Extra context under the title (the project, in search results).
   final String? context;
   final VoidCallback onTap;
+  final bool showProfile;
 
   const ProjectChatRow({
     required this.session,
     required this.onTap,
     this.context,
+    this.showProfile = false,
     super.key,
   });
 
@@ -238,13 +240,16 @@ class ProjectChatRow extends StatelessWidget {
               ? session.preview
               : strings.projectsCenterConversationFallback);
     final second = <String>[
+      if (showProfile && session.profile.isNotEmpty) session.profile,
       ?this.context,
       if (session.title.isNotEmpty && session.preview.isNotEmpty)
         session.preview,
     ].join(' · ');
     final when = projectAgo(strings, session.lastActive);
     return InkWell(
-      key: ValueKey('pb1215-chat-${session.id}'),
+      key: showProfile
+          ? ValueKey((session.profile, session.id))
+          : ValueKey('pb1215-chat-${session.id}'),
       onTap: onTap,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 60),

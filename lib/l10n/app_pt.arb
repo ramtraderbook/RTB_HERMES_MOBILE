@@ -7510,6 +7510,8 @@
   "se1215ProjectFilter": "Filtrar por projeto",
   "se1215ProjectAll": "Todos os projetos",
   "se1215MenuMove": "Mover para projeto",
+  "up150MoveChatBody": "Mudar a pasta desta conversa para {folder}?",
+  "up150SwitchBranchBody": "Isso muda a branch ativa em {folder}. O Git só troca de branch se não houver conflitos.",
   "se1215MenuExport": "Exportar (JSON)",
   "se1215MoveNoProjects": "Não há outros projetos com pasta",
   "se1215MoveFailed": "Não foi possível mover",

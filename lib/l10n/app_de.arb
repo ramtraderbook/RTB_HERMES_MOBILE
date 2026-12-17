@@ -4170,6 +4170,8 @@
   "se1215ProjectFilter": "Nach Projekt filtern",
   "se1215ProjectAll": "Alle Projekte",
   "se1215MenuMove": "In Projekt verschieben",
+  "up150MoveChatBody": "Den Ordner dieses Chats zu {folder} ändern?",
+  "up150SwitchBranchBody": "Der aktive Branch in {folder} wird gewechselt. Git wechselt nur, wenn keine Konflikte vorliegen.",
   "se1215MenuExport": "Exportieren (JSON)",
   "se1215MoveNoProjects": "Keine weiteren Projekte mit Ordner",
   "se1215MoveFailed": "Verschieben fehlgeschlagen",

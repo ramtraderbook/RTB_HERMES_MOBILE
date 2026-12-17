@@ -6465,6 +6465,8 @@
   "se1215ProjectFilter": "Filter by project",
   "se1215ProjectAll": "All projects",
   "se1215MenuMove": "Move to project",
+  "up150MoveChatBody": "Change this chat’s folder to {folder}?",
+  "up150SwitchBranchBody": "This changes the active branch in {folder}. Git only switches if there are no conflicts.",
   "se1215MenuExport": "Export (JSON)",
   "se1215MoveNoProjects": "No other projects with a folder",
   "se1215MoveFailed": "Could not move",

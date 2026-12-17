@@ -4170,6 +4170,8 @@
   "se1215ProjectFilter": "按项目筛选",
   "se1215ProjectAll": "所有项目",
   "se1215MenuMove": "移至项目",
+  "up150MoveChatBody": "要将此聊天的文件夹改为 {folder} 吗？",
+  "up150SwitchBranchBody": "这会更改 {folder} 中的当前分支。Git 仅在没有冲突时切换分支。",
   "se1215MenuExport": "导出 (JSON)",
   "se1215MoveNoProjects": "没有其他关联文件夹的项目",
   "se1215MoveFailed": "无法移动",

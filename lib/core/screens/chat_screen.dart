@@ -1878,6 +1878,7 @@ class _ChatScreenState extends State<ChatScreen>
             gateway: gateway,
             connectionId: widget.connection.id,
             repoPath: repo,
+            confirmCleanCheckout: true,
             sessionReadOnly:
                 policy?.effectiveMode(widget.session.id) ==
                 ApprovalMode.readOnly,

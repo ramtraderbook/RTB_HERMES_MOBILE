@@ -10,9 +10,11 @@ import '../models/desktop_control_center.dart';
 import '../navigation/chat_route.dart';
 import '../design/modal.dart' show HermesAction, showHermesMenu;
 import '../services/active_profile_scope.dart';
+import '../services/bot_roster_store.dart';
 import '../services/connection_manager.dart';
 import '../services/desktop_control_gateway.dart';
 import '../services/new_session_factory.dart';
+import '../services/projects_all_profiles.dart';
 import '../theme/app_theme.dart';
 import '../utils/byte_bounded_lru_cache.dart';
 import '../utils/short_server_path.dart';
@@ -29,6 +31,7 @@ import '../widgets/projects/project_actions.dart';
 import '../widgets/projects/project_create_sheet.dart';
 import '../widgets/projects/project_files_browser.dart';
 import '../widgets/projects/project_folder_widgets.dart';
+import '../widgets/projects/project_new_thread_sheet.dart';
 import 'chat_screen.dart';
 import '../widgets/console_loader.dart';
 
@@ -303,6 +306,24 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
   }
 
   ProjectTreeSnapshot? _snapshot;
+  ProjectTreeSnapshot? _allSnapshot;
+  Map<String, AllProfilesProject> _allProjects = {};
+  bool _showAllBots = false;
+  bool _allUnsupported = false;
+  late BotRosterStore _roster;
+  Set<String> _knownBots = {};
+
+  Set<String> _liveBotNames() => _roster.isLive
+      ? {for (final profile in _roster.profiles) profile.name}
+      : {};
+
+  bool get _canShowAllBots => !_allUnsupported &&
+      widget.gateway is HermesProjectProfileScope &&
+      _knownBots.length > 1;
+
+  ProjectTreeSnapshot? get _visibleSnapshot =>
+      _showAllBots ? _allSnapshot : _snapshot;
+
   Object? _failure;
   bool _loading = true;
   bool _showHidden = false;
@@ -323,6 +344,7 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
   void initState() {
     super.initState();
     _bindProfile();
+    _bindRoster();
     _writes = _newWriteContext();
     _snapshot = _memoryCache[_cacheKey];
     _hidden = _readHidden();
@@ -334,6 +356,42 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
       widget.connectionManager,
       widget.connection.id,
     )..addListener(_onProfileChanged);
+  }
+
+  void _bindRoster() {
+    _roster = BotRosterRegistry.shared.store(widget.connection.id)
+      ..addListener(_onRosterChanged);
+    _knownBots = _liveBotNames();
+  }
+
+  void _onRosterChanged() {
+    if (!mounted) return;
+    final names = _liveBotNames();
+    if (names.length == _knownBots.length && names.containsAll(_knownBots)) {
+      return;
+    }
+    _knownBots = names;
+    if (_showAllBots) {
+      _clearAggregate();
+      if (!_canShowAllBots) _showAllBots = false;
+      unawaited(_load());
+    } else {
+      setState(() {});
+    }
+  }
+
+  void _clearAggregate() {
+    _allSnapshot = null;
+    _allProjects = {};
+  }
+
+  void _toggleAllBots() {
+    setState(() {
+      _showAllBots = !_showAllBots;
+      _failure = null;
+      _clearAggregate();
+    });
+    unawaited(_load());
   }
 
   void _onProfileChanged() {
@@ -358,8 +416,15 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
       _profileScope.removeListener(_onProfileChanged);
       _bindProfile();
     }
+    if (oldWidget.connection.id != widget.connection.id) {
+      _roster.removeListener(_onRosterChanged);
+      _bindRoster();
+    }
     if (oldWidget.gateway != widget.gateway ||
         oldWidget.connection.id != widget.connection.id) {
+      _showAllBots = false;
+      _allUnsupported = false;
+      _clearAggregate();
       _writes = _newWriteContext();
       _snapshot = _memoryCache[_cacheKey];
       _failure = null;
@@ -371,6 +436,7 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
   @override
   void dispose() {
     _profileScope.removeListener(_onProfileChanged);
+    _roster.removeListener(_onRosterChanged);
     _search.dispose();
     final close = widget.disposeGateway;
     if (close != null) unawaited(close());
@@ -427,7 +493,7 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
 
   /// Opens the project [id] from the latest tree, if it is there.
   Future<void> _enter(String id) async {
-    for (final project in _snapshot?.projects ?? const <ProjectNode>[]) {
+    for (final project in _visibleSnapshot?.projects ?? const <ProjectNode>[]) {
       if (project.id == id) {
         await _openProject(project);
         return;
@@ -542,7 +608,7 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
   /// its discovery roots first so repositories without chats show up.
   Future<void> _refresh() async {
     final creation = _writes.creation;
-    if (creation != null && _writes.createBlock == null) {
+    if (!_showAllBots && creation != null && _writes.createBlock == null) {
       await creation.scanProjectRepos();
       if (!mounted) return;
     }
@@ -571,6 +637,7 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
     final ticket = _profileScope.capture();
     final key = _cacheKey;
     final writes = _writes;
+    final allBots = _showAllBots;
     // A read for a profile that is no longer active (or overtaken by a newer
     // read) never paints: its rows belong to another projects.db.
     bool current() => mounted && epoch == _loadEpoch && ticket.isCurrent;
@@ -581,6 +648,19 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
       });
     }
     try {
+      if (allBots) {
+        final scoped = widget.gateway as HermesProjectProfileScope;
+        final names = [_profileScope.owner, ..._knownBots.where((name) => name != _profileScope.owner)];
+        final projects = await AllProfilesProject.read(names.map(scoped.pinProjectProfile));
+        if (!current()) return;
+        final nodes = projects.map((project) => project.overview).toList()
+          ..sort((a, b) => b.lastActive.compareTo(a.lastActive));
+        setState(() {
+          _allProjects = {for (final p in projects) p.id: p};
+          _allSnapshot = ProjectTreeSnapshot(projects: nodes);
+        });
+        return;
+      }
       final snapshot = await writes.tree();
       if (!current()) return;
       _memoryCache.remove(key);
@@ -591,18 +671,42 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
       setState(() => _snapshot = snapshot);
     } catch (error) {
       if (!current()) return;
-      setState(() => _failure = error);
+      if (allBots && _isUnsupported(error)) {
+        _allUnsupported = true;
+        _toggleAllBots();
+      } else {
+        setState(() => _failure = error);
+      }
     } finally {
       if (current()) setState(() => _loading = false);
     }
   }
 
-  void _launch(BuildContext context, ProjectChatRequest request) {
-    // From the screen's own context: on a tablet the project may sit in the
-    // detail pane, but a chat still opens on the app navigator exactly as it
-    // does on a phone.
-    final host = mounted ? this.context : context;
+  Future<void> _launch(BuildContext context, ProjectChatRequest request) async {
+    if (!mounted || !context.mounted) return;
+    // A detail on a tablet may have its own navigator; keep the modal there
+    // but open the chat on the app navigator as on a phone.
+    final host = this.context;
+    final connection = widget.connection;
     request = request.inProfile(_writes.profileOwner);
+    if (request.isNewChat) {
+      final roster = BotRosterRegistry.shared.peek(connection.id);
+      // Do not guess bot names or offer choices from a disk-only roster.
+      final bots = roster?.isLive == true ? roster!.profiles : null;
+      if (bots != null && bots.length > 1) {
+        final chosen = await showProjectNewThreadSheet(
+          context,
+          bots: bots,
+          preferred: request.profile!,
+        );
+        if (chosen == null || !mounted || !context.mounted ||
+            !identical(connection, widget.connection) ||
+            roster!.profile(chosen) == null) {
+          return;
+        }
+        request = ProjectChatRequest.newChat(request.workspace, profile: chosen);
+      }
+    }
     final launcher = widget.chatLauncher;
     if (launcher != null) {
       launcher(host, request);
@@ -625,6 +729,7 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
     // Captured now: the route's builder runs again on every rebuild, and
     // must not pick up the context of a profile selected later (review B2).
     final writes = _writes;
+    final aggregate = _allProjects[project.id];
     final route = MaterialPageRoute<void>(
       settings: RouteSettings(name: 'project-pane:${project.id}'),
       builder: (_) => _ProjectDetailScreen(
@@ -632,10 +737,15 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
         connection: widget.connection,
         gateway: widget.gateway,
         writes: writes,
+        aggregate: aggregate,
         isActive: () => _snapshot?.activeId == project.id,
         // Its chats open under the profile it was opened with (review P2).
-        launch: (context, request) =>
-            _launch(context, request.inProfile(writes.profileOwner)),
+        launch: (context, request) => _launch(
+          context,
+          request.inProfile(aggregate == null
+              ? writes.profileOwner
+              : request.existing?.profile ?? writes.profileOwner),
+        ),
         onChanged: _load,
         onHide: (id) => _writeHidden({..._hidden, id}),
         uploadPicker: widget.projectUploadPicker,
@@ -713,7 +823,7 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
     dimmed: _hidden.contains(project.id),
     glyph: _ProjectFolderIcon(project: project),
     onTap: () => _openProject(project),
-    onOptions: project.noProject ? null : () => _menu(project),
+    onOptions: project.noProject || _showAllBots ? null : () => _menu(project),
   );
 
   bool _matches(Strings strings, ProjectNode project, String query) =>
@@ -735,7 +845,7 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).hermes;
     final strings = Strings.of(context);
-    final snapshot = _snapshot;
+    final snapshot = _visibleSnapshot;
     final all = snapshot?.projects ?? const <ProjectNode>[];
     final visible = <ProjectNode>[
       for (final project in all)
@@ -749,7 +859,7 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
     final hiddenCount = all.where((p) => _hidden.contains(p.id)).length;
     final hasRealProjects = all.any((p) => !p.noProject);
     final createBlock = _writes.createBlock;
-    final canCreate = createBlock == null;
+    final canCreate = !_showAllBots && createBlock == null;
     final query = projectSearchFold(_query.trim());
     final searching = query.isNotEmpty;
 
@@ -778,8 +888,14 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
               ProjectChatRow(
                 session: session,
                 context: _projectTitle(strings, project),
-                onTap: () =>
-                    _launch(context, ProjectChatRequest.existing(session)),
+                showProfile: _showAllBots,
+                onTap: () => _launch(
+                  context,
+                  ProjectChatRequest.existing(
+                    session,
+                    profile: _showAllBots ? session.profile : null,
+                  ),
+                ),
               ),
           ]),
         ],
@@ -830,6 +946,19 @@ class _ProjectsCenterScreenState extends State<ProjectsCenterScreen> {
       appBar: HermesAppBar(
         title: Text(strings.projectsCenterTitle),
         actions: [
+          if (_canShowAllBots)
+            Semantics(
+              key: const ValueKey('up150-all-project-bots'),
+              label: strings.healthAllProfiles,
+              selected: _showAllBots,
+              child: IconButton(
+                tooltip: strings.healthAllProfiles,
+                isSelected: _showAllBots,
+                onPressed: _toggleAllBots,
+                icon: const Icon(HIcons.group_outlined),
+                selectedIcon: const Icon(HIcons.groups_rounded),
+              ),
+            ),
           IconButton(
             key: const ValueKey('pj1215-help'),
             tooltip: strings.pj1215WhatIsThis,
@@ -1332,6 +1461,7 @@ class _ProjectDetailScreen extends StatefulWidget {
   final SavedConnection connection;
   final HermesDesktopControlGateway gateway;
   final _ProjectWriteContext writes;
+  final AllProfilesProject? aggregate;
   final bool Function() isActive;
   final void Function(BuildContext, ProjectChatRequest) launch;
   final Future<void> Function() onChanged;
@@ -1347,6 +1477,7 @@ class _ProjectDetailScreen extends StatefulWidget {
     required this.launch,
     required this.onChanged,
     required this.onHide,
+    this.aggregate,
     this.uploadPicker,
   });
 
@@ -1399,7 +1530,10 @@ class _ProjectDetailScreenState extends State<_ProjectDetailScreen> {
   Future<void> _load() async {
     try {
       // The project's own profile, even after a switch (review B2).
-      final detail = await widget.writes.sessions(widget.project.id);
+      final aggregate = widget.aggregate;
+      final detail = await (aggregate == null
+          ? widget.writes.sessions(widget.project.id)
+          : aggregate.sessions());
       if (!mounted) return;
       setState(() {
         _failure = null;
@@ -1457,6 +1591,7 @@ class _ProjectDetailScreenState extends State<_ProjectDetailScreen> {
             folder: folder,
             launch: widget.launch,
             onRefresh: _reloadAll,
+            showProfile: widget.aggregate != null,
           ),
         ),
       ),
@@ -1493,7 +1628,7 @@ class _ProjectDetailScreenState extends State<_ProjectDetailScreen> {
               onPressed: () => _newChat(),
               icon: const Icon(HIcons.add_rounded),
             ),
-          if (!project.noProject)
+          if (!project.noProject && widget.aggregate == null)
             IconButton(
               key: const ValueKey('pj1215-detail-menu'),
               tooltip: strings.pj1215MenuTooltip,
@@ -1534,6 +1669,7 @@ class _ProjectDetailScreenState extends State<_ProjectDetailScreen> {
                   onQuery: (value) => setState(() => _query = value),
                   loading: loading,
                   stale: _failure != null,
+                  showProfile: widget.aggregate != null,
                   canStartChat: true,
                   // Only an automatic folder can be counted without being
                   // listable (the discovery tier); a saved project is
@@ -1596,11 +1732,13 @@ class _SubfolderScreen extends StatefulWidget {
   final _SubfolderModel folder;
   final void Function(BuildContext, ProjectChatRequest) launch;
   final Future<void> Function() onRefresh;
+  final bool showProfile;
 
   const _SubfolderScreen({
     required this.folder,
     required this.launch,
     required this.onRefresh,
+    required this.showProfile,
   });
 
   @override
@@ -1619,6 +1757,7 @@ class _SubfolderScreenState extends State<_SubfolderScreen> {
             folder: folder,
             launch: widget.launch,
             onRefresh: widget.onRefresh,
+            showProfile: widget.showProfile,
           ),
         ),
       ),
@@ -1663,6 +1802,7 @@ class _SubfolderScreenState extends State<_SubfolderScreen> {
                 onQuery: (value) => setState(() => _query = value),
                 loading: false,
                 stale: false,
+                showProfile: widget.showProfile,
                 canStartChat: folder.canStartChat,
                 leading: const [],
                 onOpenChat: (session) => widget.launch(
@@ -1769,6 +1909,7 @@ final class _FolderBody {
   final ValueChanged<String> onQuery;
   final bool loading;
   final bool stale;
+  final bool showProfile;
   final bool canStartChat;
   final List<Widget> leading;
   final ValueChanged<ProjectSessionPreview> onOpenChat;
@@ -1784,6 +1925,7 @@ final class _FolderBody {
     required this.onQuery,
     required this.loading,
     required this.stale,
+    required this.showProfile,
     required this.canStartChat,
     required this.leading,
     required this.onOpenChat,
@@ -1860,7 +2002,11 @@ final class _FolderBody {
         _SectionLabel(strings.pb1215ChatsSection),
         ...divided([
           for (final session in chats)
-            ProjectChatRow(session: session, onTap: () => onOpenChat(session)),
+            ProjectChatRow(
+              session: session,
+              showProfile: showProfile,
+              onTap: () => onOpenChat(session),
+            ),
         ], 60),
       ] else if (searching) ...[
         if (subfolders.isEmpty) _NoResults(query: query.trim()),

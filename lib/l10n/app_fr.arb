@@ -4170,6 +4170,8 @@
   "se1215ProjectFilter": "Filtrer par projet",
   "se1215ProjectAll": "Tous les projets",
   "se1215MenuMove": "Déplacer vers un projet",
+  "up150MoveChatBody": "Changer le dossier de cette conversation en {folder} ?",
+  "up150SwitchBranchBody": "La branche active dans {folder} va changer. Git ne change de branche qu’en l’absence de conflits.",
   "se1215MenuExport": "Exporter (JSON)",
   "se1215MoveNoProjects": "Aucun autre projet avec un dossier",
   "se1215MoveFailed": "Déplacement impossible",

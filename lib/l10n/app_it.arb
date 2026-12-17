@@ -4170,6 +4170,8 @@
   "se1215ProjectFilter": "Filtra per progetto",
   "se1215ProjectAll": "Tutti i progetti",
   "se1215MenuMove": "Sposta nel progetto",
+  "up150MoveChatBody": "Cambiare la cartella di questa chat in {folder}?",
+  "up150SwitchBranchBody": "Il ramo attivo in {folder} verrà cambiato. Git cambia ramo solo se non ci sono conflitti.",
   "se1215MenuExport": "Esporta (JSON)",
   "se1215MoveNoProjects": "Nessun altro progetto con cartella",
   "se1215MoveFailed": "Impossibile spostare",

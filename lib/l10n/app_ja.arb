@@ -4170,6 +4170,8 @@
   "se1215ProjectFilter": "プロジェクトで絞り込み",
   "se1215ProjectAll": "すべてのプロジェクト",
   "se1215MenuMove": "プロジェクトに移動",
+  "up150MoveChatBody": "このチャットのフォルダーを {folder} に変更しますか？",
+  "up150SwitchBranchBody": "{folder} の現在のブランチを切り替えます。競合がない場合にのみ、Git がブランチを切り替えます。",
   "se1215MenuExport": "エクスポート（JSON）",
   "se1215MoveNoProjects": "フォルダーのある他のプロジェクトはありません",
   "se1215MoveFailed": "移動できませんでした",
