@@ -465,9 +465,7 @@ class ConsoleComposer extends StatelessWidget {
       duration: animate ? HermesMotion.base : Duration.zero,
       switchInCurve: HermesMotion.emphasized,
       transitionBuilder: _primaryActionTransition,
-      // Only the current action contributes size, paint, focus or taps.
-      // An outgoing button must not shift the composer or steal a submit.
-      layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
+      layoutBuilder: _primaryActionLayout,
       child: action(phase),
     );
 
@@ -483,6 +481,26 @@ class ConsoleComposer extends StatelessWidget {
           : switcher(target, animate: false),
     );
   }
+
+  static Widget _primaryActionLayout(Widget? current, List<Widget> previous) =>
+      Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
+        children: [
+          // The current action sets the slot size. Outgoing actions only
+          // paint, so their glow survives without moving or owning the slot.
+          for (final child in previous)
+            Positioned.fill(
+              key: child.key,
+              child: ExcludeSemantics(
+                child: ExcludeFocus(
+                  child: IgnorePointer(child: Center(child: child)),
+                ),
+              ),
+            ),
+          current ?? const SizedBox.shrink(),
+        ],
+      );
 
   static Widget _primaryActionTransition(
     Widget child,

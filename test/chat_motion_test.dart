@@ -94,7 +94,7 @@ void main() {
     }
   });
 
-  testWidgets('composer morph keeps the current action opaque and tappable', (
+  testWidgets('composer morph keeps both visuals but only the current action', (
     tester,
   ) async {
     final controller = TextEditingController();
@@ -170,6 +170,7 @@ void main() {
       final stop = strings.chaStopTooltip;
       expectAction(send, send, stop);
       final sendShape = shape('send');
+      final actionSize = tester.getSize(_key('send'));
       final actionCenter = tester.getCenter(_key('send'));
       await tester.tapAt(actionCenter);
       expect(sends, 1);
@@ -178,7 +179,10 @@ void main() {
         for (var elapsed = Duration.zero; ; elapsed += frame) {
           expectOpaqueAction(mode);
           expectAction(label, send, stop);
+          expect(tester.getSize(_key(mode)), actionSize);
+          expect(tester.getCenter(_key(mode)), actionCenter);
           if (elapsed >= HermesMotion.base) break;
+          expect(_key(mode == 'stop' ? 'send' : 'stop'), findsOneWidget);
           await tester.pump(frame);
         }
       }
