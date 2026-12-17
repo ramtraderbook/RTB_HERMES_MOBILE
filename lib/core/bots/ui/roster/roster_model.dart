@@ -4,9 +4,11 @@ import '../../../models/mission_control.dart';
 import '../../../models/room_member_status.dart';
 import '../../../models/room_mirror.dart';
 import '../../../utils/plain_preview.dart';
+import '../../../utils/unread_rules.dart';
 import '../../state/bot_presence.dart';
 import '../../state/attention.dart';
 import '../../state/bot_chat_target.dart';
+import '../room/room_models.dart' show roomEventUnreadKind;
 import 'living_bot_face.dart';
 
 sealed class RosterEntry {
@@ -157,6 +159,9 @@ final class RoomRosterEntry extends RosterEntry {
   final DateTime? at;
   final int attentionCount;
 
+  /// Unread replies in the log already read by this device, not a server total.
+  final int unread;
+
   /// Hosted room id (`groups.*`).
   final String? hostedRoomId;
   final bool working;
@@ -173,6 +178,7 @@ final class RoomRosterEntry extends RosterEntry {
     this.preview = '',
     this.at,
     this.attentionCount = 0,
+    this.unread = 0,
     this.hostedRoomId,
     this.working = false,
     this.image,
@@ -201,6 +207,7 @@ final class RoomRosterEntry extends RosterEntry {
     required AttentionSummary attention,
     Map<String, AgentProfile> localProfiles = const {},
     RoomMirrorIdentity? Function(HostedGroupRoom room)? identityFor,
+    int? Function(HostedGroupRoom room)? seenSeqFor,
   }) {
     final entries = <RoomRosterEntry>[];
     for (final room in hosted.rooms) {
@@ -209,6 +216,8 @@ final class RoomRosterEntry extends RosterEntry {
       // Only a room a view read in this session has a preview; for any
       // other room the conversation is unknown, never invented.
       HostedGroupEvent? last;
+      final seen = seenSeqFor?.call(room) ?? 0;
+      final unreadSequences = <int>{};
       for (final log in hosted.logs.nonNulls) {
         for (final event in log.events) {
           if (event.roomId != room.roomId) continue;
@@ -216,6 +225,11 @@ final class RoomRosterEntry extends RosterEntry {
             continue;
           }
           if (last == null || event.sequence > last.sequence) last = event;
+          if (seen > 0 && event.sequence > seen &&
+              event.authorityEpoch == room.authorityEpoch &&
+              unreadCounts(roomEventUnreadKind(event))) {
+            unreadSequences.add(event.sequence);
+          }
         }
       }
       String? author;
@@ -261,6 +275,7 @@ final class RoomRosterEntry extends RosterEntry {
           // orders and dates its room rows (`canonical-group-row.tsx`).
           at: room.updatedAt,
           attentionCount: attention.room(room.roomId)?.count ?? 0,
+          unread: unreadSequences.length,
           working: driver?.working ?? false,
         ),
       );

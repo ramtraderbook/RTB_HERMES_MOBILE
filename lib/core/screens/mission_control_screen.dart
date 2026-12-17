@@ -29,6 +29,7 @@ import '../services/connection_manager.dart';
 import '../bots/data/room_member_live.dart';
 import '../bots/data/room_member_prompts.dart';
 import '../bots/state/attention.dart';
+import '../bots/ui/room/room_create_roster.dart';
 import '../bots/ui/room/room_dictation.dart';
 import '../bots/ui/room/room_gateway.dart';
 import '../bots/ui/room/room_launcher.dart';
@@ -3166,7 +3167,11 @@ class _MissionControlScreenState extends State<MissionControlScreen>
       builder: (dialogContext) => _HostedGroupCreateDialog(
         copy: MissionControlCopy.of(dialogContext),
         connectionId: widget.connection.id,
-        profiles: snapshot.profiles,
+        profiles: [
+          for (final profile in snapshot.profiles)
+            if (capabilities.seatableProfiles?.contains(profile.name) ?? true)
+              profile,
+        ],
         initialProfile: initialProfile,
         loadPeers:
             _profileAssetsGateway is BotRoomLinkGateway &&
@@ -3185,6 +3190,12 @@ class _MissionControlScreenState extends State<MissionControlScreen>
         currentCapabilities == null ||
         currentCapabilities.generation != capabilities.generation ||
         !currentCapabilities.supports(GroupMethod.create)) {
+      return;
+    }
+    final seats = currentCapabilities.seatableProfiles;
+    if (seats != null && draft.members.any((member) =>
+        member.target is HostedGroupLocalCreateTarget &&
+        !seats.contains(member.profile))) {
       return;
     }
     try {
@@ -3934,9 +3945,21 @@ class _HostedGroupCreateDialogState extends State<_HostedGroupCreateDialog> {
         .toList(growable: false);
   }
 
+  String get _defaultName => defaultRoomName([
+    for (final profile in widget.profiles)
+      if (_selected.contains(profile.name)) profile.botListName,
+    for (final peer in _peers ?? const <_RoomPeerCandidate>[])
+      if (_selectedPeers.contains(peer.key)) peer.profile.botListName,
+  ]);
+
+  String get _roomName => _name.text.trim().isEmpty ? _defaultName : _name.text.trim();
+
+  bool get _canSubmit =>
+      (_selected.isNotEmpty || _selectedPeers.isNotEmpty) && _roomName.isNotEmpty;
+
   void _submit() {
-    final name = _name.text.trim();
-    if (name.isEmpty || (_selected.isEmpty && _selectedPeers.isEmpty)) return;
+    if (!_canSubmit) return;
+    final name = _roomName;
     final members = <HostedGroupCreateMember>[
       for (final profile in widget.profiles)
         if (_selected.contains(profile.name))
@@ -3989,9 +4012,6 @@ class _HostedGroupCreateDialogState extends State<_HostedGroupCreateDialog> {
     final colors = Theme.of(context).hermes;
     final extra = _RoomsAreaCopy.of(context);
     final visibleProfiles = _visibleProfiles;
-    final canSubmit =
-        _name.text.trim().isNotEmpty &&
-        (_selected.isNotEmpty || _selectedPeers.isNotEmpty);
     // A full-screen page (owner: create windows were tiny with a mini
     // scroll). The Scaffold takes the keyboard inset once and the member
     // list shares the single page scroll, so nothing is squashed when the
@@ -4001,7 +4021,7 @@ class _HostedGroupCreateDialogState extends State<_HostedGroupCreateDialog> {
       title: widget.copy.createSharedRoom,
       submitLabel: widget.copy.save,
       submitKey: const ValueKey('mission-hosted-create-confirm'),
-      onSubmit: canSubmit ? _submit : null,
+      onSubmit: _canSubmit ? _submit : null,
       dirty:
           _name.text.trim().isNotEmpty ||
           _selected.isNotEmpty ||
@@ -4020,10 +4040,13 @@ class _HostedGroupCreateDialogState extends State<_HostedGroupCreateDialog> {
           // Sin autofocus el diálogo nace con el teclado cerrado y
           // la lista entera visible; el teclado solo aparece si el
           // usuario toca el campo a propósito.
-          maxLength: 200,
+          maxLength: roomNameMaxChars,
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => FocusScope.of(context).unfocus(),
-          decoration: InputDecoration(labelText: widget.copy.sharedRoomName),
+          decoration: InputDecoration(
+            labelText: widget.copy.sharedRoomName,
+            hintText: _defaultName.isEmpty ? null : _defaultName,
+          ),
           onChanged: (_) => setState(() {}),
         ),
         const SizedBox(height: 18),
@@ -4643,11 +4666,13 @@ class _BotsTabState extends State<_BotsTab> {
   List<RoomRosterEntry> _rooms() {
     final snapshot = widget.snapshot;
     final hosted = snapshot.hostedGroups;
+    final prefs = SharedPreferencesRoomPrefs(widget.prefs);
     return RoomRosterEntry.build(
       hosted: hosted,
       attention: _attention,
       localProfiles: {for (final p in snapshot.profiles) p.name: p},
       identityFor: snapshot.roomIdentity,
+      seenSeqFor: (room) => prefs.acksFor(room).seenSeq,
     );
   }
 

@@ -44,6 +44,7 @@ import 'room_mentions.dart';
 import 'room_models.dart';
 import 'room_prefs.dart';
 import 'room_sheets.dart';
+import 'room_thread_drafts.dart';
 import 'room_widgets.dart';
 
 /// Composer draft persistence for one room (Mission Control adapts the
@@ -798,6 +799,7 @@ class RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
         reset ||
         driverChanged ||
         result.room.revision != previous.revision ||
+        result.room.teamContext != previous.teamContext ||
         _stale) {
       setState(() {
         _room = result.room;
@@ -1159,22 +1161,23 @@ class RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
     }
   }
 
-  void _flushDraft() {
+  Future<bool> _flushDraft() async {
     _draftTimer?.cancel();
     final store = widget.drafts;
     // Never overwrite a held draft before it is settled.
-    if (!_draftDirty || store == null || _heldDraft != null) return;
+    if (!_draftDirty || store == null || _heldDraft != null) return false;
     // The composer's files are stored with its text: a file restored from
     // the draft keeps its private copy until it is sent or removed.
-    unawaited(
-      store
-          .save(
-            _composer.text,
-            threadId: _threadId,
-            files: List.of(_attachments),
-          )
-          .then<void>((_) {}, onError: (Object _) {}),
-    );
+    try {
+      await store.save(
+        _composer.text,
+        threadId: _threadId,
+        files: List.of(_attachments),
+      );
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -1692,6 +1695,8 @@ class RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
       _composer.clear();
       _restoringDraft = false;
     });
+    final parked = _threadDrafts;
+    if (thread != null && parked != null) unawaited(_restoreParkedRoom(parked));
     _toBottom();
     unawaited(_drain());
   }
@@ -2357,35 +2362,120 @@ class RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
     String? threadId, {
     bool focus = false,
     ({String eventId, String label})? replyTarget,
+    String? mention,
   }) {
+    if (_movingThreadDraft) return;
+    final parked = _threadDrafts;
+    if (parked != null && threadId != _threadId) {
+      unawaited(_moveThreadDraft(parked, threadId, focus, replyTarget, mention));
+    } else {
+      unawaited(_commitThread(threadId, focus, replyTarget, mention));
+    }
+  }
+
+  RoomThreadDraftStore? get _threadDrafts {
+    final Object? store = widget.drafts;
+    return store is RoomThreadDraftStore ? store : null;
+  }
+
+  bool _movingThreadDraft = false;
+
+  Future<void> _moveThreadDraft(
+    RoomThreadDraftStore store,
+    String? next,
+    bool focus,
+    ({String eventId, String label})? replyTarget,
+    String? mention,
+  ) async {
+    _movingThreadDraft = true;
+    final from = _threadId;
+    final ticket = AppLockSensitiveReadFence.capture();
+    try {
+      final there = await store.loadParked(next);
+      final stale = await store.loadParked(from);
+      if (!mounted || !ticket.isCurrent || _threadId != from) return;
+      var here = _composer.text;
+      while (there.isNotEmpty && here.trim().isNotEmpty) {
+        final words = stale.trim().isEmpty || stale == here ? here : '$stale\n$here';
+        await store.saveParked(from, words);
+        if (!mounted || !ticket.isCurrent || _threadId != from) return;
+        // Typing can continue while storage is busy. Keep the latest text.
+        if (_composer.text == here) break;
+        here = _composer.text;
+      }
+      if (there.isNotEmpty) _setComposerText(there);
+      final saved = await _commitThread(next, focus, replyTarget, mention);
+      if (saved && there.isNotEmpty && ticket.isCurrent) {
+        await store.saveParked(next, '');
+      }
+    } catch (_) {
+      // Do not replace active text if parked text could not be read or saved.
+    } finally {
+      _movingThreadDraft = false;
+    }
+  }
+
+  Future<void> _restoreParkedRoom(RoomThreadDraftStore store) async {
+    if (_movingThreadDraft) return;
+    _movingThreadDraft = true;
+    final ticket = AppLockSensitiveReadFence.capture();
+    try {
+      final words = await store.loadParked(null);
+      if (!mounted || !ticket.isCurrent || _threadId != null || words.isEmpty) return;
+      final typed = _composer.text;
+      _setComposerText(typed.isEmpty ? words : '$words\n$typed');
+      if (await _flushDraft() && ticket.isCurrent) await store.saveParked(null, '');
+    } catch (_) {
+      // Keep the parked draft for the next successful read.
+    } finally {
+      _movingThreadDraft = false;
+    }
+  }
+
+  void _setComposerText(String text) {
+    _composer.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  }
+
+  Future<bool> _commitThread(
+    String? threadId,
+    bool focus,
+    ({String eventId, String label})? replyTarget,
+    String? mention,
+  ) {
     setState(() {
       _threadId = threadId;
       _replyTarget = threadId == null ? null : replyTarget;
     });
+    if (mention != null) _prefixReplyMention(mention);
     _draftDirty = true;
-    _flushDraft();
     if (threadId != null && focus) _focus.requestFocus();
+    return _flushDraft();
+  }
+
+  void _prefixReplyMention(String handle) {
+    final duplicate = RegExp(
+      '(^|[^A-Za-z0-9._:-])@${RegExp.escape(handle)}'
+      r'(?=$|[^A-Za-z0-9._:-])',
+      caseSensitive: false,
+    ).hasMatch(_composer.text);
+    if (duplicate) return;
+    final prefix = '@$handle ';
+    _composer.value = TextEditingValue(
+      text: '$prefix${_composer.text}',
+      selection: TextSelection.collapsed(offset: prefix.length),
+    );
   }
 
   void _replyInThread(RoomMessageEntry entry) {
     final member = entry.member;
-    if (!entry.isUser &&
+    final mention = !entry.isUser &&
         member != null &&
-        _room.members.any((current) => current.memberId == member.memberId)) {
-      final handle = member.handle;
-      final duplicate = RegExp(
-        '(^|[^A-Za-z0-9._:-])@${RegExp.escape(handle)}'
-        r'(?=$|[^A-Za-z0-9._:-])',
-        caseSensitive: false,
-      ).hasMatch(_composer.text);
-      if (!duplicate) {
-        final prefix = '@$handle ';
-        _composer.value = TextEditingValue(
-          text: '$prefix${_composer.text}',
-          selection: TextSelection.collapsed(offset: prefix.length),
-        );
-      }
-    }
+        _room.members.any((current) => current.memberId == member.memberId)
+        ? member.handle
+        : null;
     final s = Strings.of(context);
     final speaker = entry.isUser
         ? s.roomYou
@@ -2403,6 +2493,7 @@ class RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
     _setThread(
       entry.event.threadId,
       focus: true,
+      mention: mention,
       replyTarget: (
         eventId: entry.event.eventId,
         label: preview.isEmpty ? speaker : '$speaker: $preview',
@@ -2562,6 +2653,7 @@ class RoomScreenState extends State<RoomScreen> with WidgetsBindingObserver {
     canStop: widget.capabilities.canStop,
     canDisband: widget.capabilities.canDisband,
     readOnly: !widget.capabilities.canSend && !widget.capabilities.canRename,
+    hasTeamContext: _room.teamContext != null,
   );
 
   Future<void> _runMenuAction(RoomMenuAction? action) async {

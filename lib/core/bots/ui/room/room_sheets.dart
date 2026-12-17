@@ -80,6 +80,7 @@ Future<RoomMenuAction?> showRoomOverflowMenu(
   required bool canStop,
   required bool canDisband,
   required bool readOnly,
+  bool hasTeamContext = false,
 }) {
   final s = Strings.of(context);
   String level(RoomNotificationLevel l) => switch (l) {
@@ -154,13 +155,14 @@ Future<RoomMenuAction?> showRoomOverflowMenu(
               s.roomMenuNotifications,
               trailing: level(notifications),
             ),
-            if (!readOnly) ...[
+            if (!readOnly || hasTeamContext)
               row(
                 RoomMenuAction.settings,
                 HIcons.tune_rounded,
                 s.roomMenuSettings,
-                subtitle: s.roomMenuSettingsSubtitle,
+                subtitle: readOnly ? null : s.roomMenuSettingsSubtitle,
               ),
+            if (!readOnly) ...[
               if (canStop)
                 row(
                   RoomMenuAction.stop,
@@ -502,6 +504,10 @@ Future<String?> showRoomSettingsSheet(
 }) {
   final s = Strings.of(context);
   final controller = TextEditingController(text: name);
+  final team = room.teamContext;
+  final lead = team?.routing == 'lead'
+      ? room.members.where((member) => member.memberId == team!.leadMemberId).firstOrNull
+      : null;
   var compressing = false;
   return showHermesFloatingSurface<String>(
     context: context,
@@ -538,6 +544,26 @@ Future<String?> showRoomSettingsSheet(
                 subtitle: s.roomSettingsPictureReadOnly,
                 padding: EdgeInsets.zero,
               ),
+              if (team != null) ...[
+                const SizedBox(height: 12),
+                Column(
+                  key: const ValueKey('room-team-context'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (team.purpose.isNotEmpty) ...[
+                      Semantics(header: true, child: Text(s.roomTeamPurpose)),
+                      Text(team.purpose),
+                    ],
+                    if (team.notes.isNotEmpty) ...[
+                      Semantics(header: true, child: Text(s.roomTeamNotes)),
+                      Text(team.notes),
+                    ],
+                    if (lead != null) Text(s.roomTeamLead(lead.displayName ?? lead.handle)),
+                    if (team.routing == 'everyone') Text(s.roomTeamEveryone),
+                    if (team.routing == 'auto') Text(s.roomTeamAutomatic),
+                  ],
+                ),
+              ],
               if (onCompress != null && localMembers.isNotEmpty)
                 HermesListRow(
                   key: const ValueKey('room-settings-compress'),

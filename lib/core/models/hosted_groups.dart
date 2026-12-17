@@ -4,6 +4,7 @@ import 'package:crypto/crypto.dart';
 
 import '../bots/data/room_driver_status.dart';
 import 'bot_mode_v13.dart';
+import 'hosted_group_context.dart';
 
 export '../bots/data/room_driver_status.dart';
 
@@ -55,6 +56,9 @@ final class GroupsCapabilities {
   final int maxLogLimit;
   final Set<GroupMethod> methods;
 
+  /// Null on gateways that do not advertise a seatable roster.
+  final Set<String>? seatableProfiles;
+
   const GroupsCapabilities._({
     required this.connectionId,
     required this.generation,
@@ -62,6 +66,7 @@ final class GroupsCapabilities {
     required this.driverReady,
     required this.maxLogLimit,
     required this.methods,
+    required this.seatableProfiles,
   });
 
   static GroupsCapabilities? tryParse(
@@ -93,6 +98,9 @@ final class GroupsCapabilities {
       if (method != null) parsed.add(method);
     }
     if (!parsed.contains(GroupMethod.capabilities)) return null;
+    final seats = raw['seatable_profiles'];
+    // Missing/null is the legacy contract; malformed evidence never widens
+    // the roster the gateway explicitly sent.
     return GroupsCapabilities._(
       connectionId: connectionId,
       generation: generation,
@@ -100,6 +108,11 @@ final class GroupsCapabilities {
       driverReady: driver,
       maxLogLimit: limit,
       methods: Set.unmodifiable(parsed),
+      seatableProfiles: switch (seats) {
+        null => null,
+        List<Object?> rows => Set.unmodifiable(rows.whereType<String>()),
+        _ => const {},
+      },
     );
   }
 
@@ -407,6 +420,9 @@ final class HostedGroupRoom {
   final DateTime updatedAt;
   final Map<String, dynamic> _testJson;
 
+  /// Optional read-only context from the `groups.state` result envelope.
+  final RoomContext? teamContext;
+
   const HostedGroupRoom._({
     required this.roomId,
     required this.name,
@@ -419,9 +435,10 @@ final class HostedGroupRoom {
     required this.disbanded,
     required this.updatedAt,
     required this._testJson,
+    this.teamContext,
   });
 
-  factory HostedGroupRoom.fromJson(Object? value) {
+  factory HostedGroupRoom.fromJson(Object? value, {Object? stateContext}) {
     final raw = _map(value, 'room');
     final rawMembers = raw['members'];
     if (rawMembers is! List || rawMembers.length > 128) {
@@ -466,6 +483,7 @@ final class HostedGroupRoom {
         (updated > 1e12 ? updated : updated * 1000).round(),
       ),
       testJson: Map.unmodifiable(raw),
+      teamContext: RoomContext.tryParse(stateContext),
     );
   }
 

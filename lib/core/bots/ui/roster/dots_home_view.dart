@@ -1067,12 +1067,13 @@ class _RoomCard extends StatelessWidget {
         : entry.working
         ? colors.accentText
         : colors.textSecondary;
+    final unread = entry.unread > 0 ? s.roomListUnread(entry.unread) : null;
     return Padding(
       padding: const EdgeInsets.all(4),
       child: Semantics(
         container: true,
         button: true,
-        label: s.dotsA11yRoom(entry.title, line),
+        label: s.dotsA11yRoom(entry.title, unread == null ? line : '$line. $unread'),
         onTap: onTap,
         onLongPress: onLongPress,
         excludeSemantics: true,
@@ -1113,6 +1114,19 @@ class _RoomCard extends StatelessWidget {
                   ],
                 ],
               ),
+              if (unread != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    unread,
+                    key: ValueKey('roster-room-unread-$id'),
+                    style: TextStyle(
+                      color: colors.accentText,
+                      fontSize: HermesType.captionSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
               const SizedBox(height: 12),
               // Name and age on one line, as a Desktop room row
               // (`canonical-group-row.tsx`).

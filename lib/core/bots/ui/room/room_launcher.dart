@@ -10,6 +10,7 @@ import '../../../services/connection_manager.dart';
 import '../../../services/shared_gateway_pool.dart';
 import 'room_gateway.dart';
 import 'room_screen.dart';
+import 'room_thread_drafts.dart';
 
 /// [RoomGateway] over Mission Control's callbacks (pooled repository with
 /// the incremental `RoomLogCursor` + `driver_status`) plus the pooled
@@ -171,7 +172,8 @@ Future<Map<String, dynamic>> pooledRoomPromptRequest(
 
 /// Room drafts in the encrypted `ChatDraftStore`, same key as before
 /// (`mob-room-<base64(authority, room)>`) so existing drafts survive.
-final class ChatDraftRoomStore implements RoomDraftStore, RoomOutboxStore {
+final class ChatDraftRoomStore
+    implements RoomDraftStore, RoomOutboxStore, RoomThreadDraftStore {
   final ChatDraftStore store;
   final String connectionId;
   final String profile;
@@ -232,6 +234,53 @@ final class ChatDraftRoomStore implements RoomDraftStore, RoomOutboxStore {
   Future<void> retire(List<AttachmentDraft> files) =>
       store.retireAttachments(files);
 
+  // Park only text; attachments keep the established active-composer and
+  // outbox ownership. All room slots stay out of the conversation index.
+  String get _parkedId => '$sessionId.t';
+
+  Future<Map<String, String>> _readParked() async {
+    final ticket = store.captureDisclosure();
+    final record = await store.load(connectionId, _parkedId, profile: profile);
+    ticket.ensureCurrent();
+    if (record.text.isEmpty) return {};
+    final decoded = jsonDecode(record.text);
+    if (decoded is! Map) throw const FormatException('invalid room drafts');
+    return {
+      for (final entry in decoded.entries)
+        if (entry.key is String && entry.value is String)
+          entry.key as String: entry.value as String,
+    };
+  }
+
+  @override
+  Future<String> loadParked(String? threadId) => _queueSerial(() async {
+    return (await _readParked())[threadId ?? ''] ?? '';
+  });
+
+  @override
+  Future<void> saveParked(String? threadId, String text) => _queueSerial(() async {
+    final parked = await _readParked();
+    final key = threadId ?? '';
+    final old = parked.remove(key);
+    if (text.trim().isNotEmpty) {
+      parked[key] = text;
+    } else if (old == null) {
+      return;
+    }
+    const maxThreads = 64;
+    while (parked.length > maxThreads + (parked.containsKey('') ? 1 : 0)) {
+      parked.remove(parked.keys.firstWhere((id) => id.isNotEmpty));
+    }
+    if (parked.isEmpty) {
+      await store.clear(connectionId, _parkedId, profile: profile);
+      return;
+    }
+    final saved = await store.save(
+      connectionId, _parkedId, jsonEncode(parked), const [], profile: profile,
+    );
+    if (!saved) throw const SensitiveReadUnavailable();
+  });
+
   // ── The room's durable outbox ────────────────────────────────────────
   //
   // One encrypted record per queued message, next to the composer's own
@@ -243,7 +292,7 @@ final class ChatDraftRoomStore implements RoomDraftStore, RoomOutboxStore {
   String get _queueIndexId => '$sessionId.q';
   String _queueEntryId(String id) => '$sessionId.q.$id';
 
-  /// Index updates of one room, one after another, across store objects.
+  /// Auxiliary draft updates of one room, one after another, across stores.
   static final Map<String, Future<void>> _queueTails = {};
 
   Future<T> _queueSerial<T>(Future<T> Function() action) {

@@ -5852,7 +5852,10 @@ class TuiGatewayClient
   HostedGroupRoom _parseGroupState(String roomId, Map<String, dynamic> result) {
     final room = _groupIdentifier(roomId, 'room id');
     try {
-      final state = HostedGroupRoom.fromJson(result['room']);
+      final state = HostedGroupRoom.fromJson(
+        result['room'],
+        stateContext: result['context'],
+      );
       if (state.roomId != room) {
         throw const FormatException('room identity mismatch');
       }
