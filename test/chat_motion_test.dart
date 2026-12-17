@@ -1,8 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hermes_android/core/widgets/chat/chat_motion.dart';
 import 'package:hermes_android/core/widgets/chat/console_composer.dart';
+import 'package:hermes_android/core/widgets/chat/live_motion.dart';
+import 'package:hermes_android/core/widgets/chat/turn_step_cards.dart';
 import 'package:hermes_android/core/widgets/frosted_backdrop.dart';
+import 'package:hermes_android/l10n/app_localizations.dart';
 
 import 'support/a11y_main_screen_harness.dart';
 
@@ -32,7 +38,8 @@ void main() {
       expect(_entrancesFor(tester, history), everyElement(1.0));
       await tester.enterText(find.byType(TextField).last, 'A fresh question');
       await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(_key('send'));
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(_key('send').hitTestable());
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 32));
@@ -98,26 +105,59 @@ void main() {
       of: _key(state), matching: find.byType(InkWell),
     )).customBorder!;
 
+    final semantics = tester.ensureSemantics();
+    void expectAction(String? label, String send, String stop) {
+      final labels = <String>[];
+      bool visit(SemanticsNode node) {
+        final data = node.getSemanticsData();
+        if (data.label == send || data.label == stop) {
+          expect(data.hasAction(SemanticsAction.tap), isTrue);
+          labels.add(data.label);
+        }
+        node.visitChildren(visit);
+        return true;
+      }
+
+      final root = tester.binding.renderViews.first.owner!.semanticsOwner!
+          .rootSemanticsNode!;
+      visit(root);
+      expect(labels, [?label]);
+    }
+
     try {
       await tester.pumpWidget(host());
       await tester.pumpAndSettle();
       expect(tester.binding.transientCallbackCount, 0);
+      final strings = Strings.of(tester.element(_key('send')));
+      final send = strings.chaSendTooltip;
+      final stop = strings.chaStopTooltip;
+      expectAction(send, send, stop);
       final sendShape = shape('send');
-      await tester.tap(_key('send'));
+      final actionCenter = tester.getCenter(_key('send'));
+      await tester.tapAt(actionCenter);
       expect(sends, 1);
-      await tester.pumpAndSettle();
       await tester.pumpWidget(host(stop: true));
+      await tester.tapAt(actionCenter);
+      expect(stops, 0, reason: 'A second Send tap must not hit invisible Stop.');
+      expectAction(null, send, stop);
       await tester.pump(const Duration(milliseconds: 45));
-      expect(_key('stop').hitTestable(), findsOneWidget);
+      expect(_key('stop').hitTestable(), findsNothing);
       expect(_key('send').hitTestable(), findsNothing);
+      expectAction(null, send, stop);
       final intermediate = shape('stop');
       expect(intermediate, isNot(sendShape));
       await tester.pumpAndSettle();
       expect(shape('stop'), isNot(intermediate));
       expect(tester.binding.transientCallbackCount, 0);
-      await tester.tap(_key('stop'));
+      expectAction(stop, send, stop);
+      await tester.tapAt(actionCenter);
       expect(stops, 1);
+      await tester.pumpWidget(host());
+      await tester.tapAt(actionCenter);
+      expect(sends, 1, reason: 'A second Stop tap must not hit invisible Send.');
+      expectAction(null, send, stop);
       await tester.pumpAndSettle();
+      expectAction(send, send, stop);
 
       await tester.pumpWidget(host(reduced: true));
       expect(_key('stop'), findsNothing);
@@ -138,8 +178,102 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.binding.transientCallbackCount, 0);
     } finally {
-      FrostedBackdropPolicy.reducedPerformance.value = false;
+      semantics.dispose();
       await tester.pumpWidget(const SizedBox.shrink());
+      FrostedBackdropPolicy.reducedPerformance.value = false;
+      await tester.pump();
+    }
+  });
+
+  testWidgets('live tool and thought clocks run only while active and allowed', (
+    tester,
+  ) async {
+    Widget host({bool active = true}) => a11yHost(
+      Scaffold(
+        body: TurnStepCards(
+          live: active,
+          entries: [
+            TurnStepCardEntry(
+              id: 'clock-tool',
+              kind: TurnStepCardKind.tool,
+              title: 'Read file',
+              semanticsLabel: 'Read file',
+              running: active,
+            ),
+            TurnStepCardEntry(
+              id: 'clock-thought',
+              kind: TurnStepCardKind.thought,
+              title: 'Thought',
+              semanticsLabel: 'Thought',
+              running: active,
+            ),
+          ],
+        ),
+      ),
+      textScale: 1,
+    );
+    List<Animation<double>?> clocks() => [
+      tester.widget<LiveStepMark>(find.byType(LiveStepMark, skipOffstage: false)).seconds,
+      tester.widget<LiveBrain>(find.byType(LiveBrain, skipOffstage: false)).seconds,
+    ];
+    late List<Animation<double>> running;
+    List<double> phases() => running.map((clock) => clock.value).toList();
+    Future<void> expectTicks() async {
+      final current = clocks();
+      expect(current, everyElement(isNotNull));
+      running = current.cast<Animation<double>>();
+      final before = phases();
+      await tester.pump(const Duration(milliseconds: 32));
+      for (var i = 0; i < running.length; i++) {
+        expect(running[i].value, isNot(before[i]));
+      }
+    }
+
+    Future<void> expectStopped() async {
+      await tester.pump();
+      expect(clocks(), everyElement(isNull));
+      final atRest = phases();
+      await tester.pump(const Duration(milliseconds: 32));
+      expect(phases(), atRest);
+    }
+
+    try {
+      await tester.pumpWidget(host());
+      await expectTicks();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await expectStopped();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await expectTicks();
+
+      final navigator = Navigator.of(tester.element(find.byType(TurnStepCards)));
+      unawaited(navigator.push<void>(PageRouteBuilder<void>(
+        pageBuilder: (_, _, _) => const Scaffold(),
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+      )));
+      await expectStopped();
+      navigator.pop();
+      await tester.pump();
+      await expectTicks();
+
+      FrostedBackdropPolicy.reducedPerformance.value = true;
+      await expectStopped();
+      FrostedBackdropPolicy.reducedPerformance.value = false;
+      await tester.pump();
+      await expectTicks();
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pumpWidget(host(active: false));
+      await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      FrostedBackdropPolicy.reducedPerformance.value = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
     }
   });
 

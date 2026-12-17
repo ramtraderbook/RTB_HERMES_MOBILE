@@ -472,10 +472,28 @@ class ConsoleComposer extends StatelessWidget {
                 duration: HermesMotion.base,
                 switchInCurve: HermesMotion.emphasized,
                 transitionBuilder: _primaryActionTransition,
+                layoutBuilder: _primaryActionLayout,
                 child: action(phase),
               ),
             )
           : action(target),
+    );
+  }
+
+  static Widget _primaryActionLayout(Widget? current, List<Widget> previous) {
+    Widget entry(Widget child, {required bool outgoing}) => ExcludeSemantics(
+      key: child.key,
+      excluding: outgoing,
+      child: ExcludeFocus(
+        excluding: outgoing,
+        child: IgnorePointer(ignoring: outgoing, child: child),
+      ),
+    );
+    // Hand off immediately: reversing an animation can change its status
+    // before its first new opacity value, so the fade cannot identify stale UI.
+    return AnimatedSwitcher.defaultLayoutBuilder(
+      current == null ? null : entry(current, outgoing: false),
+      [for (final child in previous) entry(child, outgoing: true)],
     );
   }
 
@@ -487,12 +505,14 @@ class ConsoleComposer extends StatelessWidget {
           child: child,
         ),
         builder: (context, child) {
-          final outgoing = fade.status == AnimationStatus.reverse;
+          // Do not let a follow-up tap hit the invisible incoming button or
+          // fall through to a control underneath the transitioning slot.
+          final blocked = !fade.isCompleted;
           return ExcludeSemantics(
-            excluding: outgoing,
+            excluding: blocked,
             child: ExcludeFocus(
-              excluding: outgoing,
-              child: IgnorePointer(ignoring: outgoing, child: child),
+              excluding: blocked,
+              child: AbsorbPointer(absorbing: blocked, child: child),
             ),
           );
         },

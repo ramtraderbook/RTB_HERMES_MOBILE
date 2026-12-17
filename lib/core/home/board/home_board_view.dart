@@ -134,7 +134,7 @@ class HomeBoardView extends StatefulWidget {
 }
 
 class HomeBoardViewState extends State<HomeBoardView>
-    with TickerProviderStateMixin {
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   final ScrollController _scroll = ScrollController();
   final GlobalKey _boardKey = GlobalKey(debugLabel: 'home-board');
   late final AnimationController _wiggle = AnimationController(
@@ -143,6 +143,7 @@ class HomeBoardViewState extends State<HomeBoardView>
   );
 
   late bool _editing = widget.initiallyEditing;
+  late bool _foreground = _isForeground(WidgetsBinding.instance.lifecycleState);
   String? _pressedId;
   String? _dragId;
   Offset _dragGlobal = Offset.zero;
@@ -162,9 +163,26 @@ class HomeBoardViewState extends State<HomeBoardView>
   @visibleForTesting
   HomeBoardGeometry? get geometry => _geometry;
 
+  static bool _isForeground(AppLifecycleState? state) =>
+      state == null || state == AppLifecycleState.resumed;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncWiggle();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = _isForeground(state);
+    if (_foreground == foreground) return;
+    setState(() => _foreground = foreground);
     _syncWiggle();
   }
 
@@ -177,17 +195,16 @@ class HomeBoardViewState extends State<HomeBoardView>
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _wiggle.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
   void _syncWiggle() {
-    final run =
-        _editing &&
-        _sizingId == null &&
-        !(MediaQuery.maybeDisableAnimationsOf(context) ?? false) &&
-        TickerMode.valuesOf(context).enabled;
+    final visible = TickerMode.valuesOf(context).enabled;
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final run = _editing && _sizingId == null && _foreground && visible && !reduced;
     if (run && !_wiggle.isAnimating) {
       _wiggle.repeat();
     } else if (!run && _wiggle.isAnimating) {

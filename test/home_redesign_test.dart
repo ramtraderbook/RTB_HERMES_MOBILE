@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/home/board/home_board_data.dart';
 import 'package:hermes_android/core/home/board/home_board_kit.dart';
 import 'package:hermes_android/core/home/board/home_board_model.dart';
 import 'package:hermes_android/core/home/board/home_board_store.dart';
+import 'package:hermes_android/core/home/board/home_board_view.dart';
 import 'package:hermes_android/core/home/home_feed_cache.dart';
 import 'package:hermes_android/core/models/cron_job.dart';
 import 'package:hermes_android/core/models/hosted_groups.dart';
@@ -205,6 +207,66 @@ void main() {
       expect(tester.takeException(), isNull);
     } finally {
       await _unmount(tester);
+    }
+  });
+
+  testWidgets('edit-mode wiggle stops in background and resumes only in edit mode', (
+    tester,
+  ) async {
+    final tile = find.byKey(const ValueKey('home-tile-now-now'));
+    double tilt() => tester.widget<Transform>(
+      find.descendant(of: tile, matching: find.byType(Transform)).first,
+    ).transform.entry(0, 1);
+    try {
+      await tester.pumpWidget(a11yHost(
+        Scaffold(
+          body: HomeBoardView(
+            initiallyEditing: true,
+            layout: HomeBoardLayout(const [
+              HomeWidgetInstance(id: 'now', kind: HomeWidgetKind.now, size: HomeWidgetSize.wide),
+            ]),
+            data: HomeBoardData(now: _now),
+            actions: HomeBoardActions(
+              answer: (_, {required allow}) async {},
+              viewApproval: (_) {},
+              openChat: (_) {},
+              openRoom: (_) {},
+              openBot: (_) {},
+              openAutomation: (_) {},
+              openServer: () {},
+              openSessions: () {},
+            ),
+            onChanged: (_) {},
+            newId: () => 'new',
+            clock: () => _now,
+          ),
+        ),
+        textScale: 1,
+      ));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tilt(), isNot(0));
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tilt(), 0);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tilt(), isNot(0));
+
+      tester.state<HomeBoardViewState>(find.byType(HomeBoardView)).setEditing(false);
+      await tester.pumpAndSettle();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(tester.binding.transientCallbackCount, 0);
+    } finally {
+      await _unmount(tester);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
     }
   });
 

@@ -814,40 +814,21 @@ class DelegatedWorkEffect extends StatefulWidget {
 class _DelegatedWorkEffectState extends State<DelegatedWorkEffect>
     with SingleTickerProviderStateMixin, LiveClockMixin<DelegatedWorkEffect> {
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    syncLiveClock(active: widget.active);
+  Widget build(BuildContext context) {
+    final seconds = liveClock(active: widget.active);
+    return RepaintBoundary(
+      child: CustomPaint(
+        key: ValueKey(widget.halo ? 'delegates-sprite-halo' : 'delegates-border'),
+        foregroundPainter: !widget.halo && widget.active
+            ? _DelegatePainter(Theme.of(context).hermes.accent, seconds, false)
+            : null,
+        painter: widget.halo && widget.active
+            ? _DelegatePainter(Theme.of(context).hermes.accent, seconds, true)
+            : null,
+        child: widget.child,
+      ),
+    );
   }
-
-  @override
-  void didUpdateWidget(DelegatedWorkEffect oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    syncLiveClock(active: widget.active);
-  }
-
-  @override
-  void dispose() {
-    disposeLiveClock();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: CustomPaint(
-      key: ValueKey(widget.halo ? 'delegates-sprite-halo' : 'delegates-border'),
-      foregroundPainter: !widget.halo && widget.active
-          ? _DelegatePainter(
-              Theme.of(context).hermes.accent,
-              liveSeconds,
-              false,
-            )
-          : null,
-      painter: widget.halo && widget.active
-          ? _DelegatePainter(Theme.of(context).hermes.accent, liveSeconds, true)
-          : null,
-      child: widget.child,
-    ),
-  );
 }
 
 class _DelegatePainter extends CustomPainter {

@@ -564,28 +564,15 @@ class _TurnLineState extends State<_TurnLine>
   late final Set<String> _present = {for (final step in widget.steps) step.id};
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    syncLiveClock(active: _ticking);
-  }
-
-  @override
   void didUpdateWidget(_TurnLine old) {
     super.didUpdateWidget(old);
     if (!old.folded && widget.folded) {
       _open = StepsBarMemory.isOpen(widget.steps.first.id);
     }
-    syncLiveClock(active: _ticking);
   }
 
   bool get _ticking =>
       !widget.folded && widget.steps.any((s) => s.isToolStep && s.running);
-
-  @override
-  void dispose() {
-    disposeLiveClock();
-    super.dispose();
-  }
 
   void _toggle() {
     HermesHaptics.selection();
@@ -641,7 +628,7 @@ class _TurnLineState extends State<_TurnLine>
         ? readableInkOnTint(colors.warning, colors.background, colors)
         : colors.textSecondary;
     final semanticsLabel = summary.semanticsLabel;
-    final seconds = liveSeconds;
+    final seconds = liveClock(active: _ticking);
     final shown = widget.detailsOnly || !folded || _open;
     final visibleSteps = folded || widget.detailsOnly
         ? steps
@@ -970,24 +957,6 @@ class _ThoughtLineState extends State<_ThoughtLine>
       (!widget.steps.last.running &&
           widget.steps.any((step) => step.initiallyOpen));
 
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    syncLiveClock(active: widget.steps.last.running);
-  }
-
-  @override
-  void didUpdateWidget(_ThoughtLine old) {
-    super.didUpdateWidget(old);
-    syncLiveClock(active: widget.steps.last.running);
-  }
-
-  @override
-  void dispose() {
-    disposeLiveClock();
-    super.dispose();
-  }
-
   void _toggle() {
     HermesHaptics.selection();
     setState(() => _open = !_open);
@@ -1001,7 +970,7 @@ class _ThoughtLineState extends State<_ThoughtLine>
     final steps = widget.steps;
     final entry = steps.last;
     final running = entry.running;
-    final seconds = liveSeconds;
+    final seconds = liveClock(active: running);
     final reduceMotion = HermesMotion.reduced(context);
     final opened = [
       for (final step in steps)

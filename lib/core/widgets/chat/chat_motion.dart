@@ -3,7 +3,6 @@ import 'package:flutter/rendering.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/motion.dart';
-import '../frosted_backdrop.dart';
 import '../motion_entrance.dart';
 import 'live_motion.dart';
 
@@ -19,47 +18,24 @@ class ChatMotionGate extends StatefulWidget {
   State<ChatMotionGate> createState() => _ChatMotionGateState();
 }
 
-class _ChatMotionGateState extends State<ChatMotionGate>
-    with WidgetsBindingObserver {
-  static bool _isForeground(AppLifecycleState? state) =>
-      state == null || state == AppLifecycleState.resumed;
-
-  late bool _foreground = _isForeground(WidgetsBinding.instance.lifecycleState);
+class _ChatMotionGateState extends State<ChatMotionGate> {
+  late final ChatMotionPolicy _motion;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    FrostedBackdropPolicy.reducedPerformance.addListener(_policyChanged);
-  }
-
-  void _policyChanged() => setState(() {});
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    final foreground = _isForeground(state);
-    if (_foreground != foreground) setState(() => _foreground = foreground);
+    _motion = ChatMotionPolicy(() => setState(() {}));
   }
 
   @override
   void dispose() {
-    FrostedBackdropPolicy.reducedPerformance.removeListener(_policyChanged);
-    WidgetsBinding.instance.removeObserver(this);
+    _motion.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final muted =
-        HermesMotion.reduced(context) || !TickerMode.valuesOf(context).enabled;
-    return widget.builder(
-      context,
-      !muted &&
-          !widget.reduced &&
-          _foreground &&
-          !FrostedBackdropPolicy.reducedPerformance.value,
-    );
-  }
+  Widget build(BuildContext context) =>
+      widget.builder(context, _motion.allows(context) && !widget.reduced);
 }
 
 /// The transcript hands out an arrival only in its insertion frame, not when

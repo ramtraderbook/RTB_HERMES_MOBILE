@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/app_theme.dart';
 import '../../theme/hermes_tokens.dart';
+import '../frosted_backdrop.dart';
 import 'chat_live_icon.dart';
 
 // The marks of the live turn (the header capsule and the transcript's
@@ -252,32 +253,76 @@ class _Slide extends GradientTransform {
       Matrix4.translationValues(bounds.width * fraction, 0, 0);
 }
 
-/// Drives a [seconds] clock for a surface that may run it: repeating on its
-/// own (the transcript), and only while [active] and motion is not reduced.
-/// The controller is stopped otherwise, so a settled turn never ticks.
+/// Shared permission for chat effects. The performance policy includes battery
+/// saver and low-memory devices. Owners rebuild on change and read [allows]
+/// during build to also track inherited motion settings and route visibility.
+class ChatMotionPolicy with WidgetsBindingObserver {
+  ChatMotionPolicy(this._onChange)
+    : _foreground = _isForeground(WidgetsBinding.instance.lifecycleState) {
+    WidgetsBinding.instance.addObserver(this);
+    FrostedBackdropPolicy.reducedPerformance.addListener(_onChange);
+  }
+
+  final VoidCallback _onChange;
+  bool _foreground;
+
+  static bool _isForeground(AppLifecycleState? state) =>
+      state == null || state == AppLifecycleState.resumed;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final foreground = _isForeground(state);
+    if (foreground == _foreground) return;
+    _foreground = foreground;
+    _onChange();
+  }
+
+  bool allows(BuildContext context) {
+    final muted =
+        HermesMotion.reduced(context) || !TickerMode.valuesOf(context).enabled;
+    return !muted &&
+        _foreground &&
+        !FrostedBackdropPolicy.reducedPerformance.value;
+  }
+
+  void dispose() {
+    FrostedBackdropPolicy.reducedPerformance.removeListener(_onChange);
+    WidgetsBinding.instance.removeObserver(this);
+  }
+}
+
+/// One repeating clock per surface. Read [liveClock] during build so changes
+/// to activity or motion permission start and stop the actual controller.
 mixin LiveClockMixin<T extends StatefulWidget> on State<T>, TickerProvider {
+  late final ChatMotionPolicy _motion;
   AnimationController? _clockController;
   Animation<double>? _seconds;
 
-  /// The shared clock, or null when nothing should move.
-  Animation<double>? get liveSeconds => _seconds;
-
-  void syncLiveClock({required bool active}) {
-    final run = active && !HermesMotion.reduced(context);
-    if (run) {
-      final controller = _clockController ??= AnimationController(
-        vsync: this,
-        duration: Duration(milliseconds: (kLiveClockPeriod * 1000).round()),
-      );
-      _seconds ??= controller.drive(
-        Tween<double>(begin: 0, end: kLiveClockPeriod),
-      );
-      if (!controller.isAnimating) controller.repeat();
-    } else {
-      _clockController?.stop();
-      _seconds = null;
-    }
+  @override
+  void initState() {
+    super.initState();
+    _motion = ChatMotionPolicy(() => setState(() {}));
   }
 
-  void disposeLiveClock() => _clockController?.dispose();
+  Animation<double>? liveClock({required bool active}) {
+    if (!_motion.allows(context) || !active) {
+      _clockController?.stop();
+      return null;
+    }
+    final controller = _clockController ??= AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: (kLiveClockPeriod * 1000).round()),
+    );
+    if (!controller.isAnimating) controller.repeat();
+    return _seconds ??= controller.drive(
+      Tween<double>(begin: 0, end: kLiveClockPeriod),
+    );
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    _clockController?.dispose();
+    super.dispose();
+  }
 }
