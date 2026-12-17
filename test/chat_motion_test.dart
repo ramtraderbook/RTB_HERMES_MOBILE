@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hermes_android/core/theme/motion.dart';
 import 'package:hermes_android/core/widgets/chat/chat_motion.dart';
 import 'package:hermes_android/core/widgets/chat/console_composer.dart';
 import 'package:hermes_android/core/widgets/chat/live_motion.dart';
@@ -74,7 +75,7 @@ void main() {
     }
   });
 
-  testWidgets('composer morphs only on a state change and keeps one action', (
+  testWidgets('composer morph keeps the current action opaque and tappable', (
     tester,
   ) async {
     final controller = TextEditingController();
@@ -106,7 +107,7 @@ void main() {
     )).customBorder!;
 
     final semantics = tester.ensureSemantics();
-    void expectAction(String? label, String send, String stop) {
+    void expectAction(String label, String send, String stop) {
       final labels = <String>[];
       bool visit(SemanticsNode node) {
         final data = node.getSemanticsData();
@@ -121,7 +122,24 @@ void main() {
       final root = tester.binding.renderViews.first.owner!.semanticsOwner!
           .rootSemanticsNode!;
       visit(root);
-      expect(labels, [?label]);
+      expect(labels, [label]);
+    }
+
+    void expectOpaqueAction(String mode) {
+      final action = _key(mode);
+      final icon = find.descendant(of: action, matching: find.byType(Icon));
+      expect(icon, findsOneWidget);
+      for (RenderObject? layer = tester.renderObject(icon);
+          layer != null;
+          layer = layer.parent) {
+        if (layer is RenderAnimatedOpacity) {
+          expect(layer.opacity.value, 1.0, reason: '$mode must not fade in.');
+        } else if (layer is RenderOpacity) {
+          expect(layer.opacity, 1.0, reason: '$mode must be fully opaque.');
+        }
+      }
+      expect(action.hitTestable(), findsOneWidget);
+      expect(_key(mode == 'stop' ? 'send' : 'stop').hitTestable(), findsNothing);
     }
 
     try {
@@ -136,28 +154,32 @@ void main() {
       final actionCenter = tester.getCenter(_key('send'));
       await tester.tapAt(actionCenter);
       expect(sends, 1);
+      const frame = Duration(milliseconds: 16);
+      Future<void> checkTransition(String mode, String label) async {
+        for (var elapsed = Duration.zero; ; elapsed += frame) {
+          expectOpaqueAction(mode);
+          expectAction(label, send, stop);
+          if (elapsed >= HermesMotion.base) break;
+          await tester.pump(frame);
+        }
+      }
+
       await tester.pumpWidget(host(stop: true));
+      expectOpaqueAction('stop');
       await tester.tapAt(actionCenter);
-      expect(stops, 0, reason: 'A second Send tap must not hit invisible Stop.');
-      expectAction(null, send, stop);
-      await tester.pump(const Duration(milliseconds: 45));
-      expect(_key('stop').hitTestable(), findsNothing);
-      expect(_key('send').hitTestable(), findsNothing);
-      expectAction(null, send, stop);
-      final intermediate = shape('stop');
-      expect(intermediate, isNot(sendShape));
+      expect((sends, stops), (1, 1), reason: 'Stop is usable from its first frame.');
+      final firstStopShape = shape('stop');
+      await checkTransition('stop', stop);
+      expect(shape('stop'), isNot(firstStopShape));
       await tester.pumpAndSettle();
-      expect(shape('stop'), isNot(intermediate));
       expect(tester.binding.transientCallbackCount, 0);
-      expectAction(stop, send, stop);
-      await tester.tapAt(actionCenter);
-      expect(stops, 1);
       await tester.pumpWidget(host());
+      expectOpaqueAction('send');
       await tester.tapAt(actionCenter);
-      expect(sends, 1, reason: 'A second Stop tap must not hit invisible Send.');
-      expectAction(null, send, stop);
+      expect((sends, stops), (2, 1), reason: 'The visible Send is usable immediately.');
+      await checkTransition('send', send);
+      expect(shape('send'), sendShape);
       await tester.pumpAndSettle();
-      expectAction(send, send, stop);
 
       await tester.pumpWidget(host(reduced: true));
       expect(_key('stop'), findsNothing);

@@ -489,34 +489,27 @@ class ConsoleComposer extends StatelessWidget {
         child: IgnorePointer(ignoring: outgoing, child: child),
       ),
     );
-    // Hand off immediately: reversing an animation can change its status
-    // before its first new opacity value, so the fade cannot identify stale UI.
+    // Only the topmost action is interactive, from its first opaque frame.
+    // The outgoing action is only a visual part of the scale morph.
     return AnimatedSwitcher.defaultLayoutBuilder(
       current == null ? null : entry(current, outgoing: false),
       [for (final child in previous) entry(child, outgoing: true)],
     );
   }
 
-  static Widget _primaryActionTransition(Widget child, Animation<double> fade) =>
-      AnimatedBuilder(
-        animation: fade,
-        child: HermesGlowRoom(
-          wrap: (room) => FadeTransition(opacity: fade, child: room),
-          child: child,
-        ),
-        builder: (context, child) {
-          // Do not let a follow-up tap hit the invisible incoming button or
-          // fall through to a control underneath the transitioning slot.
-          final blocked = !fade.isCompleted;
-          return ExcludeSemantics(
-            excluding: blocked,
-            child: ExcludeFocus(
-              excluding: blocked,
-              child: AbsorbPointer(absorbing: blocked, child: child),
-            ),
-          );
-        },
-      );
+  static Widget _primaryActionTransition(
+    Widget child,
+    Animation<double> progress,
+  ) => AnimatedBuilder(
+    animation: progress,
+    child: child,
+    builder: (context, child) => Transform.scale(
+      scale: HermesMotion.chatActionMorphScale +
+          (1 - HermesMotion.chatActionMorphScale) * progress.value,
+      transformHitTests: false,
+      child: child,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {

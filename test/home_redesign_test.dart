@@ -15,6 +15,7 @@ import 'package:hermes_android/core/services/mission_snapshot_cache.dart';
 import 'package:hermes_android/core/services/webapp_link_migration.dart';
 import 'package:hermes_android/core/theme/look_feel.dart';
 import 'package:hermes_android/core/theme/theme_contrast.dart';
+import 'package:hermes_android/core/widgets/frosted_backdrop.dart';
 import 'package:hermes_android/core/widgets/instance_status_panel.dart';
 import 'package:hermes_android/l10n/app_localizations.dart';
 
@@ -210,7 +211,7 @@ void main() {
     }
   });
 
-  testWidgets('edit-mode wiggle stops in background and resumes only in edit mode', (
+  testWidgets('edit-mode wiggle stops in background or on battery saver', (
     tester,
   ) async {
     final tile = find.byKey(const ValueKey('home-tile-now-now'));
@@ -246,12 +247,28 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(tilt(), isNot(0));
 
+      FrostedBackdropPolicy.reducedPerformance.value = true;
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tilt(), 0, reason: 'Battery saver levels the edit tiles.');
+      expect(tester.binding.transientCallbackCount, 0);
+
+      FrostedBackdropPolicy.reducedPerformance.value = false;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tilt(), isNot(0));
+
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       await tester.pump(const Duration(milliseconds: 100));
       expect(tilt(), 0);
       expect(tester.binding.transientCallbackCount, 0);
 
+      FrostedBackdropPolicy.reducedPerformance.value = true;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(tilt(), 0);
+      expect(tester.binding.transientCallbackCount, 0);
+
+      FrostedBackdropPolicy.reducedPerformance.value = false;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
       expect(tilt(), isNot(0));
@@ -265,6 +282,7 @@ void main() {
       expect(tester.binding.transientCallbackCount, 0);
     } finally {
       await _unmount(tester);
+      FrostedBackdropPolicy.reducedPerformance.value = false;
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pump();
     }

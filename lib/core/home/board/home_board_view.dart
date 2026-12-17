@@ -15,6 +15,7 @@ import 'package:flutter/rendering.dart';
 import '../../../l10n/app_localizations.dart';
 import '../../theme/soft_tokens.dart';
 import '../../design/tokens.dart' show HermesSpace;
+import '../../widgets/frosted_backdrop.dart';
 import '../../widgets/hermes_app_bar.dart';
 import 'home_board_catalog.dart';
 import 'home_board_data.dart';
@@ -170,7 +171,10 @@ class HomeBoardViewState extends State<HomeBoardView>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    FrostedBackdropPolicy.reducedPerformance.addListener(_performanceChanged);
   }
+
+  void _performanceChanged() => setState(_syncWiggle);
 
   @override
   void didChangeDependencies() {
@@ -195,6 +199,7 @@ class HomeBoardViewState extends State<HomeBoardView>
 
   @override
   void dispose() {
+    FrostedBackdropPolicy.reducedPerformance.removeListener(_performanceChanged);
     WidgetsBinding.instance.removeObserver(this);
     _wiggle.dispose();
     _scroll.dispose();
@@ -204,7 +209,12 @@ class HomeBoardViewState extends State<HomeBoardView>
   void _syncWiggle() {
     final visible = TickerMode.valuesOf(context).enabled;
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-    final run = _editing && _sizingId == null && _foreground && visible && !reduced;
+    final run = _editing &&
+        _sizingId == null &&
+        _foreground &&
+        visible &&
+        !reduced &&
+        !FrostedBackdropPolicy.reducedPerformance.value;
     if (run && !_wiggle.isAnimating) {
       _wiggle.repeat();
     } else if (!run && _wiggle.isAnimating) {
