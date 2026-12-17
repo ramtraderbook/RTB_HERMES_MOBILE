@@ -7,7 +7,8 @@ import '../services/cold_start_store.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/semantics.dart'
+    show CustomSemanticsAction, SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -174,7 +175,12 @@ List<Session> mergeRemoteSessionsWithDrafts(
     }
     final successor = byAlias[key];
     if (successor != null) {
-      if (successor.archived || successor.hidden == true) continue;
+      if (successor.hidden == true) continue;
+      if (successor.archived) {
+        final successorKey = identity(successor);
+        byId[successorKey] = byId[successorKey]!.copyWith(hasLocalDraft: true);
+        continue;
+      }
       // The old composer owns the text, but visibility follows its lineage.
       byId[key] = draft.copyWith(
         hasLocalDraft: true,
@@ -428,6 +434,11 @@ class _SessionListScreenState extends State<SessionListScreen>
   final ScrollController _libraryScrollController = ScrollController();
 
   final Map<String, bool> _pendingArchiveByLogicalId = {};
+  int _archiveWriteGeneration = 0;
+  int _firstPageArchiveGeneration = 0;
+  int _appliedArchiveGeneration = 0;
+
+  ChatDraftStore get _draftStore => ChatDraftStore(widget.connManager.prefs);
 
   /// Bumped by in-place mutations of [_sessions], [_searchResults] or
   /// [_pendingArchiveByLogicalId]; reassignments are caught by identity.
@@ -437,6 +448,8 @@ class _SessionListScreenState extends State<SessionListScreen>
   SessionCategory _activeCategory = SessionCategory.chats;
   bool _showArchived = false;
   Set<String>? _selection;
+  Timer? _selectionAnnouncementTimer;
+  int _lastAnnouncedSelectionCount = 0;
   bool _bulkArchiving = false;
 
   /// Archive shows the hidden chats instead of the archived ones. Hermes'
@@ -754,7 +767,7 @@ class _SessionListScreenState extends State<SessionListScreen>
       unawaited(_refreshRemoteActivity());
     } else {
       await _showLocalDrafts();
-      _retryTimer = Timer(_health.retryDelay, _checkHealth);
+      if (mounted) _retryTimer = Timer(_health.retryDelay, _checkHealth);
     }
   }
 
@@ -793,16 +806,24 @@ class _SessionListScreenState extends State<SessionListScreen>
     }
     if (!mounted || (drafts.isEmpty && _sessions.isEmpty)) return;
     final owner = Session.profileOwner(scope.profile);
+    final archivedIds = _draftStore.lastKnownArchivedIds(
+      widget.connection.id,
+      owner,
+    );
+    Session markKnownArchived(Session row) =>
+        row.identityIds.any(archivedIds.contains)
+        ? row.copyWith(archived: true)
+        : row;
     setState(() {
       final visibleRemote = _sessions.where(
         (session) =>
-            session.source != 'mobile-draft' &&
+            !session.isDraftOnly &&
             Session.profileOwner(session.profile) == owner,
       );
       _sessions = _withoutDeleted(
         mergeRemoteSessionsWithDrafts(
-          visibleRemote,
-          drafts,
+          visibleRemote.map(markKnownArchived),
+          drafts.map(markKnownArchived),
           // Sin lista del servidor, el borrador de una conversación ya conocida
           // sigue siendo la única fila que la pantalla puede ofrecer.
           rescuePersistedDrafts: true,
@@ -858,6 +879,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     _moveLease = null;
     _retryTimer?.cancel();
     _searchTimer?.cancel();
+    _selectionAnnouncementTimer?.cancel();
     _activityEventGate?.cancel();
     _eventRefreshTimer?.cancel();
     _activityRefreshTimer?.cancel();
@@ -1412,7 +1434,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     final requestEpoch = ++_searchRequestEpoch;
     final scope = _libraryQuery;
     setState(() {
-      _selection = null;
+      _setSelection(null);
       _searchResults = null;
       _searching = query.isNotEmpty && _searchesServer;
       _searchExhaustive = query.isEmpty || !_searchesServer;
@@ -1448,8 +1470,21 @@ class _SessionListScreenState extends State<SessionListScreen>
         _libraryExhaustive) {
       return;
     }
+    final archiveGeneration = _archiveWriteGeneration;
+    // Archive changes shift the server's offset, even when the previous
+    // page was already on screen before the write.
+    if (_appliedArchiveGeneration != archiveGeneration) {
+      await _fetchSessions(showLoader: false);
+      return;
+    }
+    final fetchEpoch = _sessionFetchEpoch;
     setState(() => _loadingMore = true);
     final scope = _libraryQuery;
+    bool current() =>
+        mounted &&
+        archiveGeneration == _archiveWriteGeneration &&
+        fetchEpoch == _sessionFetchEpoch &&
+        scope.fingerprint == _libraryQuery.fingerprint;
     final pinReadFence = _pinSync?.beginRemoteRead();
     try {
       final snapshot = await repository.loadNext();
@@ -1457,10 +1492,10 @@ class _SessionListScreenState extends State<SessionListScreen>
         snapshot.sessions,
         await _draftSessions(profile: scope.profile) ?? const [],
       );
-      if (scope.fingerprint != _libraryQuery.fingerprint) return;
+      if (!current()) return;
       await _migrateLineagePreferences(merged);
       await _pinSync?.updateSessions(merged, readFence: pinReadFence);
-      if (!mounted) return;
+      if (!current()) return;
       final sorted = _withoutDeleted(merged)
         ..sort(compareSessionsByRecentActivity);
       setState(() {
@@ -1468,6 +1503,9 @@ class _SessionListScreenState extends State<SessionListScreen>
         _librarySource = snapshot.source;
         _libraryExhaustive = snapshot.exhaustive;
       });
+      if (snapshot.source == SessionLibrarySource.dashboard) {
+        unawaited(_rememberArchiveStates(scope.profile, snapshot.sessions));
+      }
       _replayDeferredRoster();
       listRead.end(rows: snapshot.sessions);
     } catch (_) {
@@ -1595,14 +1633,15 @@ class _SessionListScreenState extends State<SessionListScreen>
   ) async {
     final repository = _repository;
     if (repository == null) return;
+    final archiveGeneration = _archiveWriteGeneration;
+    bool sameSearch() =>
+        mounted &&
+        requestEpoch == _searchRequestEpoch &&
+        query == _searchQuery.trim() &&
+        scope.fingerprint == _libraryQuery.fingerprint;
     try {
       final result = await repository.search(query, libraryQuery: scope);
-      if (!mounted ||
-          requestEpoch != _searchRequestEpoch ||
-          query != _searchQuery.trim() ||
-          scope.fingerprint != _libraryQuery.fingerprint) {
-        return;
-      }
+      if (!sameSearch() || archiveGeneration != _archiveWriteGeneration) return;
       final needle = query.toLowerCase();
       final matchingDrafts =
           (await _draftSessions(profile: scope.profile) ?? const <Session>[])
@@ -1616,7 +1655,7 @@ class _SessionListScreenState extends State<SessionListScreen>
         matchingDrafts,
       );
       await _migrateLineagePreferences(sessions);
-      if (!mounted || requestEpoch != _searchRequestEpoch) return;
+      if (!sameSearch() || archiveGeneration != _archiveWriteGeneration) return;
       final withLoaded = appendLoadedSearchMatches(
         sessions,
         _sessions.where(
@@ -1634,12 +1673,7 @@ class _SessionListScreenState extends State<SessionListScreen>
       });
       listRead.end(rows: result.sessions);
     } catch (_) {
-      if (!mounted ||
-          requestEpoch != _searchRequestEpoch ||
-          query != _searchQuery.trim() ||
-          scope.fingerprint != _libraryQuery.fingerprint) {
-        return;
-      }
+      if (!sameSearch() || archiveGeneration != _archiveWriteGeneration) return;
       final needle = query.toLowerCase();
       setState(() {
         _searchResults = _sessions
@@ -1652,6 +1686,10 @@ class _SessionListScreenState extends State<SessionListScreen>
         _searchExhaustive = false;
         _searching = false;
       });
+    } finally {
+      if (sameSearch() && archiveGeneration != _archiveWriteGeneration) {
+        unawaited(_runSearch(query, requestEpoch, scope));
+      }
     }
   }
 
@@ -1742,8 +1780,17 @@ class _SessionListScreenState extends State<SessionListScreen>
         Session.profileOwner(_profileScope.name) != owner) {
       return;
     }
+    final archivedIds = _draftStore.lastKnownArchivedIds(
+      widget.connection.id,
+      owner,
+    );
     final rows = _withoutDeleted(
-      cached.where((s) => s.listsAsOwnRow && s.source != 'mobile-draft'),
+      cached.where(
+        (s) =>
+            s.listsAsOwnRow &&
+            !s.isDraftOnly &&
+            !s.identityIds.any(archivedIds.contains),
+      ),
     )..sort(compareSessionsByRecentActivity);
     if (rows.isEmpty) return;
     setState(() {
@@ -1826,6 +1873,17 @@ class _SessionListScreenState extends State<SessionListScreen>
     }
     final pinReadFence = _pinSync?.beginRemoteRead();
     final scope = _libraryQuery;
+    final archiveGeneration = _archiveWriteGeneration;
+    // The repository can join an in-flight HTTP GET. Never join one that
+    // was sent before a confirmed PATCH, even if this caller is newer.
+    final canJoin = _firstPageArchiveGeneration == archiveGeneration;
+    _firstPageArchiveGeneration = archiveGeneration;
+    bool ownsFetch() =>
+        mounted &&
+        fetchEpoch == _sessionFetchEpoch &&
+        scope.fingerprint == _libraryQuery.fingerprint;
+    bool current() =>
+        ownsFetch() && archiveGeneration == _archiveWriteGeneration;
     try {
       final repository = _repository;
       final SessionLibrarySnapshot? library = repository == null
@@ -1833,7 +1891,7 @@ class _SessionListScreenState extends State<SessionListScreen>
           : await repository.refresh(
               scope,
               keepIds: _sessionKeepIds,
-              joinInFlight: joinInFlight && invalidationEpoch == null,
+              joinInFlight: joinInFlight && canJoin && invalidationEpoch == null,
             );
       final rawRemoteSessions =
           library?.sessions ??
@@ -1858,10 +1916,7 @@ class _SessionListScreenState extends State<SessionListScreen>
         remoteSessions,
         await _draftSessions(profile: scope.profile) ?? const [],
       );
-      if (scope.fingerprint != _libraryQuery.fingerprint ||
-          fetchEpoch != _sessionFetchEpoch) {
-        return false;
-      }
+      if (!current()) return false;
       await _migrateLineagePreferences(sessions);
       await _pinSync?.updateSessions(sessions, readFence: pinReadFence);
 
@@ -1873,7 +1928,11 @@ class _SessionListScreenState extends State<SessionListScreen>
       final sorted = _withoutDeleted(visible)
         ..sort(compareSessionsByRecentActivity);
 
-      if (!mounted || fetchEpoch != _sessionFetchEpoch) return false;
+      if (!mounted || !current()) return false;
+      _appliedArchiveGeneration = archiveGeneration;
+      if (library?.source == SessionLibrarySource.dashboard) {
+        unawaited(_rememberArchiveStates(scope.profile, remoteSessions));
+      }
       if (!_showArchived && _activeCategory == SessionCategory.chats) {
         // The Chats launcher widget shows this same list (no request of
         // its own).
@@ -1930,7 +1989,7 @@ class _SessionListScreenState extends State<SessionListScreen>
       }
       return true;
     } catch (e) {
-      if (!mounted || fetchEpoch != _sessionFetchEpoch) return false;
+      if (!current()) return false;
       if (_sessions.isEmpty) {
         setState(() {
           _error = e;
@@ -1941,6 +2000,12 @@ class _SessionListScreenState extends State<SessionListScreen>
       }
       await _showLocalDrafts();
       return false;
+    } finally {
+      if (ownsFetch() && archiveGeneration != _archiveWriteGeneration) {
+        // Refresh the repository's page/cursor too; its stale GET may have
+        // updated them even though this screen never painted the result.
+        unawaited(_fetchSessions(showLoader: false));
+      }
     }
   }
 
@@ -1997,6 +2062,21 @@ class _SessionListScreenState extends State<SessionListScreen>
       if (!row.isDraftOnly && _sameArchiveTarget(row, session)) return row;
     }
     return session;
+  }
+
+  Future<void> _rememberArchiveStates(
+    String? profile,
+    Iterable<Session> observed,
+  ) async {
+    try {
+      await _draftStore.rememberArchiveStates(
+        widget.connection.id,
+        profile,
+        observed,
+      );
+    } catch (error) {
+      debugPrint('[session-list] archive cache not saved (${error.runtimeType})');
+    }
   }
 
   Future<void> _setLocalArchived(Session session, bool archived) async {
@@ -2105,6 +2185,13 @@ class _SessionListScreenState extends State<SessionListScreen>
     });
     try {
       if (repository == null) {
+        if (!archived &&
+            session.archived &&
+            _draftStore
+                .lastKnownArchivedIds(widget.connection.id, session.profile)
+                .any(session.identityIds.contains)) {
+          return _ArchiveOutcome.failed;
+        }
         await _setLocalArchived(session, archived);
         return _ArchiveOutcome.localOnly;
       }
@@ -2116,11 +2203,15 @@ class _SessionListScreenState extends State<SessionListScreen>
         await _setLocalArchived(session, archived);
         return _ArchiveOutcome.localOnly;
       }
-      // The server is authoritative after a confirmed write. Clear the legacy
-      // overlay so it cannot hide a later remote restore.
+      // Fence older reads before awaiting any local persistence. Clear the
+      // legacy overlay so it cannot hide a later remote restore.
+      _archiveWriteGeneration++;
+      if (mounted) _replaceSessionArchived(session, archived);
+      await _rememberArchiveStates(session.profile, [
+        session.copyWith(archived: archived),
+      ]);
       await _archive!.unarchiveSession(session);
       if (archived) await _archive!.unpinSession(session);
-      if (mounted) _replaceSessionArchived(session, archived);
       return _ArchiveOutcome.synced;
     } catch (_) {
       // A timeout is ambiguous; report no success until the list is reread.
@@ -2151,9 +2242,40 @@ class _SessionListScreenState extends State<SessionListScreen>
               row.logicalId: _archiveTarget(row),
         };
 
+  int _selectionCount(Iterable<String> selectableIds) =>
+      selectableIds.where(_selection!.contains).length;
+
+  // Called inside setState, never from the header build. Read the current
+  // count when the debounce fires so rapid changes do not queue stale speech.
+  void _setSelection(Set<String>? selection) {
+    _selection = selection;
+    _selectionAnnouncementTimer?.cancel();
+    _selectionAnnouncementTimer = null;
+    if (selection == null) {
+      _lastAnnouncedSelectionCount = 0;
+      return;
+    }
+    _selectionAnnouncementTimer = Timer(HermesMotion.base, () {
+      _selectionAnnouncementTimer = null;
+      if (!_libraryRefreshAllowed || _bulkArchiving || _selection == null) {
+        return;
+      }
+      final count = _selectionCount(_selectableSessions.keys);
+      if (count == _lastAnnouncedSelectionCount) return;
+      _lastAnnouncedSelectionCount = count;
+      unawaited(
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          Strings.of(context).slSelectionCount(count),
+          Directionality.of(context),
+        ),
+      );
+    });
+  }
+
   void _endSelection() {
     if (_selection != null && !_bulkArchiving) {
-      setState(() => _selection = null);
+      setState(() => _setSelection(null));
     }
   }
 
@@ -2162,6 +2284,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     if (selection == null || _bulkArchiving) return;
     setState(() {
       if (!selection.remove(session.logicalId)) selection.add(session.logicalId);
+      _setSelection(selection);
     });
   }
 
@@ -2229,7 +2352,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     setState(() {
       _bulkArchiving = false;
       if (identical(_selection, selection)) {
-        _selection = failed.isEmpty ? null : failed;
+        _setSelection(failed.isEmpty ? null : failed);
       }
     });
     final result = Strings.of(context);
@@ -2289,7 +2412,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     if (hidden == _showHiddenInArchive) return;
     setState(() {
       _showHiddenInArchive = hidden;
-      _selection = null;
+      _setSelection(null);
     });
     // Entering Hidden drops a pending search; leaving it searches the text.
     _onSearchChanged(_searchQuery);
@@ -2549,20 +2672,39 @@ class _SessionListScreenState extends State<SessionListScreen>
       );
       return;
     }
+    final target = session.hasLocalDraft && _isArchived(session)
+        ? await _draftOwnerForArchivedRow(session)
+        : session;
+    if (!mounted) return;
     final panes = _panes.currentState;
     if (panes != null && panes.active) {
       // The chat is the view in use (and the list over it goes).
       _views.chatOpened();
-      await _openChatInPane(panes, session);
+      await _openChatInPane(panes, session, target);
       return;
     }
     final deleted = await openChatFromSection<bool>(
       context,
-      builder: (_) => _chatScreenFor(session),
+      builder: (_) => _chatScreenFor(target),
     );
     if (deleted == true && mounted) {
       _evictDeletedSessions([session]);
     }
+  }
+
+  Future<Session> _draftOwnerForArchivedRow(Session row) async {
+    final ids = row.identityIds;
+    if (ids.length == 1) return row;
+    final drafts = await _draftSessions(profile: row.profile);
+    if (drafts == null || drafts.any((draft) => draft.id == row.id)) return row;
+    // Use the same physical composer that active alias drafts open. Moving
+    // its data to the tip would split any prepared send from its outbox key.
+    for (final draft in drafts) {
+      if (ids.contains(draft.id)) {
+        return draft.copyWith(archived: true, lineageRootId: row.logicalId);
+      }
+    }
+    return row;
   }
 
   final GlobalKey<AdaptiveListDetailState> _panes =
@@ -2585,6 +2727,7 @@ class _SessionListScreenState extends State<SessionListScreen>
   Future<void> _openChatInPane(
     AdaptiveListDetailState panes,
     Session session,
+    Session target,
   ) async {
     if (_paneSession?.id == session.id && panes.hasDetail) return;
     // The list marks the conversation open beside it.
@@ -2592,7 +2735,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     final deleted = await panes.show<bool>(
       MaterialPageRoute<bool>(
         settings: RouteSettings(name: 'session-pane:${session.id}'),
-        builder: (_) => _chatScreenFor(session),
+        builder: (_) => _chatScreenFor(target),
       ),
     );
     if (identical(_paneSession, session) && mounted) {
@@ -3427,7 +3570,7 @@ class _SessionListScreenState extends State<SessionListScreen>
 
   PreferredSizeWidget _buildSelectionHeader(Strings s) {
     final selectable = _selectableSessions;
-    final count = selectable.keys.where(_selection!.contains).length;
+    final count = _selectionCount(selectable.keys);
     final all = count > 0 && count == selectable.length;
     return HermesAppBar(
       automaticallyImplyLeading: false,
@@ -3437,14 +3580,11 @@ class _SessionListScreenState extends State<SessionListScreen>
         tooltip: s.slSelectionClose,
         onPressed: _bulkArchiving ? null : _endSelection,
       ),
-      title: Semantics(
-        liveRegion: true,
-        child: Text(
-          s.slSelectionCount(count),
-          key: const ValueKey('session-selection-count'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+      title: Text(
+        s.slSelectionCount(count),
+        key: const ValueKey('session-selection-count'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
       centerTitle: false,
       titleSpacing: 0,
@@ -3458,7 +3598,7 @@ class _SessionListScreenState extends State<SessionListScreen>
           onPressed: _bulkArchiving || selectable.isEmpty
               ? null
               : () => setState(() {
-                  _selection = all ? <String>{} : selectable.keys.toSet();
+                  _setSelection(all ? <String>{} : selectable.keys.toSet());
                 }),
         ),
         if (_bulkArchiving)
@@ -3533,7 +3673,7 @@ class _SessionListScreenState extends State<SessionListScreen>
                   _openForeignImport();
                 case 'select':
                   if (!_hiddenView && !_bulkArchiving) {
-                    setState(() => _selection = <String>{});
+                    setState(() => _setSelection(<String>{}));
                   }
               }
             },
@@ -4017,13 +4157,19 @@ class _SessionListScreenState extends State<SessionListScreen>
   Widget _buildBody() {
     final colors = Theme.of(context).hermes;
     final s = Strings.of(context);
-    if (_health.checking && !_health.healthy && !_showingColdList) {
+    final canRescueDrafts = _sessions.any((row) => row.hasLocalDraft);
+    if (_health.checking &&
+        !_health.healthy &&
+        !_showingColdList &&
+        !canRescueDrafts) {
       return _ConnectingState(host: widget.connection.host);
     }
 
     // The first check of the run is still on the wire and the cold list is
     // on screen: that is not «no connection» yet.
-    if (!_health.healthy && !(_health.checking && _showingColdList)) {
+    if (!_health.healthy &&
+        !(_health.checking && _showingColdList) &&
+        !canRescueDrafts) {
       return _ConnectionIssueState(
         baseUrl: widget.connection.baseUrl,
         onRetry: _checkHealth,
