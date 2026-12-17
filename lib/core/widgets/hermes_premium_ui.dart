@@ -1988,6 +1988,7 @@ class HermesTactileAction extends StatefulWidget {
     this.iconSize = 21,
     this.enabled = true,
     this.visual = HermesTactileActionVisual.filled,
+    this.shape = const CircleBorder(),
     super.key,
   });
 
@@ -2001,6 +2002,7 @@ class HermesTactileAction extends StatefulWidget {
   final double iconSize;
   final bool enabled;
   final HermesTactileActionVisual visual;
+  final OutlinedBorder shape;
 
   @override
   State<HermesTactileAction> createState() => _HermesTactileActionState();
@@ -2059,9 +2061,9 @@ class _HermesTactileActionState extends State<HermesTactileAction> {
           dimension: hitExtent,
           child: Material(
             color: Colors.transparent,
-            shape: const CircleBorder(),
+            shape: widget.shape,
             child: InkWell(
-              customBorder: const CircleBorder(),
+              customBorder: widget.shape,
               canRequestFocus: enabled,
               focusColor: foreground.withValues(alpha: 0.18),
               onHighlightChanged: enabled ? _setPressed : null,
@@ -2080,15 +2082,17 @@ class _HermesTactileActionState extends State<HermesTactileAction> {
                     height: widget.size,
                     decoration: quiet || gel
                         ? null
-                        : BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: background,
-                            border: Border.all(
-                              color: colors.divider.withValues(alpha: 0.45),
+                        : ShapeDecoration(
+                            shape: widget.shape.copyWith(
+                              side: BorderSide(
+                                color: colors.divider.withValues(alpha: 0.45),
+                              ),
                             ),
+                            color: background,
                           ),
                     child: gel
                         ? HermesGelSurface(
+                            shape: widget.shape,
                             accent: background,
                             ink: foreground,
                             tone: HermesGelTone.accent,
@@ -2101,6 +2105,7 @@ class _HermesTactileActionState extends State<HermesTactileAction> {
                         // gel's rims and sheen over its flat disc.
                         : HermesGelSurface(
                             key: const ValueKey('hermes-tactile-gel-idle'),
+                            shape: widget.shape,
                             enabled: false,
                             pressable: false,
                             child: content,

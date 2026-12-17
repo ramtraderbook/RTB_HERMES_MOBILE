@@ -50,6 +50,13 @@ abstract final class HermesMotion {
   /// One turn of the ring that says a row is working.
   static const Duration spin = Duration(milliseconds: 850);
 
+  /// One sweep across the active chat status or streaming Markdown tail.
+  static const Duration chatShimmer = Duration(seconds: 3);
+  static const double chatShimmerTint = 0.26;
+
+  /// The minimum visual scale on entering the composer's voice slot.
+  static const double chatActionMorphScale = 0.96;
+
   /// One breath of the notch, the pulse of «running».
   static const Duration breath = Duration(milliseconds: 2000);
 

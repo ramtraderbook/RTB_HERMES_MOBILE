@@ -200,12 +200,23 @@ class LiveSheen extends StatelessWidget {
     required this.peak,
     required this.child,
     super.key,
-  });
+  }) : _phase = false;
+
+  /// A normalized sweep over existing ink, including Markdown's mixed colors.
+  const LiveSheen.sweep({
+    required Animation<double> phase,
+    required this.peak,
+    required this.child,
+    super.key,
+  }) : seconds = phase,
+       base = Colors.transparent,
+       _phase = true;
 
   final Animation<double>? seconds;
   final Color base;
   final Color peak;
   final Widget child;
+  final bool _phase;
 
   @override
   Widget build(BuildContext context) {
@@ -215,9 +226,10 @@ class LiveSheen extends StatelessWidget {
       animation: clock,
       child: child,
       builder: (context, child) {
-        final slide = (clock.value / _sheenSeconds % 1) * 2 - 1;
+        final progress = _phase ? clock.value : clock.value / _sheenSeconds % 1;
+        final slide = progress * 2 - 1;
         return ShaderMask(
-          blendMode: BlendMode.srcIn,
+          blendMode: _phase ? BlendMode.srcATop : BlendMode.srcIn,
           shaderCallback: (bounds) => LinearGradient(
             colors: [base, peak, base],
             stops: const [0.35, 0.5, 0.65],

@@ -15,6 +15,7 @@ class MotionEntrance extends StatefulWidget {
     this.delay = Duration.zero,
     this.offset = 8,
     this.animate = true,
+    this.motionAllowed = true,
   });
 
   /// Contenido que entra.
@@ -30,6 +31,10 @@ class MotionEntrance extends StatefulWidget {
   /// same row with a new identity): it is shown at once, never from
   /// transparent. Read when the widget is first mounted.
   final bool animate;
+
+  /// A host can suppress or finish an entrance when its own motion policy
+  /// changes (for example, on entering the background).
+  final bool motionAllowed;
 
   @override
   State<MotionEntrance> createState() => _MotionEntranceState();
@@ -51,15 +56,16 @@ class _MotionEntranceState extends State<MotionEntrance>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final reduced = Motion.reduced(context);
     if (_entranceStarted) return;
     _entranceStarted = true;
-    if (!widget.animate || Motion.reduced(context)) {
+    if (!widget.animate || !widget.motionAllowed || reduced) {
       // Avoid painting even one opacity-zero frame when motion is reduced.
       _controller.value = 1;
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
+      if (!mounted || !widget.motionAllowed) return;
       if (widget.delay == Duration.zero) {
         _controller.forward();
       } else {
@@ -68,6 +74,15 @@ class _MotionEntranceState extends State<MotionEntrance>
         });
       }
     });
+  }
+
+  @override
+  void didUpdateWidget(MotionEntrance oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.motionAllowed && !widget.motionAllowed) {
+      _delayTimer?.cancel();
+      _controller.value = 1;
+    }
   }
 
   @override

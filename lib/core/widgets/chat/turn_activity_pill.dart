@@ -8,7 +8,7 @@ import '../../theme/hermes_tokens.dart';
 import '../activity_pill.dart' show ActivityTicker;
 import '../chat_turn_activity.dart' show TurnType;
 import 'chat_live_icon.dart';
-import 'live_motion.dart';
+import 'chat_motion.dart';
 import 'live_turn_window.dart' show LiveSpinnerRing;
 import 'turn_receipt_pill.dart';
 import '../../theme/live_turn_tokens.dart';
@@ -74,26 +74,7 @@ class TurnInlineActivity extends StatefulWidget {
   State<TurnInlineActivity> createState() => _TurnInlineActivityState();
 }
 
-class _TurnInlineActivityState extends State<TurnInlineActivity>
-    with SingleTickerProviderStateMixin, LiveClockMixin<TurnInlineActivity> {
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    syncLiveClock(active: widget.live);
-  }
-
-  @override
-  void didUpdateWidget(TurnInlineActivity oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    syncLiveClock(active: widget.live);
-  }
-
-  @override
-  void dispose() {
-    disposeLiveClock();
-    super.dispose();
-  }
-
+class _TurnInlineActivityState extends State<TurnInlineActivity> {
   @override
   Widget build(BuildContext context) {
     final s = Strings.of(context);
@@ -247,22 +228,18 @@ class _TurnInlineActivityState extends State<TurnInlineActivity>
                       const LiveSpinnerRing(),
                       const SizedBox(width: HermesSpace.x2),
                       Expanded(
-                        child: RepaintBoundary(
-                          child: LiveSheen(
-                            seconds: liveSeconds,
-                            base: colors.textPrimary.withValues(alpha: 0.8),
-                            peak: colors.textPrimary,
-                            child: Text(
-                              widget.label,
-                              key: const ValueKey('chat-inline-activity-text'),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: TurnType.row,
-                                height: 1.3,
-                                fontWeight: FontWeight.w600,
-                                color: colors.textPrimary,
-                              ),
+                        child: ChatShimmer(
+                          effectKey: const ValueKey('chat-thinking-shimmer'),
+                          child: Text(
+                            widget.label,
+                            key: const ValueKey('chat-inline-activity-text'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: TurnType.row,
+                              height: 1.3,
+                              fontWeight: FontWeight.w600,
+                              color: colors.textPrimary,
                             ),
                           ),
                         ),

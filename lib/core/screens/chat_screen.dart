@@ -327,7 +327,7 @@ import '../bots/ui/teammate_chat_route.dart';
 import '../bots/ui/teammate_waits_strip.dart';
 import '../services/bot_roster_store.dart';
 import '../bots/ui/room/room_widgets.dart' show RoomSeparator;
-import '../widgets/motion_entrance.dart';
+import '../widgets/chat/chat_motion.dart';
 import '../widgets/subagent_activity_card.dart';
 import '../design/ambient_backdrop.dart'
     show HermesGlassLook, HermesReadingZone;
@@ -10760,6 +10760,10 @@ class _ChatScreenState extends State<ChatScreen>
           _currentLiveAssistantMessage() != null) {
         _liveAssistantMaterialized = true;
         materializeLiveAssistant = true;
+        if (_canPresentEntrance) {
+          _scheduleTurnEntrance();
+          _enteringLiveReply = true;
+        }
         _releaseLiveTurnRow(toLiveHost: true);
       }
       _publishLiveAssistantFrame();
@@ -10784,6 +10788,13 @@ class _ChatScreenState extends State<ChatScreen>
           previousFrame != null &&
           previousFrame.turnSerial == _assistantEntranceSerial;
       final terminalAssistant = _terminalSurfaceAssistantMessage(previousFrame);
+      if (terminalAssistant != null &&
+          (_enteringLiveReply ||
+              (_awaitingFirstReply && !hadLiveHost && _canPresentEntrance))) {
+        _scheduleTurnEntrance();
+        _enteringTerminal = terminalAssistant;
+      }
+      _awaitingFirstReply = false;
       final terminalLength =
           ((terminalAssistant?['content'] as String?) ?? '').length;
       // F0: what the turn's end shows at once that the reveal had not.
@@ -10861,6 +10872,8 @@ class _ChatScreenState extends State<ChatScreen>
       case ActiveChatEvent.started:
         // Nuevo turno: reinicia la identidad del host y espera al primer token.
         _beginSurfaceTurn();
+        _awaitingFirstReply = true;
+        _markPromptEntrance();
       case ActiveChatEvent.token:
       // El revelado gradual avanza con cada delta; el notifier limita el
       // repintado al mensaje vivo y el post-frame conserva el seguimiento.
@@ -22197,6 +22210,7 @@ class _ChatScreenState extends State<ChatScreen>
 
     final entries = _currentListEntries;
     final snapshot = _messages;
+    _lastPresentedTranscript = snapshot;
     pruneMessageAnchorCache(_messageAnchors, snapshot);
     if (!identical(snapshot, _stickySource)) {
       _stickySource = snapshot;
@@ -22264,6 +22278,25 @@ class _ChatScreenState extends State<ChatScreen>
           ? unit
           : null;
       final ownsAnchor = assistantSlice?.showHeader ?? true;
+      final isLiveHead =
+          _chat.isStreaming &&
+          snapshot.isNotEmpty &&
+          identical(unit, snapshot.first);
+      if (ownsAnchor && sourceMessages.isNotEmpty &&
+          (unit is _UserTurnGroup || unit is Map<String, dynamic>)) {
+        final liveReply = isLiveHead &&
+            unit is Map<String, dynamic> && unit['role'] == 'assistant';
+        final arrival = _turnEntrance;
+        final arrives = arrival != null &&
+            (liveReply && _enteringLiveReply || sourceMessages.any((message) =>
+                identical(message, _enteringPrompt) ||
+                identical(message, _enteringTerminal)));
+        child = ChatRowEntrance(
+          row: liveReply ? _assistantEntranceSerial : sourceMessages.first,
+          arrival: arrives ? arrival : null,
+          child: child,
+        );
+      }
       Widget result = child;
       if (ownsAnchor) {
         result = ChatAnswerAnchor(
@@ -22309,37 +22342,10 @@ class _ChatScreenState extends State<ChatScreen>
           child: result,
         );
       }
-      // Entrada suave del mensaje NUEVO: solo el más reciente (índice 0, la
-      // lista es reverse). El turno que esta superficie ya presentó queda
-      // fuera: su host crece por streaming y un translate adicional de 8 px
-      // se percibe como un pequeño tirón si el usuario empieza a leer o
-      // arrastrar. La guarda sobrevive al terminal para que cancelación,
-      // error o una reconciliación tardía tampoco animen de nuevo la fila.
-      // A response group grows at its newest row; its oldest row is
-      // the stable identity, so a joining row never replays the
-      // entrance nor remounts the bubble.
       final groupStart =
           plan is ChatMessageUnitPlan && sourceMessages.length > 1
           ? sourceMessages.last
           : null;
-      final key = _entranceKey(groupStart ?? unit);
-      final belongsToSurfaceTurn =
-          _surfaceTurnSerial == _assistantEntranceSerial &&
-          (_chat.isStreaming || _surfaceTurnTerminal);
-      if (index == 0 && key != null && !belongsToSurfaceTurn) {
-        // A read can replace the newest row with the same row under another
-        // identity (the id-less projection of a resumed session, then its
-        // durable copy a moment later). The new key remounts the entrance;
-        // the row was already on screen, so it does not fade in again.
-        final shown = _entranceContent(groupStart ?? unit, entries.length);
-        final arrives = shown != _lastEntranceContent;
-        _lastEntranceContent = shown;
-        result = MotionEntrance(
-          key: ValueKey<Object>(key),
-          animate: arrives,
-          child: result,
-        );
-      }
       if (reportsPreservedTurnInsertion) {
         result = _SurfaceTurnInitialExtentReporter(
           onInitialExtent: _streamingViewportLock.record,
@@ -22352,10 +22358,6 @@ class _ChatScreenState extends State<ChatScreen>
       // viewport y una capa intermedia rompe esa medición.
       final keepsLiveHost =
           assistantMessage != null && _messageKeepsLiveHost(assistantMessage);
-      final isLiveHead =
-          _chat.isStreaming &&
-          _messages.isNotEmpty &&
-          identical(unit, _messages.first);
       if (!keepsLiveHost && !isLiveHead) {
         result = RepaintBoundary(child: result);
       }
@@ -22877,49 +22879,38 @@ class _ChatScreenState extends State<ChatScreen>
     return [for (final index in indexes) _messages[index]];
   }
 
-  /// What the newest row shows, whatever identity it carries: its author,
-  /// its text and how many rows the transcript has. A new message changes
-  /// it; the same row read again does not.
-  Object? _lastEntranceContent;
+  List<Map<String, dynamic>> _lastPresentedTranscript = const [];
+  Object? _turnEntrance;
+  Map<String, dynamic>? _enteringPrompt;
+  Map<String, dynamic>? _enteringTerminal;
+  bool _enteringLiveReply = false;
+  bool _awaitingFirstReply = false;
 
-  Object? _entranceContent(Object unit, int rows) {
-    final message = unit is _UserTurnGroup
-        ? unit.primary
-        : unit is Map<String, dynamic>
-        ? unit
-        : null;
-    if (message == null) return null;
-    return (
-      message['role']?.toString() ?? '',
-      message['content']?.toString() ?? '',
-      rows,
-    );
+  bool get _canPresentEntrance => _isNearBottom && _appInForeground && _onScreen;
+
+  void _markPromptEntrance() {
+    if (!_canPresentEntrance) return;
+    final messages = _messages;
+    final prompt = messages.length > 1 ? messages[1] : null;
+    if (prompt != null &&
+        prompt['role'] == 'user' &&
+        prompt['_optimistic'] == true &&
+        !_lastPresentedTranscript.contains(prompt)) {
+      _scheduleTurnEntrance();
+      _enteringPrompt = prompt;
+    }
   }
 
-  /// Stable key for the newest-row entrance. Durable transcript coordinates are
-  /// preferred; identityless rows use bounded display fields. Map identity is
-  /// never part of the key, so an identical passive refresh cannot remount the
-  /// entrance animation or invalidate viewport anchors.
-  Object? _entranceKey(Object unit) {
-    final message = unit is _UserTurnGroup
-        ? unit.primary
-        : unit is Map<String, dynamic>
-        ? unit
-        : null;
-    if (message == null || message['_pipeline'] == true) return null;
-    final messageId = canonicalTranscriptMessageId(message);
-    if (messageId != null) return ('message', messageId);
-    final rowId = canonicalTranscriptRowId(message);
-    if (rowId != null) return ('row', rowId);
-    if (message['role'] == 'assistant') {
-      return (widget.session.logicalId, _assistantEntranceSerial);
-    }
-    return (
-      'idless',
-      message['role']?.toString() ?? '',
-      message['content']?.toString() ?? '',
-      message['timestamp']?.toString() ?? '',
-    );
+  void _scheduleTurnEntrance() {
+    if (_turnEntrance != null) return;
+    _turnEntrance = Object();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      // A lazy row first built later by a scroll never gets an arrival.
+      _turnEntrance = null;
+      _enteringPrompt = null;
+      _enteringTerminal = null;
+      _enteringLiveReply = false;
+    });
   }
 
   bool get _turnWaitsForUser =>
@@ -27913,6 +27904,11 @@ class _AssistantMessage extends StatelessWidget {
       );
     }
 
+    Widget tailShimmer(Widget child) => ChatShimmer(
+      effectKey: const ValueKey('chat-streaming-tail-shimmer'),
+      child: child,
+    );
+
     /// Reparte un segmento vivo en prefijo estable cacheable + cola mutable.
     /// Solo la cola se reconstruye en cada frame; el prefijo conserva el mismo
     /// widget mientras su contenido no cambie (ni parseo ni resaltado nuevos).
@@ -27937,10 +27933,10 @@ class _AssistantMessage extends StatelessWidget {
       final tailStart = streamingMarkdownTailStart(escaped);
       if (tailStart <= 0) {
         if (escaped.trim().isNotEmpty) {
-          yield liveMarkdownWidget(
+          yield tailShimmer(liveMarkdownWidget(
             normalizeStreamingMarkdown(escaped, isStreaming: true),
             liveCode: streamingOpenFenceCode(escaped),
-          );
+          ));
         }
         yield* sourcesWidget();
         return;
@@ -27965,10 +27961,10 @@ class _AssistantMessage extends StatelessWidget {
         }
       }
       if (tail.trim().isNotEmpty) {
-        yield liveMarkdownWidget(
+        yield tailShimmer(liveMarkdownWidget(
           tail,
           liveCode: streamingOpenFenceCode(rawTail),
-        );
+        ));
       }
       yield* sourcesWidget();
     }
@@ -28134,6 +28130,23 @@ class _AssistantMessage extends StatelessWidget {
       yield* structuredVideoWidgets();
     }
 
+    List<Widget> liveAnswerWidgets() {
+      final widgets = _stackImageRuns(answerWidgets()).toList(growable: false);
+      final tail = widgets.lastIndexWhere((widget) =>
+          widget is ChatShimmer ||
+          widget is ChatMarkdownBlock ||
+          widget is ChatMarkdownBody);
+      for (var index = 0; index <= tail; index++) {
+        final widget = widgets[index];
+        if (index == tail && widget is! ChatShimmer) {
+          widgets[index] = tailShimmer(widget);
+        } else if (index < tail && widget is ChatShimmer) {
+          widgets[index] = widget.child;
+        }
+      }
+      return widgets;
+    }
+
     Widget? branchable(Widget? header) => header == null
         ? null
         : _BranchLongPress(onLongPress: onBranch, child: header);
@@ -28270,9 +28283,7 @@ class _AssistantMessage extends StatelessWidget {
                         ? CrossAxisAlignment.start
                         : CrossAxisAlignment.stretch,
                     mainAxisSize: MainAxisSize.min,
-                    children: _stackImageRuns(
-                      answerWidgets(),
-                    ).toList(growable: false),
+                    children: liveAnswerWidgets(),
                   ),
                 )
               else

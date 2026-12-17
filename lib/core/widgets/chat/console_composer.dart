@@ -23,6 +23,7 @@ import '../attachment_card.dart';
 import '../attachment_source_sheet.dart';
 import '../hermes_premium_ui.dart';
 import '../session_context_usage.dart';
+import 'chat_motion.dart';
 import 'composer_clipboard_menu.dart';
 import 'composer_pasted_image.dart';
 import '../../feedback/haptics.dart';
@@ -424,29 +425,14 @@ class ConsoleComposer extends StatelessWidget {
 
   Widget _primaryAction(bool motionDisabled) {
     final voice = showBotModeToggle ? voiceModeAction : null;
-    return AnimatedSwitcher(
-      key: const ValueKey('composer-primary-action-switcher'),
-      duration: motionDisabled
-          ? Duration.zero
-          : const Duration(milliseconds: 220),
-      // The fade's layer is as large as its box: the glow room keeps the
-      // send and stop gel's glow inside it, at rest and mid-swap.
-      transitionBuilder: (child, animation) => AnimatedBuilder(
-        animation: animation,
-        child: HermesGlowRoom(
-          wrap: (room) => FadeTransition(opacity: animation, child: room),
-          child: child,
-        ),
-        builder: (context, child) => Transform.scale(
-          scale: animation.value,
-          transformHitTests: false,
-          child: IgnorePointer(
-            ignoring: animation.status == AnimationStatus.reverse,
-            child: child,
-          ),
-        ),
-      ),
-      child: voice != null
+    final target = voice != null ? -1.0 : (showStop ? 1.0 : 0.0);
+    Widget action(double phase) {
+      const round = CircleBorder();
+      const square = RoundedRectangleBorder(
+        borderRadius: BorderRadius.all(Radius.circular(HermesRadius.control)),
+      );
+      final shape = OutlinedBorder.lerp(round, square, phase.clamp(0, 1))!;
+      final child = voice != null
           ? KeyedSubtree(key: const ValueKey('voice'), child: voice)
           : KeyedSubtree(
               key: ValueKey(showStop ? 'stop' : 'send'),
@@ -458,10 +444,59 @@ class ConsoleComposer extends StatelessWidget {
                 onQueue: locked ? null : onQueue,
                 sendLabel: sendLabel,
                 onStop: onStop ?? () {},
+                shape: shape,
               ),
-            ),
+            );
+      // The voice action has its own surface. Signal its slot change without
+      // changing its hit box or keeping an outgoing, still focusable button.
+      final voiceTransition = voice != null ? (phase - target).abs() : -phase;
+      final scale = 1 -
+          (1 - HermesMotion.chatActionMorphScale) * voiceTransition.clamp(0, 1);
+      return Transform.scale(
+        key: ValueKey(('composer-morph', child.key)),
+        scale: scale,
+        transformHitTests: false,
+        child: child,
+      );
+    }
+
+    return ChatMotionGate(
+      key: const ValueKey('composer-primary-action-switcher'),
+      reduced: motionDisabled,
+      builder: (context, allowed) => allowed
+          ? TweenAnimationBuilder<double>(
+              tween: Tween(end: target),
+              duration: HermesMotion.base,
+              curve: HermesMotion.emphasized,
+              builder: (context, phase, _) => AnimatedSwitcher(
+                duration: HermesMotion.base,
+                switchInCurve: HermesMotion.emphasized,
+                transitionBuilder: _primaryActionTransition,
+                child: action(phase),
+              ),
+            )
+          : action(target),
     );
   }
+
+  static Widget _primaryActionTransition(Widget child, Animation<double> fade) =>
+      AnimatedBuilder(
+        animation: fade,
+        child: HermesGlowRoom(
+          wrap: (room) => FadeTransition(opacity: fade, child: room),
+          child: child,
+        ),
+        builder: (context, child) {
+          final outgoing = fade.status == AnimationStatus.reverse;
+          return ExcludeSemantics(
+            excluding: outgoing,
+            child: ExcludeFocus(
+              excluding: outgoing,
+              child: IgnorePointer(ignoring: outgoing, child: child),
+            ),
+          );
+        },
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -1564,6 +1599,7 @@ class ConsoleSendButton extends StatefulWidget {
   final VoidCallback? onQueue;
   final String? sendLabel;
   final VoidCallback onStop;
+  final OutlinedBorder shape;
 
   const ConsoleSendButton({
     super.key,
@@ -1574,6 +1610,7 @@ class ConsoleSendButton extends StatefulWidget {
     this.sendLabel,
     this.enabled = true,
     this.busy = false,
+    this.shape = const CircleBorder(),
   });
 
   @override
@@ -1659,6 +1696,7 @@ class _ConsoleSendButtonState extends State<ConsoleSendButton> {
         foregroundColor: fg,
         enabled: widget.enabled,
         size: 42,
+        shape: widget.shape,
       ),
     );
   }
