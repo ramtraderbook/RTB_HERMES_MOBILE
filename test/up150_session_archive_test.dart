@@ -260,9 +260,19 @@ void main() {
     await pump(tester, server);
     expect(find.text('Chat s1'), findsOneWidget);
     await _startSelection(tester);
-    expect(find.text('0 seleccionadas'), findsOneWidget);
-    await _tap(tester, _key('session-selection-all'));
-    expect(find.text('3 seleccionadas'), findsOneWidget);
+    final bar = find.byType(AppBar);
+    Finder inBar(String key) => find.descendant(of: bar, matching: _key(key));
+    final count = inBar('session-selection-count');
+    final title = tester.widget<Text>(count);
+    expect(title.maxLines, 1);
+    expect(title.overflow, TextOverflow.ellipsis);
+    expect(tester.getSemantics(count).label, '0 seleccionadas');
+    expect(find.byTooltip('Salir de la selección'), findsOneWidget);
+    expect(find.byTooltip('Seleccionar todas'), findsOneWidget);
+    expect(find.byTooltip('Archivar'), findsOneWidget);
+    await _tap(tester, inBar('session-selection-all'));
+    expect(tester.getSemantics(count).label, '3 seleccionadas');
+    expect(find.byTooltip('Quitar la selección'), findsOneWidget);
     await _tap(tester, _key('session-selection-apply'));
     expect(find.text('¿Archivar 3 conversaciones?'), findsOneWidget);
     await _tap(tester, _key('session-bulk-cancel'));
@@ -271,6 +281,54 @@ void main() {
     expect(find.text('3 seleccionadas'), findsOneWidget);
     await _tap(tester, _key('session-selection-close'));
     expect(_key('session-selection-count'), findsNothing);
+  });
+
+  archiveTest('rapid selection changes announce only the latest count', (
+    tester,
+  ) async {
+    final spoken = <String>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockDecodedMessageHandler<Object?>(
+      SystemChannels.accessibility,
+      (message) async {
+        if (message is Map && message['type'] == 'announce') {
+          final data = message['data'];
+          if (data is Map && data['message'] is String) {
+            spoken.add(data['message'] as String);
+          }
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => messenger.setMockDecodedMessageHandler<Object?>(
+        SystemChannels.accessibility,
+        null,
+      ),
+    );
+    final server = _Server();
+    await pump(tester, server);
+    await _startSelection(tester);
+    expect(spoken, isEmpty);
+
+    await tester.tap(find.text('Chat s1'));
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.tap(find.text('Chat s2'));
+    await _settle(tester);
+    expect(spoken, ['2 seleccionadas']);
+    expect(
+      tester.getSemantics(_key('session-selection-count')).label,
+      '2 seleccionadas',
+    );
+
+    await tester.tap(_key('session-selection-all'));
+    await tester.pump();
+    await _tap(tester, _key('session-selection-close'));
+    expect(spoken, ['2 seleccionadas']);
+    expect(_key('session-selection-count'), findsNothing);
+    expect(server.patched, isEmpty);
+    expect(server.archived, isEmpty);
   });
 
   archiveTest('Hidden never acts on the archived rows it does not show', (tester) async {

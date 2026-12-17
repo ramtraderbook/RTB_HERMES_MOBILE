@@ -7,7 +7,8 @@ import '../services/cold_start_store.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/semantics.dart'
+    show CustomSemanticsAction, SemanticsService;
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -447,6 +448,8 @@ class _SessionListScreenState extends State<SessionListScreen>
   SessionCategory _activeCategory = SessionCategory.chats;
   bool _showArchived = false;
   Set<String>? _selection;
+  Timer? _selectionAnnouncementTimer;
+  int _lastAnnouncedSelectionCount = 0;
   bool _bulkArchiving = false;
 
   /// Archive shows the hidden chats instead of the archived ones. Hermes'
@@ -876,6 +879,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     _moveLease = null;
     _retryTimer?.cancel();
     _searchTimer?.cancel();
+    _selectionAnnouncementTimer?.cancel();
     _activityEventGate?.cancel();
     _eventRefreshTimer?.cancel();
     _activityRefreshTimer?.cancel();
@@ -1430,7 +1434,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     final requestEpoch = ++_searchRequestEpoch;
     final scope = _libraryQuery;
     setState(() {
-      _selection = null;
+      _setSelection(null);
       _searchResults = null;
       _searching = query.isNotEmpty && _searchesServer;
       _searchExhaustive = query.isEmpty || !_searchesServer;
@@ -2238,9 +2242,40 @@ class _SessionListScreenState extends State<SessionListScreen>
               row.logicalId: _archiveTarget(row),
         };
 
+  int _selectionCount(Iterable<String> selectableIds) =>
+      selectableIds.where(_selection!.contains).length;
+
+  // Called inside setState, never from the header build. Read the current
+  // count when the debounce fires so rapid changes do not queue stale speech.
+  void _setSelection(Set<String>? selection) {
+    _selection = selection;
+    _selectionAnnouncementTimer?.cancel();
+    _selectionAnnouncementTimer = null;
+    if (selection == null) {
+      _lastAnnouncedSelectionCount = 0;
+      return;
+    }
+    _selectionAnnouncementTimer = Timer(HermesMotion.base, () {
+      _selectionAnnouncementTimer = null;
+      if (!_libraryRefreshAllowed || _bulkArchiving || _selection == null) {
+        return;
+      }
+      final count = _selectionCount(_selectableSessions.keys);
+      if (count == _lastAnnouncedSelectionCount) return;
+      _lastAnnouncedSelectionCount = count;
+      unawaited(
+        SemanticsService.sendAnnouncement(
+          View.of(context),
+          Strings.of(context).slSelectionCount(count),
+          Directionality.of(context),
+        ),
+      );
+    });
+  }
+
   void _endSelection() {
     if (_selection != null && !_bulkArchiving) {
-      setState(() => _selection = null);
+      setState(() => _setSelection(null));
     }
   }
 
@@ -2249,6 +2284,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     if (selection == null || _bulkArchiving) return;
     setState(() {
       if (!selection.remove(session.logicalId)) selection.add(session.logicalId);
+      _setSelection(selection);
     });
   }
 
@@ -2316,7 +2352,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     setState(() {
       _bulkArchiving = false;
       if (identical(_selection, selection)) {
-        _selection = failed.isEmpty ? null : failed;
+        _setSelection(failed.isEmpty ? null : failed);
       }
     });
     final result = Strings.of(context);
@@ -2376,7 +2412,7 @@ class _SessionListScreenState extends State<SessionListScreen>
     if (hidden == _showHiddenInArchive) return;
     setState(() {
       _showHiddenInArchive = hidden;
-      _selection = null;
+      _setSelection(null);
     });
     // Entering Hidden drops a pending search; leaving it searches the text.
     _onSearchChanged(_searchQuery);
@@ -3526,7 +3562,7 @@ class _SessionListScreenState extends State<SessionListScreen>
 
   PreferredSizeWidget _buildSelectionHeader(Strings s) {
     final selectable = _selectableSessions;
-    final count = selectable.keys.where(_selection!.contains).length;
+    final count = _selectionCount(selectable.keys);
     final all = count > 0 && count == selectable.length;
     return HermesAppBar(
       automaticallyImplyLeading: false,
@@ -3536,14 +3572,11 @@ class _SessionListScreenState extends State<SessionListScreen>
         tooltip: s.slSelectionClose,
         onPressed: _bulkArchiving ? null : _endSelection,
       ),
-      title: Semantics(
-        liveRegion: true,
-        child: Text(
-          s.slSelectionCount(count),
-          key: const ValueKey('session-selection-count'),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
+      title: Text(
+        s.slSelectionCount(count),
+        key: const ValueKey('session-selection-count'),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
       centerTitle: false,
       titleSpacing: 0,
@@ -3557,7 +3590,7 @@ class _SessionListScreenState extends State<SessionListScreen>
           onPressed: _bulkArchiving || selectable.isEmpty
               ? null
               : () => setState(() {
-                  _selection = all ? <String>{} : selectable.keys.toSet();
+                  _setSelection(all ? <String>{} : selectable.keys.toSet());
                 }),
         ),
         if (_bulkArchiving)
@@ -3632,7 +3665,7 @@ class _SessionListScreenState extends State<SessionListScreen>
                   _openForeignImport();
                 case 'select':
                   if (!_hiddenView && !_bulkArchiving) {
-                    setState(() => _selection = <String>{});
+                    setState(() => _setSelection(<String>{}));
                   }
               }
             },
