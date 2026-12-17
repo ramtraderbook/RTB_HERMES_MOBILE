@@ -579,6 +579,7 @@ class _GitHubScreenState extends State<GitHubScreen> {
             repoPath: path,
             onOpenTerminal: widget.onOpenTerminal,
             sessionReadOnly: widget.sessionReadOnly,
+            confirmCleanCheckout: widget.confirmCleanCheckout,
           ),
         ),
       ),

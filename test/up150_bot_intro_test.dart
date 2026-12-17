@@ -124,8 +124,9 @@ void main() {
 
   // Desktop's compat persistence: an old gateway prunes an empty session.
   for (final kickoff in [true, false]) {
-    test('an unwritten title sends the intro that keeps the chat '
-        '(kickoff: $kickoff)', () async {
+    test(kickoff
+        ? 'an unwritten title sends the intro that keeps the chat (kickoff: true)'
+        : 'an unwritten title does not send an intro (kickoff: false)', () async {
       final gateway = FakeBotIntro()
         ..titleError = const TuiGatewayRpcError(
           'session.title',
@@ -133,9 +134,30 @@ void main() {
           code: -32601,
         );
       expect(await _introduce(gateway, kickoff: kickoff), 'stored-born');
-      expect(gateway.submits, ['submit runtime-born $_intro']);
+      expect(gateway.submits, [if (kickoff) 'submit runtime-born $_intro']);
     });
   }
+
+  test('a failed title without kickoff leaves the chat untitled and unpinned',
+      () async {
+    final gateway = FakeBotIntro()..titleError = StateError('title not saved');
+    final pins = <String>[];
+    final opened = await introduceNewBot(
+      gateway,
+      profile: 'research',
+      kickoff: false,
+      intro: _intro,
+      untitled: (id) async => pins.add(id),
+    );
+
+    expect(opened, 'stored-born');
+    expect(gateway.calls, [
+      'lookup research',
+      _create,
+      'title runtime-born Bot Chat',
+    ]);
+    expect(pins, isEmpty);
+  });
 
   test('a refused intro is not sent again and the chat still opens', () async {
     final gateway = FakeBotIntro()..submitError = TimeoutException('submit');

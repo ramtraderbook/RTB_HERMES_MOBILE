@@ -63,10 +63,12 @@ Future<String?> introduceNewBot(
           await gateway.findBotChatByTitle(profile) != null) {
         return null;
       }
-      // On older gateways the intro keeps the empty, untitled chat alive.
+      // On older gateways a permitted intro keeps the untitled chat alive.
       debugPrint('New bot: Bot Chat title not written for $profile: $error');
     }
-    if (!kickoff && titled) return session.storedSessionId;
+    // A bot that still needs a model must not receive the intro, even if
+    // the session title could not be saved.
+    if (!kickoff) return session.storedSessionId;
     final accepted = await gateway
         .submitPrompt(session.runtimeSessionId, intro)
         .then(
