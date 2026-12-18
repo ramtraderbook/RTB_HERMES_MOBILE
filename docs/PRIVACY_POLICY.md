@@ -154,4 +154,4 @@ Updates to this policy will be posted at the URL above with a new date.
 
 ## Contact
 
-Questions about privacy: **hola@xpetalab.dev**
+For privacy questions, use the developer contact listed on the Google Play app page.

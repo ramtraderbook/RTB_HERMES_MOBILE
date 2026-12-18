@@ -186,8 +186,8 @@ def resolved_store_path(value, properties_file):
 def windows_key(path):
     """Comparable Windows path, or None for a POSIX path.
 
-    8.3 short names and long names collapse when the parent exists, so
-    C:/Users/ADMINI~1/... and /c/Users/Administrator/... are one checkout.
+    When the parent exists, Windows resolves its 8.3 alias and long name
+    to the same checkout path.
     """
     kind, text = _kind_and_text(path)
     if kind != "win":

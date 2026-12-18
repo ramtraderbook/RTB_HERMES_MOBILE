@@ -2,14 +2,16 @@
 
 ## Reporting a vulnerability
 
-Please report suspected vulnerabilities privately to
-`hola@xpetalab.dev`. Include the affected version, impact, reproduction steps,
-and the smallest safe proof of concept. Do not include real API keys, tokens,
-private keys, conversation content, or server backups.
+Report vulnerabilities privately via [GitHub's private vulnerability reporting](https://github.com/ramtraderbook/RTB_HERMES_MOBILE/security/advisories/new).
+Do not open public issues for security problems. Include the affected version,
+impact, reproduction steps, and the smallest safe proof of concept. Do not
+include real API keys, tokens, private keys, conversation content, or server
+backups.
 
-Do not open a public issue until the report has been acknowledged and a safe
-disclosure plan has been agreed. This project is maintained on a best-effort
-basis and does not currently operate a paid bug-bounty program.
+Report issues in the upstream project to the [upstream maintainers](https://github.com/xP3ta/hermes-console).
+
+This project is maintained on a best-effort basis and does not currently
+operate a paid bug-bounty program.
 
 ## Supported versions
 

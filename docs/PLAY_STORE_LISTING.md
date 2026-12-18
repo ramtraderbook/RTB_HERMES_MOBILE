@@ -20,7 +20,7 @@ at the end of this document.
 - **Suggested category**: Productivity
 - **Price**: Free
 - **Contains ads**: No
-- **Contact e-mail**: hola@xpetalab.dev
+- **Contact e-mail**: Enter the project's designated support address in Play Console.
 - **Website**: https://hermes.xpetalab.dev
 - **Privacy policy**: https://hermes.xpetalab.dev/en/privacy (English) and
   https://hermes.xpetalab.dev/privacy (Spanish)
